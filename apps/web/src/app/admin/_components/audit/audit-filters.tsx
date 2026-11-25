@@ -26,7 +26,7 @@ import { PopoverContent } from '@/components/ui/popover';
 import type { useAdminAudit } from '../../_hooks/use-admin-audit';
 
 type AuditState = ReturnType<typeof useAdminAudit>;
-export type AuditFilterColumn = 'When' | 'Person' | 'Action' | 'Record';
+export type AuditFilterColumn = 'When' | 'Actor' | 'Action' | 'Record';
 /** `menu` is a header popup; `panel` is the same rows inline in the phone drawer. */
 export type AuditFilterSurface = 'menu' | 'panel';
 
@@ -161,7 +161,7 @@ function PersonFilter({
         },
       ];
   // The chosen person stays listed, checked, so it can be cleared in place.
-  const chosen = audit.auditFilterChips.find((chip) => chip.column === 'Person' && chip.field === 'Person');
+  const chosen = audit.auditFilterChips.find((chip) => chip.column === 'Actor' && chip.field === 'Actor');
   const chosenRow: Row[] = !search.trim() && chosen
     ? [{ key: 'chosen', label: chosen.label, checked: true, onSelect: () => audit.setAuditActorSource('ALL') }]
     : [];
@@ -176,7 +176,7 @@ function PersonFilter({
   return (
     <FilterSurface
       surface={surface}
-      label="Person filters"
+      label="Actor filters"
       checkedIndex={checkedIndex < 0 ? undefined : checkedIndex}
     >
       <DropdownSearch
@@ -439,7 +439,7 @@ export function AuditColumnFilter({
   surface: AuditFilterSurface;
   onCustomRange?: () => void;
 }) {
-  if (column === 'Person')
+  if (column === 'Actor')
     return <PersonFilter audit={audit} surface={surface} />;
   if (column === 'When')
     return (
@@ -459,7 +459,7 @@ export function auditFilterActive(
   column: AuditFilterColumn,
 ) {
   if (column === 'When') return !!(audit.auditStartDate || audit.auditEndDate);
-  if (column === 'Person')
+  if (column === 'Actor')
     return !!(
       audit.auditActorId ||
       audit.auditActor ||

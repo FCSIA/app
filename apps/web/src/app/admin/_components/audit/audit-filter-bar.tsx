@@ -17,10 +17,10 @@ import {
 
 type AuditState = ReturnType<typeof useAdminAudit>;
 
-const COLUMNS: AuditFilterColumn[] = ['When', 'Person', 'Action', 'Record'];
+const COLUMNS: AuditFilterColumn[] = ['When', 'Actor', 'Action', 'Record'];
 const UNSET: Record<AuditFilterColumn, string> = {
   When: 'Any time',
-  Person: 'Anyone',
+  Actor: 'Anyone',
   Action: 'Any action',
   Record: 'Any record',
 };

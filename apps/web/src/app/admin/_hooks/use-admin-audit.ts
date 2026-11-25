@@ -15,7 +15,7 @@ function validDate(value: string) {
 }
 
 export type AuditFilterChip = {
-  column: 'When' | 'Person' | 'Action' | 'Record' | 'Workshop';
+  column: 'When' | 'Actor' | 'Action' | 'Record' | 'Workshop';
   field: string;
   label: string;
   clear: () => void;
@@ -105,14 +105,14 @@ export function useAdminAudit() {
     update(Object.fromEntries(['q', 'person', 'actor', 'actor_name', 'record', 'workshop', 'workshop_name', 'action', 'type', 'source', 'from', 'to', 'category'].map((key) => [key, ''])));
   };
   const chips = [
-    auditActorId ? { column: "Person", field: "Person", label: param('actor_name', 'Selected person'), clear: () => update({ actor: '', actor_name: '' }) } : null,
-    auditActor ? { column: "Person", field: "Person", label: auditActor, clear: () => update({ person: '' }) } : null,
+    auditActorId ? { column: "Actor", field: "Actor", label: param('actor_name', 'Selected person'), clear: () => update({ actor: '', actor_name: '' }) } : null,
+    auditActor ? { column: "Actor", field: "Actor", label: auditActor, clear: () => update({ person: '' }) } : null,
     ...auditCategoryFilters.map((category) => ({ column: "Action", field: "Category", label: AUDIT_CATEGORIES[category], clear: () => update({ category: auditCategoryFilters.filter((value) => value !== category).join(',') }) })),
     ...auditActionFilters.map((action) => ({ column: "Action", field: "Action", label: auditActionLabel(action), clear: () => update({ action: auditActionFilters.filter((value) => value !== action).join(',') }) })),
     auditEntityTypeFilter !== 'ALL' ? { column: "Record", field: "Record type", label: auditRecordLabel(auditEntityTypeFilter), clear: () => update({ type: '' }) } : null,
     workshopId ? { column: 'Workshop', field: 'Workshop', label: param('workshop_name') || 'Selected workshop', clear: () => update({ workshop: '', workshop_name: '' }) } : null,
     auditEntityId ? { column: 'Record', field: 'Record', label: 'Selected record', clear: () => update({ record: '' }) } : null,
-    auditActorScope !== 'ALL' ? { column: 'Person', field: 'Source', label: auditActorScope === 'SYSTEM' ? 'System' : 'People', clear: () => update({ source: '' }) } : null,
+    auditActorScope !== 'ALL' ? { column: 'Actor', field: 'Source', label: auditActorScope === 'SYSTEM' ? 'System' : 'People', clear: () => update({ source: '' }) } : null,
     auditStartDate || auditEndDate ? { column: "When", field: "When", label: `${auditStartDate || 'Any date'} – ${auditEndDate || 'Now'}`, clear: () => update({ from: '', to: '' }) } : null,
   ].filter((chip): chip is AuditFilterChip => !!chip);
   return {

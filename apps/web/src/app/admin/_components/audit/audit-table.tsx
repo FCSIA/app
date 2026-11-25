@@ -228,9 +228,9 @@ export function useAuditDataTable(audit: AuditState) {
       {
         id: 'person',
         accessorFn: auditPersonName,
-        header: ({ column }) => <AuditColumnHeader column={column} title="Person" />,
+        header: ({ column }) => <AuditColumnHeader column={column} title="Actor" />,
         size: 180,
-        meta: { label: 'Person', className: 'overflow-visible @min-[48rem]/audit:w-[24%]!' },
+        meta: { label: 'Actor', className: 'overflow-visible @min-[48rem]/audit:w-[24%]!' },
         cell: ({ row }) => <AuditPersonCell event={row.original} />,
       },
       {

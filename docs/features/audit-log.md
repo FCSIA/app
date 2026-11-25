@@ -16,7 +16,7 @@ Admin-facing reads require ADMIN, SUPER_ADMIN, or SUPPORT_STAFF.
 pages appear under **Admin** in the main desktop sidebar and in **More** on
 mobile web. Audit filters are shareable through the Audit log URL.
 
-The table separates When, Person, Action, and Record. Every row is one line.
+The table separates When, Actor, Action, and Record. Every row is one line.
 The Record column shows what the action affected, and each kind of record has
 its own shape (`auditRecordView` in `apps/shared/audit-record.ts`) so rows sort
 by eye before they are read: another person shows their avatar and opens the
@@ -35,7 +35,7 @@ Announcements, Moderation, Schedules, and Flex & events. Destructive action text
 uses the destructive token. Selecting a row or its keyboard-accessible Details
 button opens the event; closing Details returns focus to the opener.
 
-Person controls open the shared profile preview with a filter action, full
+Actor controls open the shared profile preview with a filter action, full
 profile, Open in Users, and Copy ID. Users links open the exact account through
 the existing staff permission gate. Live records and parent context are links;
 unavailable records keep saved names/previews without a dead primary link.
@@ -58,7 +58,7 @@ later cancellation saved the workshop ID.
 
 ## Filters and search
 
-When, Person, Action, and Record toolbar controls open their own menus.
+When, Actor, Action, and Record toolbar controls open their own menus.
 Category and action checklists support multiple choices: choices within one
 checklist combine with OR, and separate filters combine with AND. Category
 changes remove selected actions outside the selected domains. Exact person and

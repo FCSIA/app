@@ -28,7 +28,7 @@ import { AuditFilterBar } from './audit-filter-bar';
 import { AuditSearch } from './audit-search';
 import { AuditPagination, AuditTable, useAuditDataTable } from './audit-table';
 
-const columns: AuditFilterColumn[] = ['When', 'Person', 'Action', 'Record'];
+const columns: AuditFilterColumn[] = ['When', 'Actor', 'Action', 'Record'];
 
 /** Shown rows against the exact total when one is known; otherwise a lower bound until history is exhausted. */
 function auditCountLabel(audit: ReturnType<typeof useAdminAudit>) {

@@ -89,6 +89,7 @@ export const scheduleFriendUserValidator = v.object({
   lastName: v.string(),
   preferredName: v.optional(v.string()),
   isDeveloper: v.optional(v.boolean()),
+  avatarUrl: v.optional(v.string()),
 });
 
 export const scheduleFriendValidator = v.object({
@@ -113,13 +114,7 @@ export const scheduleDashboardValidator = v.object({
   outgoingRequests: v.array(scheduleFriendRequestValidator),
 });
 
-export const scheduleSearchResultValidator = v.object({
-  _id: v.id("users"),
-  uniqueId: v.string(),
-  firstName: v.string(),
-  lastName: v.string(),
-  preferredName: v.optional(v.string()),
-  isDeveloper: v.optional(v.boolean()),
+export const scheduleSearchResultValidator = scheduleFriendUserValidator.extend({
   friendshipStatus: v.union(
     v.literal("NONE"),
     v.literal("REQUEST_SENT"),
@@ -215,7 +210,7 @@ export function serializeBlock(block: Doc<"schoolDayBlocks">) {
 // Checked against the validator so a field added here without updating
 // `scheduleFriendUserValidator` fails typecheck instead of failing at runtime.
 export function serializeUser(user: Doc<"users">) {
-  return userSummary(user, "uniqueId", "isDeveloper") satisfies Infer<
+  return userSummary(user, "uniqueId", "isDeveloper", "avatarUrl") satisfies Infer<
     typeof scheduleFriendUserValidator
   >;
 }

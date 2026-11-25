@@ -1,11 +1,8 @@
 "use client";
 
-import { Save } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageFrame } from "@/components/layout/page-frame";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { routePath } from "@/lib/routes";
 import { SCHEDULE_FRIENDS_HREF } from "~/apps/shared/routes";
 import { FriendsDayPanel } from "./FriendsDayPanel";
@@ -19,13 +16,8 @@ export function ScheduleWorkspace() {
   const {
     canEditOwnSchedule,
     canManageBlocks,
-    handleSaveSchedule,
     isLoading,
-    isPublic,
-    isScheduleDirty,
-    pendingAction,
     selectedTab,
-    setIsPublic,
   } = useScheduleWorkspace();
   const requestedSection = searchParams?.get("section");
   const section = requestedSection === "templates" || requestedSection === "config" ? requestedSection : "dates";
@@ -53,17 +45,7 @@ export function ScheduleWorkspace() {
       headerSlot={<h1 className="truncate text-lg font-semibold tracking-tight text-foreground">{heading}</h1>}
     >
       <PageFrame className="gap-5">
-        {canEditOwnSchedule && selectedTab === "my" ? (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Switch label="Visible to friends" checked={Boolean(isPublic)} onToggle={() => setIsPublic(!Boolean(isPublic))} />
-              {isScheduleDirty ? (
-                <Button size="sm" leadingIcon={Save} loading={pendingAction === "save-schedule"} onClick={handleSaveSchedule}>Save schedule</Button>
-              ) : null}
-            </div>
-            <MySchedulePanel />
-          </>
-        ) : null}
+        {canEditOwnSchedule && selectedTab === "my" ? <MySchedulePanel /> : null}
         {canEditOwnSchedule && selectedTab === "friends" ? <FriendsDayPanel /> : null}
         {canManageBlocks && selectedTab === "admin" ? <ManageBlocksPanel /> : null}
       </PageFrame>

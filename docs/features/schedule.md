@@ -16,6 +16,7 @@ and special-day plans without rewriting student course choices.
 - Students can select an Infinite Campus Schedule Term screenshot or photo. Tesseract reads the image on their device, without uploading it. Import reads the image's row positions, ignores lunch, SSS/Flex, and Period 9, and selects the available Period 4 or 5 lunch slot. The review table requires every imported class to have a unique, explicitly confirmed canonical period before it can apply to every school weekday.
 - Every student selects exactly one lunch assignment: Period 4 or Period 5. A selected lunch period cannot also contain a class on any weekday.
 - Students can inspect the resolved schedule for a date, including reordered or shortened periods, custom blocks, omitted periods, and special-day labels.
+- The date toolbar and period table stay in place when switching between viewing and editing. Edit mode adds course selectors to the same table. Class, lunch, and visibility changes stay in a draft until the student selects Save schedule.
 - Students choose public/private schedule visibility.
 - Students search classmates and send friend requests.
 - Students can create seven-day, revocable friend links. Request links send a

@@ -30,20 +30,6 @@ export function mergeImportedSchedule(
   return { entries: next.filter((entry) => entry.periodNumber !== lunchNumber), lunchPeriod: nextLunch };
 }
 
-export function buildScheduleRecord(
-  entries: StudentScheduleDraftEntry[],
-  isPublic: boolean,
-  lunchPeriod: ScheduleLunchPeriod | null,
-) {
-  return {
-    id: 'draft',
-    isPublic,
-    lunchPeriod,
-    lunchNeedsResolution: lunchPeriod === null,
-    entries,
-  };
-}
-
 export function resolveScheduleTab(
   requestedTab: string | null,
   canEditOwnSchedule: boolean,

@@ -21,11 +21,8 @@ import type {
   ScheduleWeekday,
   SchoolDayBlock,
   StudentScheduleDraftEntry,
+  StudentScheduleRecord,
 } from "@/components/schedule/types";
-import {
-  findScheduleEntry,
-  getCurrentScheduleStatus,
-} from "@/components/schedule/schedule-utils";
 import { useToast } from "@/hooks/use-toast";
 import { useCurrentUser } from "@/lib/auth";
 import type { ImportedScheduleRow } from "@/lib/schedule-ocr";
@@ -37,7 +34,6 @@ import {
 } from "~/apps/shared/school-time";
 import type { ScheduleDraftState, ScheduleTabState } from "../_types";
 import {
-  buildScheduleRecord,
   isScheduleDraftDirty,
   moveClassesToFormerLunchPeriod,
   mergeImportedSchedule,
@@ -83,9 +79,7 @@ function useScheduleWorkspaceValue(initialSearch: string) {
     isPublic: false,
     lunchPeriod: DEFAULT_LUNCH_PERIOD,
   });
-  const [lastSavedSchedule, setLastSavedSchedule] = useState<
-    Pick<ScheduleDraftState, "entries" | "isPublic" | "lunchPeriod"> | undefined
-  >();
+  const [lastSavedSchedule, setLastSavedSchedule] = useState<StudentScheduleRecord>();
   const [creatingDay, setCreatingDay] = useState<ScheduleWeekday | null>(null);
   const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -111,28 +105,26 @@ function useScheduleWorkspaceValue(initialSearch: string) {
       isAuthenticated ? { limit: 200 } : "skip",
     ) ?? EMPTY_COURSES;
   const sourceSchedule = data?.mySchedule;
-  const sourceScheduleRef = useRef(sourceSchedule);
-  useEffect(() => {
-    if (sourceScheduleRef.current !== sourceSchedule) {
-      sourceScheduleRef.current = sourceSchedule;
-      setLastSavedSchedule(undefined);
-    }
-  }, [sourceSchedule]);
-
-  let scheduleEntries = scheduleDraft.entries;
-  let isPublic = scheduleDraft.isPublic;
-  let lunchPeriod = scheduleDraft.lunchPeriod;
+  let visibleDraft = scheduleDraft;
   if (scheduleDraft.source !== sourceSchedule) {
-    scheduleEntries = sourceSchedule?.entries ?? [];
-    isPublic = sourceSchedule?.isPublic ?? false;
-    lunchPeriod = sourceSchedule ? sourceSchedule.lunchPeriod : DEFAULT_LUNCH_PERIOD;
-    setScheduleDraft({
-      source: sourceSchedule,
-      entries: scheduleEntries,
-      isPublic,
-      lunchPeriod,
-    });
+    // Queries for different dates return separate copies of the same saved
+    // classes. A date change must leave the student's unsaved edits in place.
+    const sameSavedSchedule = sourceSchedule && sourceSchedule.id === scheduleDraft.source?.id
+      && !isScheduleDraftDirty({ source: scheduleDraft.source, ...sourceSchedule });
+    const confirmedSave = sourceSchedule && sourceSchedule.id === lastSavedSchedule?.id
+      && !isScheduleDraftDirty({ source: lastSavedSchedule, ...sourceSchedule });
+    visibleDraft = sameSavedSchedule || confirmedSave
+      ? { ...scheduleDraft, source: sourceSchedule }
+      : {
+          source: sourceSchedule,
+          entries: sourceSchedule?.entries ?? [],
+          isPublic: sourceSchedule?.isPublic ?? false,
+          lunchPeriod: sourceSchedule ? sourceSchedule.lunchPeriod : DEFAULT_LUNCH_PERIOD,
+        };
+    setScheduleDraft(visibleDraft);
+    if (!sameSavedSchedule) setLastSavedSchedule(undefined);
   }
+  const { entries: scheduleEntries, isPublic, lunchPeriod } = visibleDraft;
 
   let activeTab = tabState.activeTab;
   if (
@@ -289,12 +281,7 @@ function useScheduleWorkspaceValue(initialSearch: string) {
           }),
         "Schedule saved",
       );
-      if (!savedSchedule) return;
-      setLastSavedSchedule({
-        entries: savedSchedule.entries,
-        isPublic: savedSchedule.isPublic,
-        lunchPeriod: savedSchedule.lunchPeriod,
-      });
+      if (savedSchedule) setLastSavedSchedule(savedSchedule);
     })();
   };
 
@@ -338,10 +325,6 @@ function useScheduleWorkspaceValue(initialSearch: string) {
   };
 
   const blocks = data?.blocks ?? EMPTY_BLOCKS;
-  const draftSchedule = useMemo(
-    () => buildScheduleRecord(scheduleEntries, isPublic, lunchPeriod),
-    [isPublic, lunchPeriod, scheduleEntries],
-  );
   const isScheduleDirty = useMemo(
     () =>
       isScheduleDraftDirty({
@@ -352,22 +335,6 @@ function useScheduleWorkspaceValue(initialSearch: string) {
       }),
     [isPublic, lastSavedSchedule, lunchPeriod, scheduleEntries, sourceSchedule],
   );
-  const currentStatus = useMemo(
-    () =>
-      getCurrentScheduleStatus(
-        canEditOwnSchedule ? draftSchedule : null,
-        blocks,
-      ),
-    [blocks, canEditOwnSchedule, draftSchedule],
-  );
-  const nextEntry =
-    currentStatus.nextBlock?.periodNumber != null
-      ? findScheduleEntry(
-          draftSchedule,
-          currentStatus.nextBlock.weekday,
-          currentStatus.nextBlock.periodNumber,
-        )
-      : null;
 
   const updateScheduleEntry = (
     weekday: ScheduleWeekday,
@@ -400,7 +367,6 @@ function useScheduleWorkspaceValue(initialSearch: string) {
     courses,
     createBlock,
     creatingDay,
-    currentStatus,
     data,
     deleteBlock,
     deferredSearch,
@@ -413,7 +379,6 @@ function useScheduleWorkspaceValue(initialSearch: string) {
     isScheduleDirty,
     lunchPeriod,
     isSearching,
-    nextEntry,
     normalizedDeferredSearch,
     pendingAction,
     removeFriend,

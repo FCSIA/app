@@ -290,6 +290,7 @@ export function FriendsDayPanel() {
                       <CardFooter>
                         <AvatarStack
                           people={row.together.map(({ friend }) => friend.user)}
+                          size="md"
                         />
                       </CardFooter>
                     )}

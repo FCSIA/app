@@ -18,6 +18,7 @@ import {
   BellRing,
   CalendarDays,
   ChevronDown,
+  ChevronUp,
   Hash,
   FolderOpen,
   Megaphone,
@@ -149,13 +150,18 @@ export function NotificationSettingsPanel() {
               <AtSign className="size-4 text-primary-ink" aria-hidden />
               <h2 className="text-sm font-semibold text-foreground">Club notifications</h2>
             </div>
+            {involvedClubs.length > 0 ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Channel mentions follow <a className="underline" href="#notification-global-CLUB_CHANNEL_MENTION">your general mention setting</a> until you change a channel. Turning off a club pauses its alerts.
+              </p>
+            ) : null}
           </div>
           {clubsLoading ? (
             <p className="text-sm text-muted-foreground">Loading...</p>
           ) : involvedClubs.length > 0 ? (
             <div className="flex flex-col gap-4">
               {involvedClubs.map((club) => (
-                <ClubNotificationChannels key={club._id} clubId={club._id} clubName={club.name} />
+                <ClubNotificationChannels key={club._id} clubId={club._id} clubName={club.name} preferences={preferences} />
               ))}
             </div>
           ) : (
@@ -172,17 +178,21 @@ type Channel = ClubNavigation['channels'][number];
 type Unit = ClubNavigation['units'][number];
 type Preferences = FunctionReturnType<typeof api.notifications.preferences.list> | undefined;
 
-function ClubNotificationChannels({ clubId, clubName }: { clubId: Id<'clubs'>; clubName: string }) {
+function ClubNotificationChannels({ clubId, clubName, preferences }: {
+  clubId: Id<'clubs'>;
+  clubName: string;
+  preferences: Preferences;
+}) {
   const shape = useShape();
   const navigation = useQuery(api.clubs.detail.getWorkspaceNavigation, { clubId });
-  const preferences = useQuery(api.notifications.preferences.list);
+  const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    if (!open) return;
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [open]);
   const [optimisticClubEnabled, setOptimisticClubEnabled] = useState<boolean | null>(null);
-  const [open, setOpen] = useState(false);
   const tree = useMemo(
     () => buildNotificationChannelTree(navigation?.units ?? [], navigation?.channels ?? []),
     [navigation],
@@ -194,6 +204,10 @@ function ClubNotificationChannels({ clubId, clubName }: { clubId: Id<'clubs'>; c
   );
   const storedClubEnabled = clubPreference?.enabled !== false && clubPreference?.level !== 'OFF';
   const clubEnabled = optimisticClubEnabled ?? storedClubEnabled;
+  const channelCount = navigation?.channels.length;
+  const channelLabel = channelCount === undefined
+    ? 'Channels'
+    : `${channelCount} ${channelCount === 1 ? 'channel' : 'channels'}`;
 
   useEffect(() => {
     if (optimisticClubEnabled !== null && preferences !== undefined && storedClubEnabled === optimisticClubEnabled) {
@@ -202,56 +216,57 @@ function ClubNotificationChannels({ clubId, clubName }: { clubId: Id<'clubs'>; c
   }, [optimisticClubEnabled, preferences, storedClubEnabled]);
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <div className={cn('overflow-hidden border border-border/50 bg-card', shape.mergedBg)}>
-        <div id={`notification-club-${clubId}`} className="flex min-w-0 items-center gap-2 bg-surface-3/80 px-3 py-2">
-          <Megaphone className={cn('size-4 shrink-0', clubEnabled ? 'text-primary-ink' : 'text-muted-foreground')} aria-hidden />
-          <h3 className="min-w-0 flex-1 truncate text-sm font-semibold" title={clubName}>{clubName}</h3>
-          <CollapsibleTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={`${open ? 'Collapse' : 'Expand'} ${clubName} notification settings`}
-            >
-              {navigation ? (
-                <span className="tabular-nums">
-                  {navigation.channels.length} channel{navigation.channels.length === 1 ? '' : 's'}
-                </span>
-              ) : null}
-              <ChevronDown className={cn('size-3.5 transition-transform motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
-            </Button>
-          </CollapsibleTrigger>
-          <NotificationScopeSwitch
-            category="CLUB_ANNOUNCEMENT"
-            label={`${clubName} notifications`}
-            clubId={clubId}
-            compact
-            className="shrink-0"
-            onOptimisticChange={setOptimisticClubEnabled}
-          />
-        </div>
-        <p className="px-3 py-2 text-xs text-muted-foreground">
-          {clubPreference?.scopeKey === 'global' ? <>Club alerts inherit <a className="underline" href="#notification-global-CLUB_ANNOUNCEMENT">global club announcements</a>.</> : 'The club toggle controls alerts for this club.'} An off club pauses channel alerts without erasing their preferences.
-        </p>
-        <CollapsibleContent className="border-t border-border/30 px-3 pb-2">
-          {navigation === undefined ? (
-            <p className="py-3 text-xs text-muted-foreground" role="status">Loading channels…</p>
-          ) : tree.length ? (
-            <NotificationChannelBranches nodes={tree} clubId={clubId} clubEnabled={clubEnabled} preferences={preferences} now={now} />
-          ) : (
-            <p className="py-3 text-xs text-muted-foreground">No channels available.</p>
-          )}
-        </CollapsibleContent>
+    <Collapsible
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        if (nextOpen) setNow(Date.now());
+      }}
+      className={cn('border border-border/50 bg-card', shape.mergedBg)}
+    >
+      <div className="flex min-w-0 items-center gap-2 px-3 py-2">
+        <Megaphone className={cn('size-4 shrink-0', clubEnabled ? 'text-primary-ink' : 'text-muted-foreground')} aria-hidden />
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold" title={clubName}>{clubName}</h3>
+        <CollapsibleTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`${channelLabel} for ${clubName}`}
+            trailingIcon={open ? ChevronUp : ChevronDown}
+            className="shrink-0 tabular-nums"
+          >
+            {channelLabel}
+          </Button>
+        </CollapsibleTrigger>
+        <NotificationScopeSwitch
+          category="CLUB_ANNOUNCEMENT"
+          label={`${clubName} notifications`}
+          clubId={clubId}
+          compact
+          className="shrink-0"
+          onOptimisticChange={setOptimisticClubEnabled}
+        />
       </div>
+      <CollapsibleContent className="border-t border-border/30 px-3 pb-2">
+        {!clubEnabled ? (
+          <p className="pt-2 text-xs text-muted-foreground">Club alerts paused. You can still change channel preferences.</p>
+        ) : null}
+        {navigation === undefined ? (
+          <p className="py-3 text-xs text-muted-foreground" role="status">Loading channels…</p>
+        ) : tree.length ? (
+          <NotificationChannelBranches nodes={tree} clubId={clubId} preferences={preferences} now={now} />
+        ) : (
+          <p className="py-3 text-xs text-muted-foreground">No channels available.</p>
+        )}
+      </CollapsibleContent>
     </Collapsible>
   );
 }
 
-function NotificationChannelBranches({ nodes, clubId, clubEnabled, preferences, now }: {
+function NotificationChannelBranches({ nodes, clubId, preferences, now }: {
   nodes: NotificationChannelNode<Unit, Channel>[];
   clubId: Id<'clubs'>;
-  clubEnabled: boolean;
   preferences: Preferences;
   now: number;
 }) {
@@ -268,10 +283,10 @@ function NotificationChannelBranches({ nodes, clubId, clubEnabled, preferences, 
                 <FolderOpen className="size-4 shrink-0" aria-hidden />
                 <span className="min-w-0 truncate text-sm font-medium" title={node.unit.name}>{node.unit.name}</span>
               </div>
-              <NotificationChannelBranches nodes={node.children} clubId={clubId} clubEnabled={clubEnabled} preferences={preferences} now={now} />
+              <NotificationChannelBranches nodes={node.children} clubId={clubId} preferences={preferences} now={now} />
             </>
           ) : (
-            <ChannelNotificationRow channel={node.channel} clubId={clubId} clubEnabled={clubEnabled} preferences={preferences} now={now} />
+            <ChannelNotificationRow channel={node.channel} clubId={clubId} preferences={preferences} now={now} />
           )}
         </li>
       ))}
@@ -279,43 +294,38 @@ function NotificationChannelBranches({ nodes, clubId, clubEnabled, preferences, 
   );
 }
 
-function ChannelNotificationRow({ channel, clubId, clubEnabled, preferences, now }: {
+function ChannelNotificationRow({ channel, clubId, preferences, now }: {
   channel: Channel;
   clubId: Id<'clubs'>;
-  clubEnabled: boolean;
   preferences: Preferences;
   now: number;
 }) {
-  const mention = preferences?.find((p) => p.category === 'CLUB_CHANNEL_MENTION' && p.scopeKey === `channel:${channel._id}`);
-  const global = preferences?.find((p) => p.category === 'CLUB_CHANNEL_MENTION' && p.scopeKey === 'global');
-  const preference = mention ?? global;
+  const hasOverride = preferences?.some((p) => p.category === 'CLUB_CHANNEL_MENTION' && p.scopeKey === `channel:${channel._id}`);
   const muted = isMuteActive(preferences?.find((p) => p.category === 'CLUB_CHANNEL_MESSAGE' && p.scopeKey === `mute:channel:${channel._id}`), now);
-  const enabled = !preference || (preference.enabled !== false && preference.level !== 'OFF');
   return (
-    <div>
     <div className="flex min-h-10 min-w-0 items-center justify-between gap-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
         <Hash className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <span className="truncate text-sm" title={channel.name}>{channel.name}</span>
       </div>
-      <NotificationScopeSwitch
-        category="CLUB_CHANNEL_MENTION"
-        label={`${channel.name} mentions`}
-        clubId={clubId}
-        channelId={channel._id}
-        compact
-        className="shrink-0"
-      />
-    </div>
-    <p className="pb-2 text-xs text-muted-foreground">
-      {preferences === undefined ? 'Loading effective preferences…' : !clubEnabled ? (
-        <>Alerts paused by <a className="underline" href={`#notification-club-${clubId}`}>club notifications</a>. Your channel choice remains editable and saved.</>
-      ) : muted ? (
-        <>Alerts paused by a channel mute. <a className="underline" href={`/clubs/${clubId}/channels/${channel._id}`}>Open channel notification settings to unmute</a>. Your saved preference remains editable.</>
-      ) : (
-        <>{mention ? 'Channel override' : 'Inherited from global mentions'}: {enabled ? 'in-app alerts allowed' : 'off'}. <a className="underline" href={mention ? `/clubs/${clubId}/channels/${channel._id}` : '#notification-global-CLUB_CHANNEL_MENTION'}>{mention ? 'Channel alert settings' : 'Global mentions toggle'}</a>. Channel mutes can pause alerts; push also depends on browser setup and delivery availability.</>
-      )}
-    </p>
+      <div className="flex shrink-0 items-center gap-3">
+        {muted || hasOverride ? (
+          <a
+            href={`/clubs/${clubId}/channels/${channel._id}`}
+            className="text-xs text-muted-foreground underline"
+            aria-label={`${channel.name} alert settings (${muted ? 'muted' : 'custom preference'})`}
+          >
+            {muted ? 'Muted' : 'Custom'}
+          </a>
+        ) : null}
+        <NotificationScopeSwitch
+          category="CLUB_CHANNEL_MENTION"
+          label={`${channel.name} mentions`}
+          clubId={clubId}
+          channelId={channel._id}
+          compact
+        />
+      </div>
     </div>
   );
 }

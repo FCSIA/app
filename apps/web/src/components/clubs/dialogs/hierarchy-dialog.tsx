@@ -229,6 +229,7 @@ export function ClubStructureEditor({ club }: { club: ClubDetail }) {
                     type="button"
                     variant="ghost"
                     size="sm"
+                    leadingIcon={GitBranch}
                     aria-current={selectedId === unit._id ? 'page' : undefined}
                     className={cn(
                       'h-9 w-full justify-start gap-2 px-2 font-normal',
@@ -240,8 +241,7 @@ export function ClubStructureEditor({ club }: { club: ClubDetail }) {
                       setCreateParentId(undefined);
                     }}
                   >
-                    <GitBranch className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate text-left">{unit.name}</span>
+                    <span className="truncate text-left">{unit.name}</span>
                   </Button>
                 ))}
                 {hierarchy && hierarchy.units.length === 0 ? (

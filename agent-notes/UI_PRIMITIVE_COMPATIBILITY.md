@@ -211,6 +211,15 @@ the local type ladder (no registry `typeClass`/`field` size roles).
 form popovers. The Table ignores mouse events bubbled from portalled children
 so an open header popup never lights the rows underneath.
 
+## Button label anatomy
+
+Fluid Button trims the text box to optically center plain labels. The local
+adapter uses a centered flex row for rich labels such as the account avatar
+and name. Applying the text trim to media shifts it off the button's center.
+Use `leadingIcon` and `trailingIcon` for ordinary icons beside a label. A raw
+SVG in the upstream text wrapper can start a separate line under Tailwind's
+preflight. Loading buttons reserve the same layout as the resting button.
+
 ## Concrete failure: `Toggle` inside `Tooltip`
 
 `Tooltip` renders Radix `Trigger asChild`, which passes its own `data-state`

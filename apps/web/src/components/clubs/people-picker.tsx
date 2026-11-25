@@ -134,11 +134,11 @@ export function PeoplePicker({
                 type="button"
                 variant="tertiary"
                 size="sm"
+                trailingIcon={X}
                 onClick={() => togglePerson(person._id)}
                 aria-label={`Remove ${displayName(person)}`}
               >
                 {displayName(person)}
-                <X />
               </Button>
             </Tooltip>
           ))}

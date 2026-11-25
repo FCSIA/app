@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Children,
   cloneElement,
   forwardRef,
   isValidElement,
@@ -216,6 +217,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           : null;
     const Comp = asChildElement ? Slot : "button";
     const label = asChildElement ? asChildElement.props.children : children;
+    const isTextLabel = Children.toArray(label).every(
+      (child) => typeof child === "string" || typeof child === "number"
+    );
     // Resolve the size: explicit prop (legacy aliases mapped onto the
     // canonical ladder) > surrounding SizeProvider > default.
     const contextSize = useSizeVariant();
@@ -251,6 +255,39 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ? loadingBgVariants[variant ?? "primary"]
         : bgVariants[variant ?? "primary"];
 
+    const content = isIconOnly ? (
+      <span className="[&_svg]:stroke-[1.5] [&_svg]:transition-[stroke-width] [&_svg]:duration-80 group-hover:[&_svg]:stroke-[2]">
+        {label}
+      </span>
+    ) : (
+      <>
+        {LeadingIcon && (
+          <LeadingIcon
+            size={iconSize}
+            strokeWidth={1.5}
+            className="shrink-0 transition-[stroke-width] duration-80 group-hover:stroke-[2]"
+          />
+        )}
+        {/* Trim the cap box of text labels only. Rich labels align their
+            children as a row, so media never participates in a text baseline. */}
+        <span
+          className={isTextLabel
+            ? "[text-box:trim-both_cap_alphabetic]"
+            : "inline-flex min-w-0 items-center gap-[inherit]"}
+        >
+          {label}
+        </span>
+        {TrailingIcon && (
+          <TrailingIcon
+            size={iconSize}
+            strokeWidth={1.5}
+            className="shrink-0 transition-[stroke-width] duration-80 group-hover:stroke-[2]"
+          />
+        )}
+        {shortcutCaps}
+      </>
+    );
+
     const internals = (
       <>
         <span
@@ -261,18 +298,11 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
             bgClass
           )}
         />
-        <span className="relative inline-flex items-center justify-center gap-[inherit]">
+        <span className="relative inline-flex min-w-0 items-center justify-center gap-[inherit]">
           {loading ? (
             <>
-              <span className="flex items-center justify-center gap-[inherit] opacity-0">
-                {LeadingIcon && !isIconOnly && (
-                  <LeadingIcon size={iconSize} strokeWidth={2} />
-                )}
-                {label}
-                {TrailingIcon && !isIconOnly && (
-                  <TrailingIcon size={iconSize} strokeWidth={2} />
-                )}
-                {shortcutCaps}
+              <span className="flex min-w-0 items-center justify-center gap-[inherit] opacity-0">
+                {content}
               </span>
               <span className="absolute inset-0 flex items-center justify-center">
                 {/* Two arcs on one eased lap per second: they stretch while
@@ -300,34 +330,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                 </svg>
               </span>
             </>
-          ) : isIconOnly ? (
-            <span className="[&_svg]:stroke-[1.5] [&_svg]:transition-[stroke-width] [&_svg]:duration-80 group-hover:[&_svg]:stroke-[2]">
-              {label}
-            </span>
-          ) : (
-            <>
-              {LeadingIcon && (
-                <LeadingIcon
-                  size={iconSize}
-                  strokeWidth={1.5}
-                  className="transition-[stroke-width] duration-80 group-hover:stroke-[2]"
-                />
-              )}
-              {/* text-box only applies to block containers, so the trim lives
-                  on the label span (a blockified flex item), not the flex root.
-                  The button's height is fixed (h-*), so this doesn't change
-                  layout — it just centers the cap-to-baseline box optically. */}
-              <span className="[text-box:trim-both_cap_alphabetic]">{label}</span>
-              {TrailingIcon && (
-                <TrailingIcon
-                  size={iconSize}
-                  strokeWidth={1.5}
-                  className="transition-[stroke-width] duration-80 group-hover:stroke-[2]"
-                />
-              )}
-              {shortcutCaps}
-            </>
-          )}
+          ) : content}
         </span>
       </>
     );

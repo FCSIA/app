@@ -221,7 +221,7 @@ function AppShellHeader({
                 >
                   <UserAvatar person={user} className="size-9" />
                 </PresenceAvatar>
-                <span className="hidden truncate pl-1 sm:inline">
+                <span className="hidden truncate sm:inline">
                   {displayName(user)}
                 </span>
               </Button>

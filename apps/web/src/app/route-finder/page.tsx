@@ -250,10 +250,11 @@ export default function RouteFinderPage() {
                 <Button
                   type="button"
                   variant="secondary"
+                  leadingIcon={Star}
+                  className="aria-pressed:[&_svg]:fill-current"
                   onClick={() => toggleSaved(routeEntry)}
                   aria-pressed={currentSaved}
                 >
-                  <Star className="size-4" fill={currentSaved ? 'currentColor' : 'none'} />
                   {currentSaved ? 'Saved' : 'Save route'}
                 </Button>
               ) : null}

@@ -221,9 +221,14 @@ function ArchivedBoards({
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className="group/archived -ml-2 w-fit">
-          <ChevronRight className="size-3.5 transition-transform group-data-[state=open]/archived:rotate-90" />
-          Archived ({count})
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          leadingIcon={ChevronRight}
+          className="-ml-2 w-fit [&_svg]:transition-[stroke-width,transform] aria-expanded:[&_svg]:rotate-90 motion-reduce:[&_svg]:transition-none"
+        >
+          {`Archived (${count})`}
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent>

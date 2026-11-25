@@ -51,11 +51,11 @@ export function PinnedMessagesButton({
           <Button
             type="button"
             variant="ghost"
-            size="compact"
+            size={messages.length ? "compact" : "icon-compact"}
+            leadingIcon={messages.length ? Pin : undefined}
             aria-label={`${messages.length}${hasMore ? '+' : ''} pinned ${messages.length === 1 ? 'message' : 'messages'}`}
           >
-            <Pin />
-            {messages.length ? <Badge>{messages.length}{hasMore ? '+' : ''}</Badge> : null}
+            {messages.length ? <Badge>{messages.length}{hasMore ? '+' : ''}</Badge> : <Pin />}
           </Button>
         </PopoverTrigger>
       </Tooltip>

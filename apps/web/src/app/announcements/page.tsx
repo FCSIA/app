@@ -503,11 +503,10 @@ export default function AnnouncementsPage() {
                   <Label className="text-sm font-semibold">Audience</Label>
                   <Popover>
                     <PopoverTrigger asChild>
-                      <Button type="button" variant="tertiary" className="w-full justify-between" active={audienceMode === 'TARGETED'}>
+                      <Button type="button" variant="tertiary" trailingIcon={ChevronDown} className="w-full justify-start" active={audienceMode === 'TARGETED'}>
                         {audienceMode === 'SCHOOL_WIDE'
                           ? 'School-wide'
                           : `${form.targetGrades.length + form.targetMajorPathways.length + form.targetMinorPathways.length} audience filters selected`}
-                        <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-[min(28rem,calc(100vw-2rem))] p-3">

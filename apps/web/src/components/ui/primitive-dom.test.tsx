@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { DatePicker, type DatePickerProps } from './date-picker';
 import { FileThumbnail } from './file-thumbnail';
 import { ActivityHeatmap } from './activity-heatmap';
+import { Button } from './button';
 import { Table, TableBody, TableCell, TableRow } from './table';
 
 const hover = vi.hoisted(() => ({ setActive: undefined as undefined | ((index: number | null) => void) }));
@@ -37,6 +38,19 @@ async function mount(children: React.ReactNode) {
   root = createRoot(container);
   await act(() => root!.render(children));
 }
+
+test('button centers rich labels and keeps the same layout while loading', async () => {
+  const label = <><span data-avatar /><span>Account</span></>;
+  await mount(<><Button>Account</Button><Button>{label}</Button><Button loading>{label}</Button></>);
+  const [text, rich, loading] = Array.from(container.querySelectorAll('button'));
+  expect(text.querySelector('[class*="text-box"]')?.textContent).toBe('Account');
+  for (const button of [rich, loading]) {
+    const labelRow = button.querySelector('[data-avatar]')?.parentElement;
+    expect(labelRow?.classList.contains('items-center')).toBe(true);
+    expect(labelRow?.className).not.toContain('text-box');
+  }
+  expect(loading.getAttribute('aria-busy')).toBe('true');
+});
 
 describe('DatePicker native form behavior', () => {
   const cases: DatePickerProps[] = [

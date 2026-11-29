@@ -45,10 +45,6 @@ const pathwayStudentCountsValidator = v.object({
   ENGINEERING: v.number(),
 });
 
-function currentSchoolYearStart(now: Date): number {
-  return now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
-}
-
 /**
  * Counts active students per major. A snapshot run reads the roster once and
  * carries these totals between batches; reading it again for every student
@@ -586,13 +582,21 @@ export const runSnapshotBatch = internalMutation({
   },
 });
 
-/** Refreshes every active student's current-school-year snapshot overnight. */
+/**
+ * Refreshes every active student's snapshot overnight, but only while Wrapped
+ * is open. A full refresh reads each student's whole year of messages, so
+ * running it every day of the year spent gigabytes of database I/O on
+ * snapshots nobody could see. Outside the window, `getMine` still builds a
+ * live summary for admins who preview it.
+ */
 export const refreshCurrentSchoolYear = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
+    const window = wrappedAvailability(new Date());
+    if (!window.open) return null;
     await ctx.scheduler.runAfter(0, internal.wrapped.snapshots.runSnapshotBatch, {
-      schoolYear: currentSchoolYearStart(new Date()),
+      schoolYear: window.schoolYear,
       refresh: true,
     });
     return null;

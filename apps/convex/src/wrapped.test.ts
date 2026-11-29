@@ -118,3 +118,35 @@ describe("Wrapped snapshot batches", () => {
     expect(peers.get(ids.undeclared)).toBe(0);
   });
 });
+
+describe("Wrapped nightly refresh", () => {
+  test("does nothing while Wrapped is closed", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 15, 12));
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      await insertUser(ctx, { uniqueId: "STU1", firstName: "Closed", lastName: "Window", roles: ["STUDENT"] });
+    });
+
+    await t.mutation(internal.wrapped.snapshots.refreshCurrentSchoolYear, {});
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const snapshots = await t.run(async (ctx) => ctx.db.query("wrappedSnapshots").take(5));
+    expect(snapshots).toHaveLength(0);
+  });
+
+  test("refreshes the school year that Wrapped shows while it is open", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 4, 10, 12));
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      await insertUser(ctx, { uniqueId: "STU1", firstName: "Open", lastName: "Window", roles: ["STUDENT"] });
+    });
+
+    await t.mutation(internal.wrapped.snapshots.refreshCurrentSchoolYear, {});
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    const snapshots = await t.run(async (ctx) => ctx.db.query("wrappedSnapshots").take(5));
+    expect(snapshots.map((snapshot) => snapshot.schoolYearStart)).toEqual([2025]);
+  });
+});

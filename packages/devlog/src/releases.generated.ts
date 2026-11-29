@@ -7,6 +7,25 @@ export const RELEASE_CHANNEL: ReleaseChannel = 'alpha';
 
 export const RELEASES: readonly Release[] = [
   {
+    "version": "0.8.51",
+    "date": "2026-11-29",
+    "commit": "cf6e1bf9",
+    "changes": [
+      {
+        "category": "Internal",
+        "scope": "wrapped",
+        "summary": "Run the nightly Wrapped snapshot refresh only while Wrapped is open in May, cutting database I/O on idle months.",
+        "commit": "cf6e1bf9"
+      },
+      {
+        "category": "Improved",
+        "scope": "users",
+        "summary": "Keep role and status badges whole.",
+        "commit": "6419a070"
+      }
+    ]
+  },
+  {
     "version": "0.8.50",
     "date": "2026-11-25",
     "commit": "965ca666",

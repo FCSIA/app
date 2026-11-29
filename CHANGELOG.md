@@ -12,6 +12,16 @@ capability bumps the minor version, and a fix-only release bumps the patch.
 Entries marked **Internal** are tooling, dependency, and documentation work. They
 are recorded here for maintainers and hidden from the in-app devlog.
 
+## v0.8.51 — 2026-11-29 (alpha)
+
+### Improved
+
+- **users** — Keep role and status badges whole. ([`6419a070`](https://github.com/FCSIA/ia-app/commit/6419a070))
+
+### Internal
+
+- **wrapped** — Run the nightly Wrapped snapshot refresh only while Wrapped is open in May, cutting database I/O on idle months. ([`cf6e1bf9`](https://github.com/FCSIA/ia-app/commit/cf6e1bf9))
+
 ## v0.8.50 — 2026-11-25 (alpha)
 
 ### Improved

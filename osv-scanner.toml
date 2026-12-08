@@ -4,16 +4,6 @@ ignoreUntil = 2027-01-16
 reason = "Reviewed 2026-11-17; owner @rebanto; scope enforced by scripts/dependency-security.test.mjs. All locked picomatch 2.3.2 and 4.0.7 installations are source-patched to literalize repeated extglobs containing a top-level unbounded wildcard, including the single-branch +(*a) case. Time-bounded regressions exercise every locked caller path and ordinary glob, extglob, escaped-star and bracket behavior. No fixed upstream release exists (latest 4.0.7); this is a version-scoped local hardening exception, not an upstream fix. Remove it after validating a fixed release."
 
 [[IgnoredVulns]]
-id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2027-01-16
-reason = "Reviewed 2026-11-17; owner @rebanto; scope enforced by scripts/dependency-security.test.mjs. minimatch 9.0.9 and 10.2.6 carry the upstream 77a0f5c preprocessing bounds in both CJS and ESM builds; regressions verify bounded amplification, skipped quadratic deduplication and ordinary matches. Fixed upstream 11 changes the matcher engine, so preserve old caller APIs until their migration is reviewed. Legacy 3.1.5 lacks the implicated firstPhasePreProcess/optimizationLevel algorithm, which the regression verifies. This is a version-scoped patch/non-applicability exception, not a package-wide fix."
-
-[[IgnoredVulns]]
-id = "GHSA-3g3m-2fjr-6pw4"
-ignoreUntil = 2027-01-16
-reason = "Reviewed 2026-11-17; owner @rebanto; scope enforced by scripts/dependency-security.test.mjs. glob 10.5.0 and 13.0.6 are source-patched in both CJS and ESM builds so all four aborted walker branches immediately return cb(). Regressions exercise each cancellation branch and ordinary async/sync/stream traversal. Fixed glob 14 changes its minimatch/path-scurry dependency generations; preserve existing callers pending a reviewed migration. glob 7.2.3 precedes the affected v9+ walker. Remove these version-only exceptions with a validated fixed-major upgrade."
-
-[[IgnoredVulns]]
 id = "GHSA-fm4j-4xhm-xpwx"
 ignoreUntil = 2027-01-16
 reason = "Reviewed 2026-11-17; owner @rebanto; scope enforced by scripts/dependency-security.test.mjs. Package-name reuse false positive: sandbox 4.4.0 is the Vercel Sandbox CLI (https://github.com/vercel/sandbox/tree/main/packages/sandbox), not the abandoned gf3/sandbox JavaScript isolation library in this 2020 advisory. OSV records last_known_affected_version_range <1.0.0 but has an unbounded SEMVER range. scripts/dependency-security.test.mjs checks every locked sandbox instance and the installed package provenance. Recheck the database correction before expiry."

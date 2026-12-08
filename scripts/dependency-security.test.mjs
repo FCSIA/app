@@ -163,10 +163,6 @@ test("audit exceptions expire and cover only the reviewed package versions", () 
     sandbox: ["4.4.0"],
     deepmerge: ["4.3.1"],
     zod: ["3.22.4", "3.25.76", "4.6.7"],
-    // The November glob and minimatch ignores still exist in the scanner
-    // config. Require upstream fixed versions or the unaffected legacy matcher.
-    glob: ["14.0.6"],
-    minimatch: ["3.1.5", "11.0.12"],
     picomatch: ["2.3.2", "4.0.7"],
     "better-auth": ["1.6.22"],
     "@better-auth/core": ["1.6.22"],
@@ -185,7 +181,6 @@ test("audit exceptions expire and cover only the reviewed package versions", () 
   assert.deepEqual(blocks.map((block) => block.match(/id = "([^"]+)"/)[1]).sort(), [
     "GHSA-fm4j-4xhm-xpwx", "GHSA-gc25-3vc5-2jf9", "GHSA-mrhx-c7xc-m3w5",
     "GHSA-44jh-23m7-hpcf", "GHSA-965c-763c-88jm", "GHSA-q84f-53jg-9ppm", "GHSA-r4xp-prcw-77qf",
-    "GHSA-g3hv-75wg-m249", "GHSA-3g3m-2fjr-6pw4",
     "GHSA-fc5q-39xc-vjpf",
   ].sort());
   for (const block of blocks) {

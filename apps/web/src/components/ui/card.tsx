@@ -58,6 +58,8 @@ interface CardGroupContextValue {
   outlined: boolean;
   /** Shared by the frame, card surfaces, stretched focus, and moving hover. */
   containerShape: string;
+  /** The group's highlight glides over its clickable cards. */
+  fluidHover: boolean;
 }
 
 const CardGroupContext = createContext<CardGroupContextValue | null>(null);
@@ -75,6 +77,9 @@ interface CardContextValue {
    *  column beside the image, so the footer drops below the text (hugged and
    *  vertically centred) instead of trailing to the right. */
   hasImage: boolean;
+  /** The card takes a hover fill: the group's gliding highlight, or its own
+   *  tint when it stands alone. */
+  hovers: boolean;
 }
 
 const CardContext = createContext<CardContextValue>({
@@ -82,6 +87,7 @@ const CardContext = createContext<CardContextValue>({
   orientation: "card",
   clickable: false,
   hasImage: false,
+  hovers: false,
 });
 
 // ── CardGroup ────────────────────────────────────────────
@@ -175,6 +181,7 @@ const CardGroup = forwardRef<HTMLDivElement, CardGroupProps>(
         divided,
         outlined,
         containerShape,
+        fluidHover: proximityHover,
       }),
       [
         registerItem,
@@ -187,6 +194,7 @@ const CardGroup = forwardRef<HTMLDivElement, CardGroupProps>(
         divided,
         outlined,
         containerShape,
+        proximityHover,
       ]
     );
 
@@ -339,6 +347,17 @@ const Card = forwardRef<HTMLDivElement, CardProps>(
         (child.type as { displayName?: string })?.displayName === "CardImage");
     const hasImage = Children.toArray(children).some(isCardImage);
     const inlineImage = isInline && hasImage;
+    // An inline card that opens with a media tile insets it from the left by
+    // what the row leaves above and below it at its minimum height: (60 − 32)
+    // / 2 = 14px, 1px less inside a frame, whose border the height includes.
+    // Text-led rows keep the wider text inset.
+    const firstChild = Children.toArray(children)[0];
+    const leadsWithMedia =
+      isInline &&
+      isValidElement(firstChild) &&
+      (firstChild.type === CardMedia ||
+        (firstChild.type as { displayName?: string })?.displayName === "CardMedia");
+    const framed = !!group && separated && outlined;
     const clickable = !!href || !!onClick;
     // Title weight follows the persistent selected state only — proximity hover
     // previews via the highlight fill, not by bolding the label.
@@ -380,9 +399,10 @@ const Card = forwardRef<HTMLDivElement, CardProps>(
       )
     ) : null;
 
+    const hovers = clickable && !disabled && (group ? group.fluidHover : true);
     const cardContext = useMemo<CardContextValue>(
-      () => ({ emphasized, orientation, clickable, hasImage }),
-      [emphasized, orientation, clickable, hasImage]
+      () => ({ emphasized, orientation, clickable, hasImage, hovers }),
+      [emphasized, orientation, clickable, hasImage, hovers]
     );
 
     // Inline image cards wrap their non-image parts in a centred column so the
@@ -426,8 +446,11 @@ const Card = forwardRef<HTMLDivElement, CardProps>(
                 // column beside it (see the wrapper in the body below).
                 "flex flex-row items-center gap-3"
               : isInline
-                ? // A CardDetail wraps onto its own line inside the same card.
-                  "flex flex-row items-center gap-3 pl-4 has-[>[data-slot=card-detail]]:flex-wrap"
+                ? cn(
+                    // A CardDetail wraps onto its own line inside the same card.
+                    "flex flex-row items-center gap-3 has-[>[data-slot=card-detail]]:flex-wrap",
+                    leadsWithMedia ? (framed ? "pl-[13px]" : "pl-3.5") : "pl-4"
+                  )
                 : "flex flex-col pb-4",
             // Standalone (no group) cards can't lean on the group highlight, so
             // they carry their own hover tint when interactive.
@@ -695,11 +718,17 @@ interface CardMediaProps {
   logoAlt?: string;
   icon?: IconComponent;
   size?: number;
+  /** Draws the icon in the app's accent on an accent-tinted tile. Only on a
+   *  card with no hover fill (fluid hover off, or a card that isn't
+   *  clickable): under the highlight a coloured tile would compete with it,
+   *  so there the tile stays neutral. @default false */
+  accent?: boolean;
   className?: string;
 }
 
-function CardMedia({ logo, logoAlt, icon: Icon, size = 22, className }: CardMediaProps) {
-  const { orientation } = useContext(CardContext);
+function CardMedia({ logo, logoAlt, icon: Icon, size = 22, accent = false, className }: CardMediaProps) {
+  const { orientation, hovers } = useContext(CardContext);
+  const tinted = accent && !hovers;
   const shape = useShape();
   // Stacked: sits in the header grid; add an extra 8px so the gap below the
   // icon reads 12px (header gap-1 + mb-2). Inline: leading slot — the card owns
@@ -738,17 +767,26 @@ function CardMedia({ logo, logoAlt, icon: Icon, size = 22, className }: CardMedi
       <span
         data-slot="card-media"
         className={cn(
-          "inline-flex items-center justify-center shrink-0 size-8 bg-hover",
+          "inline-flex items-center justify-center shrink-0 size-8",
+          tinted
+            ? "bg-[color-mix(in_oklab,var(--fluid-accent,#6B97FF)_16%,transparent)]"
+            : "bg-hover",
           shape.bg,
           wrap
         )}
       >
-        <Icon size={18} strokeWidth={1.5} className="text-muted-foreground" />
+        <Icon
+          size={18}
+          strokeWidth={1.5}
+          className={tinted ? "text-[color:var(--fluid-accent,#6B97FF)]" : "text-muted-foreground"}
+        />
       </span>
     );
   }
   return null;
 }
+
+CardMedia.displayName = "CardMedia";
 
 // ── CardImage ────────────────────────────────────────────
 // FF addition: the prominent, full-bleed image (distinct from a small logo).

@@ -22,6 +22,7 @@ const adaptedComponents = new Set([
   "card",
   "calendar",
   "command-menu",
+  "data-table",
   "date-picker",
   "checkbox-group",
   "color-picker",

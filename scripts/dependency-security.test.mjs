@@ -54,8 +54,8 @@ test("RSA verification rejects extra nested DigestAlgorithm children (GHSA-86w9-
   }
 });
 
-test("upstream node-forge 1.4.3 retains Buffer PEM compatibility", () => {
-  assert.equal(require("node-forge/package.json").version, "1.4.3");
+test("upstream node-forge retains Buffer PEM compatibility", () => {
+  assert.equal(require("node-forge/package.json").version, "1.4.4");
   assert.equal(forge.pki.privateKeyFromPem(Buffer.from(pem)).n.toString(), privateKey.n.toString());
 });
 
@@ -146,17 +146,27 @@ test("fixed Zod rejects oversized collections before validating their elements",
   assert.equal(visited, 2);
 });
 
+test("every locked node-forge installation uses the reviewed upstream security release", () => {
+  const lock = JSON.parse(readFileSync(new URL("../bun.lock", import.meta.url), "utf8").replace(/,\s*([}\]])/g, "$1"));
+  const ids = Object.values(lock.packages).map(([id]) => id).filter((id) => id.startsWith("node-forge@"));
+  assert.deepEqual([...new Set(ids)], ["node-forge@1.4.4"]);
+  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.equal(manifest.overrides["node-forge"], "1.4.4");
+  assert.equal(manifest.patchedDependencies["node-forge@1.4.0"], undefined);
+});
+
 test("audit exceptions expire and cover only the reviewed package versions", () => {
   const lock = JSON.parse(readFileSync(new URL("../bun.lock", import.meta.url), "utf8").replace(/,\s*([}\]])/g, "$1"));
   // OSV ignores an advisory globally. Guard every instance, including nested
   // versions, so an update cannot silently inherit a reviewed exception.
   const scopes = {
-    "node-forge": ["1.4.3"],
     sandbox: ["4.4.0"],
     deepmerge: ["4.3.1"],
     zod: ["3.22.4", "3.25.76", "4.6.7"],
-    glob: ["7.2.3", "10.5.0", "13.0.6"],
-    minimatch: ["3.1.5", "9.0.9", "10.2.6"],
+    // The November glob and minimatch ignores still exist in the scanner
+    // config. Require upstream fixed versions or the unaffected legacy matcher.
+    glob: ["14.0.6"],
+    minimatch: ["3.1.5", "11.0.12"],
     picomatch: ["2.3.2", "4.0.7"],
     "better-auth": ["1.6.22"],
     "@better-auth/core": ["1.6.22"],
@@ -190,9 +200,6 @@ test("audit exceptions expire and cover only the reviewed package versions", () 
   }
   assert.doesNotMatch(config, /\[\[PackageOverrides\]\]/);
   assert.doesNotMatch(config, /GHSA-gcqx-w48m-w2h4/, "Withdrawn deepmerge advisory must not be ignored");
-  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  assert.equal(manifest.overrides["node-forge"], "1.4.3");
-  assert.equal(manifest.patchedDependencies["node-forge@1.4.0"], undefined);
 });
 
 test("every locked picomatch rejects repeated wildcard backtracking and retains ordinary globs", { timeout: 25_000 }, () => {
@@ -231,7 +238,7 @@ test("every locked picomatch rejects repeated wildcard backtracking and retains 
 
 function globInstallations() {
   const nextPlugin = createRequire(require.resolve("@next/eslint-plugin-next"));
-  return [require.resolve("glob/package.json"), nextPlugin.resolve("glob/package.json")];
+  return new Set([require.resolve("glob/package.json"), nextPlugin.resolve("glob/package.json")]);
 }
 
 test("Next.js and Hono stay on the reviewed security patch releases", () => {
@@ -243,7 +250,7 @@ test("Next.js and Hono stay on the reviewed security patch releases", () => {
   }
 });
 
-test("minimatch CJS/ESM backports bound preprocessing while retaining ordinary matches", async () => {
+test("upstream minimatch bounds preprocessing while retaining ordinary matches", async () => {
   for (const globPackage of globInstallations()) {
     const fromGlob = createRequire(globPackage);
     const root = dirname(fromGlob.resolve("minimatch/package.json"));
@@ -251,16 +258,18 @@ test("minimatch CJS/ESM backports bound preprocessing while retaining ordinary m
       const file = join(root, "dist", format, "index.js");
       const { Minimatch } = format === "commonjs" ? require(file) : await import(pathToFileURL(file).href);
       const pattern = Array(30).fill("**/../a/b").join("/");
-      const bounded = vm.runInNewContext("new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 64 })", { Minimatch, pattern }, { timeout: 2000 });
-      assert.equal(bounded.set.length, 64);
+      assert.throws(
+        () => vm.runInNewContext("new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 64 })", { Minimatch, pattern }, { timeout: 2000 }),
+        { name: "RangeError", message: /too many patterns/ },
+      );
       const ordinary = new Minimatch("**/../a/b/**/../c/d", { optimizationLevel: 2 });
       assert.equal(ordinary.set.length, 4);
       assert.equal(ordinary.match("../a/b/../c/d"), true);
       assert.equal(ordinary.match("x/a/b/y/c/d"), true);
       const large = new Minimatch("{x,*}/{0..999}", { optimizationLevel: 2 });
-      assert.equal(large.set.length, 2000);
       assert.equal(large.match("x/5"), true);
       assert.equal(large.match("y/999"), true);
+      assert.equal(large.match("y/1000"), false);
       assert.equal(large.match(".y/5"), false);
     }
   }

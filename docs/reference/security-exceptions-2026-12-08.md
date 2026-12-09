@@ -74,7 +74,8 @@ Vercel CLI 68.9.0 does not remove tar 7. Its `@vercel/cli-support` package
 still depends on `@vercel/fun` 1.3.6 (tar 7.5.22) and `@vercel/container`
 33.0.0 (tar 7.5.11).
 
-No exception is added. The policy test fixes every exception to one owner and one
-review date, so accepting these advisories is a policy decision for an owner.
-Until then, the Security audit fails, and so does the production deploy that
-depends on it.
+No exception is added. On December 8 the owner chose to wait for Vercel to move
+its CLI to tar 8 rather than accept these advisories. Until then, the Security
+audit fails, and so does the production deploy that depends on it. Check
+`@vercel/fun`, `@vercel/container` and `@mapbox/node-pre-gyp` for a tar 8
+release, then upgrade the Vercel CLI.

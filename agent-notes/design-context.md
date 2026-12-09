@@ -59,6 +59,13 @@ The interaction quality bar is flagship rather than MVP: immediate feedback, sta
   their meaning, and keep icon weight consistent with the shared controls. Keep
   personal collections, personal ordering, and publisher priority semantically
   distinct. Expose filters for useful reader tasks rather than every stored flag.
+- Take an icon the app already uses for the same meaning, then one from the
+  shared set. When none fits, or an existing icon is ambiguous, propose a new
+  one to the design owner instead of settling for a near miss. If the
+  `/fluid-functionalism-icons` skill is installed, it can draft that icon in
+  the set's style. A new icon is a new visual pattern, so never add one
+  silently. The full Fluid set is licensed, so check with the owner before
+  committing its icons to this public repository.
 - Simplify the representation without discarding the information. An audience
   should identify the actual people or conditions, rather than merely repeat a
   category such as “Grade” or “Pathway.” A compact symbol or numeral needs enough

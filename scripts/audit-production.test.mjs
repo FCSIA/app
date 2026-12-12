@@ -158,10 +158,9 @@ test("full inventory includes development packages and all resolved instances", 
   const text = await readFile(new URL("../bun.lock", import.meta.url), "utf8");
   const inventory = buildFullInventory(text);
   const packages = inventory.results[0].packages;
-  assert.ok(packages.some(({ package: pkg }) => pkg.name === "vercel"));
   assert.ok(packages.some(({ package: pkg }) => pkg.name === "vitest"));
   assert.ok(packages.some(({ package: pkg }) => pkg.name === "next"));
-  assert.ok(packages.filter(({ package: pkg }) => pkg.name === "path-to-regexp").length >= 2);
+  assert.ok(packages.filter(({ package: pkg }) => pkg.name === "picomatch").length >= 2);
   assert.ok(packages.every(({ package: pkg }) => !pkg.version.startsWith("workspace:")));
   const fixture = { lockfileVersion: 3, workspaces: {}, packages: { app: ["app@1.0.0", "", {}, ""] } };
   assert.deepEqual(buildFullInventory(JSON.stringify(fixture)).results[0].packages[0].package,

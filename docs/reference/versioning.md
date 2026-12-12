@@ -84,6 +84,9 @@ from a `GITHUB_TOKEN` tag push. Production resolves the tag once to a full SHA,
 runs the complete Contributor Validation suite against that SHA (including
 security audit, metadata checks, lint, tests, and build), then deploys the same
 SHA to Convex followed by Vercel. Validation receives no deployment credentials.
+The Vercel job uploads an archive of the validated Git commit through the
+deployment API. It applies `.vercelignore` and waits for the production
+deployment to be promoted.
 New releases do not cancel an active production deployment.
 
 Repository write access is required to push releases. `main` permits direct
@@ -162,9 +165,9 @@ Feedback submissions attach the current displayed version automatically, and
 the feedback form links that version back to this page.
 
 The build stamp comes from `NEXT_PUBLIC_APP_COMMIT`, which `next.config.ts`
-fills from `VERCEL_GIT_COMMIT_SHA` or the value the deploy workflow passes with
-`--build-env`. It is empty in local development, and the stamp falls back to the
-version alone.
+fills from `VERCEL_GIT_COMMIT_SHA` or the value the deploy workflow includes in
+the Vercel deployment request. It is empty in local development, so the stamp
+shows the version alone.
 
 ## Verifying a deployed build
 

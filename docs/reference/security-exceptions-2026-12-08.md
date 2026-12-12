@@ -79,3 +79,8 @@ its CLI to tar 8 rather than accept these advisories. Until then, the Security
 audit fails, and so does the production deploy that depends on it. Check
 `@vercel/fun`, `@vercel/container` and `@mapbox/node-pre-gyp` for a tar 8
 release, then upgrade the Vercel CLI.
+
+On December 11, the release workflow moved to Vercel's deployment API. Removing
+the CLI removes `tar`, the Sandbox CLI, and the latter's two OSV exceptions.
+The full audit also flagged older transitive copies of `convex-helpers` and
+`css-what`. They now resolve to `convex-helpers` 0.1.137 and `css-what` 8.1.0.

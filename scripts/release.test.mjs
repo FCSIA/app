@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";
+import { deployVercel } from "./deploy-vercel.mjs";
 import { parseReleaseArgs } from "./release-args.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -246,7 +249,81 @@ describe("production release validation", () => {
     expect(workflow.jobs.validate.with.checkout_ref).toBe("${{ needs.resolve.outputs.sha }}");
     expect(workflow.jobs.deploy.needs).toEqual(["resolve", "validate"]);
     expect(workflow.jobs.deploy.steps[0].with.ref).toBe("${{ needs.resolve.outputs.sha }}");
+    const deploy = workflow.jobs.deploy.steps;
+    const convex = deploy.findIndex((step) => step.name === "Deploy Convex");
+    const vercel = deploy.findIndex((step) => step.name === "Deploy to Vercel");
+    expect(convex).toBeGreaterThan(-1);
+    expect(vercel).toBeGreaterThan(convex);
+    expect(deploy[vercel].env.RELEASE_SHA).toBe("${{ needs.resolve.outputs.sha }}");
     expect(workflow.concurrency["cancel-in-progress"]).toBe(false);
+  });
+
+  test("uploads only the validated source and waits for the production promotion", async () => {
+    const fixture = releaseFixture();
+    const cwd = path.join(fixture.directory, "checkout");
+    writeFileSync(path.join(cwd, ".vercelignore"), "excluded.txt\n");
+    writeFileSync(path.join(cwd, "excluded.txt"), "Excluded tracked content");
+    fixture.git("add", ".vercelignore", "excluded.txt");
+    fixture.git("commit", "-m", "ci: fixture archive exclusions");
+    const sha = fixture.git("rev-parse", "HEAD");
+    writeFileSync(path.join(cwd, ".vercelignore"), "feature.txt\n");
+    writeFileSync(path.join(cwd, "feature.txt"), "Uncommitted feature content");
+    writeFileSync(path.join(cwd, "untracked.txt"), "Untracked content");
+
+    const paths = [];
+    let uploaded;
+    let checks = 0;
+    await deployVercel({
+      cwd,
+      pollInterval: 0,
+      env: { RELEASE_SHA: sha, VERCEL_ORG_ID: "team_test", VERCEL_PROJECT_ID: "prj_test", VERCEL_TOKEN: "test-token" },
+      fetchApi: async (url, request) => {
+        paths.push(url.pathname);
+        expect(url.origin).toBe("https://api.vercel.com");
+        expect(url.searchParams.get("teamId")).toBe("team_test");
+        expect(request.headers.Authorization).toBe("Bearer test-token");
+        switch (url.pathname) {
+          case "/v9/projects/prj_test":
+            return Response.json({ id: "prj_test", name: "example" });
+          case "/v2/files": {
+            expect(request.method).toBe("POST");
+            const digest = createHash("sha1").update(request.body).digest("hex");
+            expect(request.headers["x-vercel-digest"]).toBe(digest);
+            uploaded = { file: ".vercel/source.tgz.part1", sha: digest, size: request.body.length, mode: 0o666 };
+            const source = gunzipSync(request.body).toString();
+            expect(source).toContain(sha);
+            expect(source).toContain("New announcement previews");
+            expect(source).not.toContain("Excluded tracked content");
+            expect(source).not.toContain("Uncommitted feature content");
+            expect(source).not.toContain("Untracked content");
+            return new Response(null);
+          }
+          case "/v13/deployments":
+            expect(request.method).toBe("POST");
+            expect(JSON.parse(request.body)).toEqual({
+              name: "example",
+              project: "prj_test",
+              target: "production",
+              files: [uploaded],
+              build: { env: { NEXT_PUBLIC_APP_COMMIT: sha.slice(0, 7) } },
+              meta: { releaseCommit: sha },
+            });
+            return Response.json({ id: "dpl_test" });
+          case "/v13/deployments/dpl_test":
+            checks += 1;
+            return Response.json({
+              projectId: "prj_test",
+              target: "production",
+              readyState: "READY",
+              readySubstate: checks === 1 ? "STAGED" : "PROMOTED",
+            });
+          default:
+            throw new Error(`Unexpected Vercel request ${url.pathname}.`);
+        }
+      },
+    });
+    expect(paths).toEqual(["/v9/projects/prj_test", "/v2/files", "/v13/deployments",
+      "/v13/deployments/dpl_test", "/v13/deployments/dpl_test"]);
   });
 });
 

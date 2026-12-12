@@ -160,9 +160,8 @@ test("audit exceptions expire and cover only the reviewed package versions", () 
   // OSV ignores an advisory globally. Guard every instance, including nested
   // versions, so an update cannot silently inherit a reviewed exception.
   const scopes = {
-    sandbox: ["4.4.0"],
     deepmerge: ["4.3.1"],
-    zod: ["3.22.4", "3.25.76", "4.6.7"],
+    zod: ["3.25.76", "4.6.7"],
     picomatch: ["2.3.2", "4.0.7"],
     "better-auth": ["1.6.22"],
     "@better-auth/core": ["1.6.22"],
@@ -179,7 +178,7 @@ test("audit exceptions expire and cover only the reviewed package versions", () 
   const config = readFileSync(new URL("../osv-scanner.toml", import.meta.url), "utf8");
   const blocks = config.split("[[IgnoredVulns]]").slice(1);
   assert.deepEqual(blocks.map((block) => block.match(/id = "([^"]+)"/)[1]).sort(), [
-    "GHSA-fm4j-4xhm-xpwx", "GHSA-gc25-3vc5-2jf9", "GHSA-mrhx-c7xc-m3w5",
+    "GHSA-mrhx-c7xc-m3w5",
     "GHSA-44jh-23m7-hpcf", "GHSA-965c-763c-88jm", "GHSA-q84f-53jg-9ppm", "GHSA-r4xp-prcw-77qf",
     "GHSA-fc5q-39xc-vjpf",
   ].sort());
@@ -369,17 +368,6 @@ test("braces retains ordinary glob expansion and escapeInvalid output", () => {
   }
 });
 
-
-test("OSV sandbox exceptions apply only to the Vercel CLI package identity", () => {
-  const lock = JSON.parse(readFileSync(new URL("../bun.lock", import.meta.url), "utf8").replace(/,\s*([}\]])/g, "$1"));
-  const instances = Object.values(lock.packages).filter(([id]) => id.startsWith("sandbox@"));
-  assert.ok(instances.length > 0);
-  for (const [id] of instances) assert.equal(id, "sandbox@4.4.0");
-  const cli = JSON.parse(readFileSync(new URL("../node_modules/sandbox/package.json", import.meta.url), "utf8"));
-  assert.equal(cli.version, "4.4.0");
-  assert.equal(cli.repository.url, "https://github.com/vercel/sandbox.git");
-  assert.equal(cli.repository.directory, "packages/sandbox");
-});
 
 test("deepmerge rejects prototype keys from both merge inputs (GHSA-gcqx-w48m-w2h4)", () => {
   for (const entry of ["deepmerge", "deepmerge/dist/umd.js"]) {

@@ -12,6 +12,17 @@ capability bumps the minor version, and a fix-only release bumps the patch.
 Entries marked **Internal** are tooling, dependency, and documentation work. They
 are recorded here for maintainers and hidden from the in-app devlog.
 
+## v0.8.53 — 2026-12-13 (alpha)
+
+### Improved
+
+- **notifications** — Push setup now shows an error instead of loading forever when a browser cannot connect to its push service. ([`7980baf2`](https://github.com/FCSIA/ia-app/commit/7980baf2))
+
+### Internal
+
+- Verify Bun settings in release test. ([`cd800d63`](https://github.com/FCSIA/ia-app/commit/cd800d63))
+- Configure Bun workspace for Vercel builds. ([`abe9fd68`](https://github.com/FCSIA/ia-app/commit/abe9fd68))
+
 ## v0.8.52 — 2026-12-13 (alpha)
 
 ### Improved

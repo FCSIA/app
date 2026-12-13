@@ -7,6 +7,29 @@ export const RELEASE_CHANNEL: ReleaseChannel = 'alpha';
 
 export const RELEASES: readonly Release[] = [
   {
+    "version": "0.8.53",
+    "date": "2026-12-13",
+    "commit": "7980baf2",
+    "changes": [
+      {
+        "category": "Improved",
+        "scope": "notifications",
+        "summary": "Push setup now shows an error instead of loading forever when a browser cannot connect to its push service.",
+        "commit": "7980baf2"
+      },
+      {
+        "category": "Internal",
+        "summary": "Verify Bun settings in release test.",
+        "commit": "cd800d63"
+      },
+      {
+        "category": "Internal",
+        "summary": "Configure Bun workspace for Vercel builds.",
+        "commit": "abe9fd68"
+      }
+    ]
+  },
+  {
     "version": "0.8.52",
     "date": "2026-12-13",
     "commit": "f3c12944",

@@ -7,6 +7,46 @@ export const RELEASE_CHANNEL: ReleaseChannel = 'alpha';
 
 export const RELEASES: readonly Release[] = [
   {
+    "version": "0.8.52",
+    "date": "2026-12-13",
+    "commit": "f3c12944",
+    "changes": [
+      {
+        "category": "Improved",
+        "scope": "schedule",
+        "summary": "Friends now shows profile photos when classmates have one.",
+        "commit": "8be62075"
+      },
+      {
+        "category": "Improved",
+        "scope": "schedule",
+        "summary": "View and edit your schedule in one place, keep draft edits when changing dates, and see friends’ initials when their photos are unavailable.",
+        "commit": "57d05213"
+      },
+      {
+        "category": "Improved",
+        "scope": "notifications",
+        "summary": "Club notification settings fit more channels on screen and call out muted channels.",
+        "commit": "da7d31d6"
+      },
+      {
+        "category": "Improved",
+        "summary": "Drag down the checkboxes in the Users roster to select or clear several rows at once.",
+        "commit": "bebe5814"
+      },
+      {
+        "category": "Fixed",
+        "summary": "The account photo and icons now line up with their button labels.",
+        "commit": "1d3d0fbd"
+      },
+      {
+        "category": "Internal",
+        "summary": "Deploy to Vercel without the CLI.",
+        "commit": "f3c12944"
+      }
+    ]
+  },
+  {
     "version": "0.8.51",
     "date": "2026-11-29",
     "commit": "cf6e1bf9",

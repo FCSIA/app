@@ -12,6 +12,23 @@ capability bumps the minor version, and a fix-only release bumps the patch.
 Entries marked **Internal** are tooling, dependency, and documentation work. They
 are recorded here for maintainers and hidden from the in-app devlog.
 
+## v0.8.52 — 2026-12-13 (alpha)
+
+### Improved
+
+- **schedule** — Friends now shows profile photos when classmates have one. ([`8be62075`](https://github.com/FCSIA/ia-app/commit/8be62075))
+- **schedule** — View and edit your schedule in one place, keep draft edits when changing dates, and see friends’ initials when their photos are unavailable. ([`57d05213`](https://github.com/FCSIA/ia-app/commit/57d05213))
+- **notifications** — Club notification settings fit more channels on screen and call out muted channels. ([`da7d31d6`](https://github.com/FCSIA/ia-app/commit/da7d31d6))
+- Drag down the checkboxes in the Users roster to select or clear several rows at once. ([`bebe5814`](https://github.com/FCSIA/ia-app/commit/bebe5814))
+
+### Fixed
+
+- The account photo and icons now line up with their button labels. ([`1d3d0fbd`](https://github.com/FCSIA/ia-app/commit/1d3d0fbd))
+
+### Internal
+
+- Deploy to Vercel without the CLI. ([`f3c12944`](https://github.com/FCSIA/ia-app/commit/f3c12944))
+
 ## v0.8.51 — 2026-11-29 (alpha)
 
 ### Improved

@@ -204,6 +204,10 @@ the server without waiting for the next cold start.
 
 ### Platform requirements
 
+Creating a browser push subscription times out after 20 seconds. Enable push
+then shows a connection error. If the browser finishes after the timeout, a
+later attempt can reuse the subscription.
+
 | Platform | Works in a browser tab | Notes |
 | --- | --- | --- |
 | Android Chrome / Edge / Firefox | Yes | Also works installed. |

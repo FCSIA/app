@@ -82,6 +82,7 @@ export function pushAvailability(): PushAvailability {
 }
 
 const serviceWorkerReadyTimeoutMs = 10_000;
+const pushSubscriptionTimeoutMs = 20_000;
 
 /**
  * A registration that is guaranteed to have an *active* worker.
@@ -209,10 +210,23 @@ export async function subscribeBrowserToPush(
     await existing.unsubscribe();
   }
 
-  return registration.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey,
-  });
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey,
+      }),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(
+          () => reject(new Error('Your browser could not connect to its push service. Try again in a moment.')),
+          pushSubscriptionTimeoutMs,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 /**

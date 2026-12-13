@@ -85,6 +85,13 @@ export async function deployVercel({ env = process.env, cwd = process.cwd(), fet
       project: projectId,
       target: "production",
       files,
+      // The API deployment needs the workspace root and install command
+      // explicitly to use the repository's Bun lockfile.
+      projectSettings: {
+        rootDirectory: "apps/web",
+        sourceFilesOutsideRootDirectory: true,
+        installCommand: "bun install --frozen-lockfile",
+      },
       build: { env: { NEXT_PUBLIC_APP_COMMIT: sha.slice(0, 7) } },
       meta: { releaseCommit: sha },
     }),

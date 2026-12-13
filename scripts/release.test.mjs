@@ -305,6 +305,11 @@ describe("production release validation", () => {
               project: "prj_test",
               target: "production",
               files: [uploaded],
+              projectSettings: {
+                rootDirectory: "apps/web",
+                sourceFilesOutsideRootDirectory: true,
+                installCommand: "bun install --frozen-lockfile",
+              },
               build: { env: { NEXT_PUBLIC_APP_COMMIT: sha.slice(0, 7) } },
               meta: { releaseCommit: sha },
             });

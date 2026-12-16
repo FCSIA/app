@@ -6,7 +6,6 @@ import {
   use,
   useDeferredValue,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -45,9 +44,17 @@ import {
 const EMPTY_BLOCKS: SchoolDayBlock[] = [];
 const EMPTY_COURSES: CourseSummary[] = [];
 const EMPTY_SEARCH_RESULTS: ScheduleSearchResult[] = [];
-function useScheduleWorkspaceValue(initialSearch: string) {
+function fromSaved(source: ScheduleDraftState["source"]): ScheduleDraftState {
+  return {
+    source,
+    entries: source?.entries ?? [],
+    isPublic: source?.isPublic ?? false,
+    lunchPeriod: source ? source.lunchPeriod : DEFAULT_LUNCH_PERIOD,
+  };
+}
+
+function useScheduleWorkspaceValue(initialSearch: string, user: ReturnType<typeof useCurrentUser>) {
   const { isAuthenticated } = useConvexAuth();
-  const user = useCurrentUser();
   const searchParams = useSearchParams();
   const router = useRouter();
   const { toast } = useToast();
@@ -73,16 +80,15 @@ function useScheduleWorkspaceValue(initialSearch: string) {
   const [search, setSearch] = useState(() => initialSearch);
   const deferredSearch = useDeferredValue(search);
   const normalizedDeferredSearch = deferredSearch.trim();
-  const [scheduleDraft, setScheduleDraft] = useState<ScheduleDraftState>({
-    source: undefined,
-    entries: [],
-    isPublic: false,
-    lunchPeriod: DEFAULT_LUNCH_PERIOD,
-  });
-  const [lastSavedSchedule, setLastSavedSchedule] = useState<StudentScheduleRecord>();
+  const [scheduleDraft, setScheduleDraft] = useState(() => fromSaved(undefined));
+  const [acknowledged, setAcknowledged] = useState<{
+    previous: string | null;
+    saved: StudentScheduleRecord;
+  }>();
   const [creatingDay, setCreatingDay] = useState<ScheduleWeekday | null>(null);
   const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
-  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const activeActions = useRef(new Set<string>());
+  const [pendingActions, setPendingActions] = useState<ReadonlySet<string>>(() => new Set());
   const [isBulkEditing, setIsBulkEditing] = useState(false);
   const [draftAdminBlocks, setDraftAdminBlocks] = useState<
     Record<string, SchoolDayBlock>
@@ -104,27 +110,36 @@ function useScheduleWorkspaceValue(initialSearch: string) {
       api.courses.catalog.list,
       isAuthenticated ? { limit: 200 } : "skip",
     ) ?? EMPTY_COURSES;
-  const sourceSchedule = data?.mySchedule;
+  const incoming = data?.mySchedule;
+  // The mutation can settle while the newly selected date still shows the
+  // previous query. Only bridge that exact revision until live data catches up.
+  const awaitingEcho = acknowledged && (incoming?.revision ?? null) === acknowledged.previous;
+  const sourceSchedule = awaitingEcho ? acknowledged.saved : incoming;
+  if (acknowledged && !awaitingEcho) setAcknowledged(undefined);
+
+  const saving = pendingActions.has("save-schedule");
   let visibleDraft = scheduleDraft;
-  if (scheduleDraft.source !== sourceSchedule) {
-    // Queries for different dates return separate copies of the same saved
-    // classes. A date change must leave the student's unsaved edits in place.
-    const sameSavedSchedule = sourceSchedule && sourceSchedule.id === scheduleDraft.source?.id
+  let hasScheduleConflict = false;
+  if (!saving && sourceSchedule !== undefined && scheduleDraft.source !== sourceSchedule) {
+    const sameBase = sourceSchedule && sourceSchedule.id === scheduleDraft.source?.id
       && !isScheduleDraftDirty({ source: scheduleDraft.source, ...sourceSchedule });
-    const confirmedSave = sourceSchedule && sourceSchedule.id === lastSavedSchedule?.id
-      && !isScheduleDraftDirty({ source: lastSavedSchedule, ...sourceSchedule });
-    visibleDraft = sameSavedSchedule || confirmedSave
-      ? { ...scheduleDraft, source: sourceSchedule }
-      : {
-          source: sourceSchedule,
-          entries: sourceSchedule?.entries ?? [],
-          isPublic: sourceSchedule?.isPublic ?? false,
-          lunchPeriod: sourceSchedule ? sourceSchedule.lunchPeriod : DEFAULT_LUNCH_PERIOD,
-        };
-    setScheduleDraft(visibleDraft);
-    if (!sameSavedSchedule) setLastSavedSchedule(undefined);
+    if (sameBase) {
+      visibleDraft = { ...scheduleDraft, source: sourceSchedule };
+    } else if (!isScheduleDraftDirty(scheduleDraft) ||
+        !isScheduleDraftDirty({ ...scheduleDraft, source: sourceSchedule })) {
+      visibleDraft = fromSaved(sourceSchedule);
+    } else {
+      hasScheduleConflict = true;
+    }
+    if (visibleDraft !== scheduleDraft) setScheduleDraft(visibleDraft);
   }
   const { entries: scheduleEntries, isPublic, lunchPeriod } = visibleDraft;
+  const resolveScheduleConflict = (choice: "saved" | "draft") => {
+    if (!hasScheduleConflict) return;
+    setScheduleDraft(current => choice === "saved"
+      ? fromSaved(sourceSchedule)
+      : { ...current, source: sourceSchedule });
+  };
 
   let activeTab = tabState.activeTab;
   if (
@@ -238,8 +253,10 @@ function useScheduleWorkspaceValue(initialSearch: string) {
     action: () => Promise<T>,
     successTitle: string,
   ) => {
+    if (activeActions.current.has(key)) return;
+    activeActions.current.add(key);
+    setPendingActions(new Set(activeActions.current));
     try {
-      setPendingAction(key);
       const result = await action();
       toast({ title: successTitle });
       return result;
@@ -249,11 +266,14 @@ function useScheduleWorkspaceValue(initialSearch: string) {
         variant: "destructive",
       });
     } finally {
-      setPendingAction(null);
+      activeActions.current.delete(key);
+      setPendingActions(new Set(activeActions.current));
     }
   };
 
   const handleSaveSchedule = () => {
+    if (hasScheduleConflict || saving || visibleDraft.source === undefined) return;
+    const expectedRevision = visibleDraft.source?.revision ?? null;
     if (!lunchPeriod) {
       toast({
         title: "Choose your lunch period",
@@ -268,6 +288,7 @@ function useScheduleWorkspaceValue(initialSearch: string) {
         "save-schedule",
         () =>
           saveSchedule({
+            expectedRevision,
             isPublic,
             lunchPeriod,
             entries: scheduleEntries.map(
@@ -281,7 +302,13 @@ function useScheduleWorkspaceValue(initialSearch: string) {
           }),
         "Schedule saved",
       );
-      if (savedSchedule) setLastSavedSchedule(savedSchedule);
+      if (!savedSchedule) return;
+      setAcknowledged({ previous: expectedRevision, saved: savedSchedule });
+      // Keep edits made while the mutation was in flight. Only the submitted
+      // draft can be replaced by the server's normalized rows.
+      setScheduleDraft(current => current === visibleDraft
+        ? fromSaved(savedSchedule)
+        : { ...current, source: savedSchedule });
     })();
   };
 
@@ -325,16 +352,7 @@ function useScheduleWorkspaceValue(initialSearch: string) {
   };
 
   const blocks = data?.blocks ?? EMPTY_BLOCKS;
-  const isScheduleDirty = useMemo(
-    () =>
-      isScheduleDraftDirty({
-        source: lastSavedSchedule ?? sourceSchedule,
-        entries: scheduleEntries,
-        isPublic,
-        lunchPeriod,
-      }),
-    [isPublic, lastSavedSchedule, lunchPeriod, scheduleEntries, sourceSchedule],
-  );
+  const isScheduleDirty = isScheduleDraftDirty(visibleDraft);
 
   const updateScheduleEntry = (
     weekday: ScheduleWeekday,
@@ -380,7 +398,9 @@ function useScheduleWorkspaceValue(initialSearch: string) {
     lunchPeriod,
     isSearching,
     normalizedDeferredSearch,
-    pendingAction,
+    pendingActions,
+    hasScheduleConflict,
+    resolveScheduleConflict,
     removeFriend,
     runScheduleAction,
     scheduleEntries,
@@ -422,7 +442,20 @@ export function ScheduleWorkspaceProvider({
   children: ReactNode;
   initialSearch?: string;
 }) {
-  const value = useScheduleWorkspaceValue(initialSearch);
+  const user = useCurrentUser();
+  return (
+    <ViewerWorkspace key={user?._id ?? "signed-out"} user={user} initialSearch={initialSearch}>
+      {children}
+    </ViewerWorkspace>
+  );
+}
+
+function ViewerWorkspace({ user, initialSearch, children }: {
+  user: ReturnType<typeof useCurrentUser>;
+  initialSearch: string;
+  children: ReactNode;
+}) {
+  const value = useScheduleWorkspaceValue(initialSearch, user);
   return (
     <ScheduleWorkspaceContext.Provider value={value}>
       {children}

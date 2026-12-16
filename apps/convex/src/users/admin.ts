@@ -1,7 +1,8 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import { components, internal } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx } from "../_generated/server";
 import {
   action,
   internalMutation,
@@ -23,6 +24,7 @@ import {
   isPrivilegedAccount,
   isStudent,
   isSuperAdmin,
+  sameRoles,
   type AppRole,
 } from "../../../shared/roles";
 import {
@@ -61,6 +63,7 @@ import {
 import { assertCsvRowCount, recordAuditBestEffort, runCsvRows } from "./_csvRows";
 import { parseUserSearch } from "../../../shared/admin-user-filters";
 import { rosterDetailsValidator, rosterFilterValidator, userRoster } from "./_roster";
+import { MAX_BULK_USER_DELETION_SIZE } from "../../../shared/limits";
 
 const studentImportRowValidator = v.object({
   uniqueId: v.string(),
@@ -118,84 +121,29 @@ export const list = query({
     if (year !== undefined && (!Number.isInteger(year) || year < 2000 || year > 2100)) {
       throw new ConvexError("Invalid school year.");
     }
-    const roster = year === undefined ? null : userRoster(ctx, year);
-    const serialize: (user: Parameters<typeof toAdminUserProfile>[0]) => Infer<typeof userListRowValidator> | Promise<Infer<typeof userListRowValidator>> =
-      roster?.serialize ?? toAdminUserProfile;
+    const roster = userRoster(ctx, year);
 
     if (args.userId !== undefined) {
       const id = ctx.db.normalizeId("users", args.userId);
-      const target = id ? await ctx.db.get(id) : null;
-      return { page: target ? [await serialize(target)] : [], isDone: true, continueCursor: "" };
+      const uniqueId = normalizeUniqueId(args.userId);
+      const target = id ? await ctx.db.get(id) : await ctx.db.query("users")
+        .withIndex("by_uniqueId", (q) => q.eq("uniqueId", uniqueId))
+        .unique();
+      return { page: target ? [await roster.serialize(target)] : [], isDone: true, continueCursor: "" };
     }
 
-    const roleGroup = args.roleGroup ?? "all";
-    const structured = args.roster?.search ?? "";
-    const parsed = parseUserSearch(structured);
-    if (parsed.error) return { page: [], isDone: true, continueCursor: "" };
-
-    const filters = args.roster?.filters ?? {};
-    if (roster && (parsed.terms.length || Object.values(filters).some((values) => values.length))) {
-      const page = await roster.page(roleGroup, filters, parsed.terms, args.paginationOpts);
-      return { ...page, page: await Promise.all(page.page.map(roster.serialize)) };
+    const parsed = parseUserSearch(args.roster?.search ?? "");
+    const plainSearch = args.search?.trim() || undefined;
+    if (parsed.error || (plainSearch && plainSearch.length > 500)) {
+      return { page: [], isDone: true, continueCursor: "" };
     }
 
-    const search = args.search?.trim().toLowerCase();
-    const pagination = roster ? { ...args.paginationOpts, numItems: Math.max(1, Math.min(50, Math.floor(args.paginationOpts.numItems || 1))) } : args.paginationOpts;
-    const page = search
-      ? await ctx.db
-          .query("users")
-          .withSearchIndex("search_users", (q) => {
-            let searchQuery = q.search("searchText", search);
-            if (roleGroup === "students") {
-              searchQuery = searchQuery.eq("isStudent", true);
-            } else if (roleGroup === "teachers") {
-              searchQuery = searchQuery.eq("isTeacherStaff", true);
-            } else if (roleGroup === "student-admin") {
-              searchQuery = searchQuery.eq("isStudentAdmin", true);
-            } else if (roleGroup === "other") {
-              searchQuery = searchQuery.eq("isOtherRole", true);
-            }
-            return searchQuery;
-          })
-          .paginate(pagination)
-      : roleGroup === "students"
-        ? await ctx.db
-            .query("users")
-            .withIndex("by_isStudent_and_lastName_and_firstName", (q) =>
-              q.eq("isStudent", true),
-            )
-            .paginate(pagination)
-        : roleGroup === "teachers"
-          ? await ctx.db
-              .query("users")
-              .withIndex("by_isTeacherStaff_and_lastName_and_firstName", (q) =>
-                q.eq("isTeacherStaff", true),
-              )
-              .paginate(pagination)
-          : roleGroup === "student-admin"
-            ? await ctx.db
-                .query("users")
-                .withIndex(
-                  "by_isStudentAdmin_and_lastName_and_firstName",
-                  (q) => q.eq("isStudentAdmin", true),
-                )
-                .paginate(pagination)
-            : roleGroup === "other"
-              ? await ctx.db
-                  .query("users")
-                  .withIndex("by_isOtherRole_and_lastName_and_firstName", (q) =>
-                    q.eq("isOtherRole", true),
-                  )
-                  .paginate(pagination)
-              : await ctx.db
-                  .query("users")
-                  .withIndex("by_lastName_and_firstName")
-                  .paginate(pagination);
-
-    return {
-      ...page,
-      page: await Promise.all(page.page.map(serialize)),
-    };
+    const terms = [
+      ...parsed.terms,
+      ...(plainSearch?.split(/\s+/).map((value) => ({ field: "text" as const, value, exclude: false })) ?? []),
+    ];
+    const page = await roster.page(args.roleGroup ?? "all", args.roster?.filters ?? {}, terms, args.paginationOpts);
+    return { ...page, page: await Promise.all(page.page.map(roster.serialize)) };
   },
 });
 
@@ -707,29 +655,66 @@ export const importAdministrators = action({
   },
 });
 
+const exportSnapshotValidator = v.object({ through: v.number(), viewerId: v.id("users") });
+
+export const exportStudentsPage = query({
+  args: {
+    paginationOpts: v.object({ cursor: v.union(v.string(), v.null()), numItems: v.number() }),
+    snapshot: v.optional(exportSnapshotValidator),
+  },
+  returns: paginationResultValidator(studentExportRowValidator).extend({
+    snapshot: exportSnapshotValidator,
+  }),
+  handler: async (ctx, args) => {
+    const actor = await getCurrentAppUser(ctx);
+    requireAnyRole(actor, SUPER_ADMIN_ROLES);
+    const { cursor } = args.paginationOpts;
+    if (cursor !== null && (!args.snapshot || args.snapshot.viewerId !== actor._id)) {
+      throw new ConvexError("The roster export session changed. Start the export again.");
+    }
+
+    // Creation order is immutable. Later pages can observe committed edits or
+    // deletions to that initial population, but new accounts can't enter it.
+    const snapshot = cursor !== null && args.snapshot ? args.snapshot : {
+      through: (await ctx.db.query("users").withIndex("by_creation_time").order("desc").first())?._creationTime ?? 0,
+      viewerId: actor._id,
+    };
+    const page = await ctx.db.query("users")
+      .withIndex("by_creation_time", (q) => q.lte("_creationTime", snapshot.through))
+      .paginate({
+        ...args.paginationOpts,
+        numItems: Math.max(1, Math.min(args.paginationOpts.numItems, 250)),
+      });
+    return { ...page, snapshot, page: page.page.filter((user) => user.isStudent).map(studentExportRow) };
+  },
+});
+
+function studentExportRow(student: Doc<"users">) {
+  return {
+    firstName: student.firstName,
+    lastName: student.lastName,
+    uniqueId: student.uniqueId,
+    email: student.email ?? buildStudentEmail(student.uniqueId),
+    gradeLevel: student.gradeLevel ?? null,
+    major: student.major ?? null,
+    minor: student.minor ?? null,
+  };
+}
+
+// Older mobile builds still expect an array. Fail explicitly at their
+// transport ceiling so those builds cannot unknowingly share a partial file.
 export const exportStudents = query({
   args: {},
   returns: v.array(studentExportRowValidator),
   handler: async (ctx) => {
-    const actor = await viewerWithRoles(ctx, SUPER_ADMIN_ROLES);
-    if (!actor) return [];
-
-    const students = await ctx.db
-      .query("users")
-      .withIndex("by_isStudent_and_lastName_and_firstName", (q) =>
-        q.eq("isStudent", true),
-      )
-      .take(5000);
-
-    return students.map((student) => ({
-      firstName: student.firstName,
-      lastName: student.lastName,
-      uniqueId: student.uniqueId,
-      email: student.email ?? buildStudentEmail(student.uniqueId),
-      gradeLevel: student.gradeLevel ?? null,
-      major: student.major ?? null,
-      minor: student.minor ?? null,
-    }));
+    if (!await viewerWithRoles(ctx, SUPER_ADMIN_ROLES)) return [];
+    const students = await ctx.db.query("users")
+      .withIndex("by_isStudent_and_lastName_and_firstName", (q) => q.eq("isStudent", true))
+      .take(5001);
+    if (students.length > 5000) {
+      throw new ConvexError("This roster requires paged export. Use the current app to export it.");
+    }
+    return students.map(studentExportRow);
   },
 });
 
@@ -897,8 +882,6 @@ export const deactivate = mutation({
   },
 });
 
-const MAX_BULK_USER_DELETION_SIZE = 30;
-
 export const deleteUsers = mutation({
   args: {
     userIds: v.array(v.id("users")),
@@ -971,10 +954,48 @@ export const deleteUsers = mutation({
 
 const MAX_STUDENT_ADMINS = 5;
 
+async function saveRoles(
+  ctx: MutationCtx,
+  actor: Doc<"users">,
+  target: Doc<"users">,
+  nextRoles: AppRole[],
+) {
+  if (nextRoles.length === 0) {
+    throw new ConvexError("User must have at least one role.");
+  }
+  if (isPrivilegedAccount(nextRoles) && !isSuperAdmin(actor)) {
+    throw new ConvexError("Only super admins can assign admin roles.");
+  }
+  if (isSuperAdmin(nextRoles) && !isSuperAdmin(target)) {
+    throw new ConvexError("Super-admin promotion requires an out-of-band process.");
+  }
+  if (sameRoles(nextRoles, target.roles)) return toAdminUserProfile(target);
+
+  if (nextRoles.includes("STUDENT_ADMIN") && !target.roles.includes("STUDENT_ADMIN")) {
+    const currentStudentAdmins = await ctx.db
+      .query("users")
+      .withIndex("by_isStudentAdmin_and_lastName_and_firstName", (q) =>
+        q.eq("isStudentAdmin", true),
+      )
+      .take(MAX_STUDENT_ADMINS);
+    if (currentStudentAdmins.length >= MAX_STUDENT_ADMINS) {
+      throw new ConvexError(
+        `Maximum of ${MAX_STUDENT_ADMINS} students can have the Student Admin role.`,
+      );
+    }
+  }
+
+  await applyRoleChange(ctx, actor, target, nextRoles);
+  const updated = await ctx.db.get(target._id);
+  if (!updated) throw new ConvexError("User not found.");
+  return toAdminUserProfile(updated);
+}
+
 export const assignRoles = mutation({
   args: {
     userId: v.id("users"),
     roles: v.array(appRoleValidator),
+    expectedRoles: v.array(appRoleValidator),
   },
   returns: adminUserProfileValidator,
   handler: async (ctx, args) => {
@@ -987,52 +1008,30 @@ export const assignRoles = mutation({
     }
     assertCanActOn(actor, target);
 
-    const nextRoles = Array.from(new Set(args.roles));
-    if (nextRoles.length === 0) {
-      throw new ConvexError("User must have at least one role.");
+    if (!sameRoles(target.roles, args.expectedRoles)) {
+      throw new ConvexError("Roles changed while you were editing. Review the current roles and try again.");
     }
+    return saveRoles(ctx, actor, target, [...new Set(args.roles)]);
+  },
+});
 
-    if (isPrivilegedAccount(nextRoles) && !isSuperAdmin(actor)) {
-      throw new ConvexError("Only super admins can assign admin roles.");
-    }
-    if (
-      isSuperAdmin(nextRoles) &&
-      !isSuperAdmin(target)
-    ) {
-      throw new ConvexError("Super-admin promotion requires an out-of-band process.");
-    }
-
-    if (
-      (isPrivilegedAccount(nextRoles) || isPrivilegedAccount(target)) &&
-      !isSuperAdmin(actor)
-    ) {
-      throw new ConvexError("Only super admins can change admin roles.");
-    }
-
-    const isAddingStudentAdmin = nextRoles.includes("STUDENT_ADMIN");
-    const alreadyIsStudentAdmin = target.roles.includes("STUDENT_ADMIN");
-
-    if (isAddingStudentAdmin && !alreadyIsStudentAdmin) {
-      const currentStudentAdmins = await ctx.db
-        .query("users")
-        .withIndex("by_isStudentAdmin_and_lastName_and_firstName", (q) =>
-          q.eq("isStudentAdmin", true),
-        )
-        .take(MAX_STUDENT_ADMINS);
-      if (currentStudentAdmins.length >= MAX_STUDENT_ADMINS) {
-        throw new ConvexError(
-          `Maximum of ${MAX_STUDENT_ADMINS} students can have the Student Admin role.`,
-        );
-      }
-    }
-
-    await applyRoleChange(ctx, actor, target, nextRoles);
-
-    const updated = await ctx.db.get(target._id);
-    if (!updated) {
-      throw new ConvexError("User not found.");
-    }
-    return toAdminUserProfile(updated);
+export const changeRole = mutation({
+  args: {
+    userId: v.id("users"),
+    role: appRoleValidator,
+    enabled: v.boolean(),
+  },
+  returns: adminUserProfileValidator,
+  handler: async (ctx, args) => {
+    const actor = await getCurrentAppUser(ctx);
+    requireAnyRole(actor, ADMIN_ROLES);
+    const target = await ctx.db.get(args.userId);
+    if (!target) throw new ConvexError("User not found.");
+    assertCanActOn(actor, target);
+    const roles = new Set(target.roles);
+    if (args.enabled) roles.add(args.role);
+    else roles.delete(args.role);
+    return saveRoles(ctx, actor, target, [...roles]);
   },
 });
 

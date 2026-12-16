@@ -260,14 +260,14 @@ export default function NotificationsPage() {
                     <SearchInput
                       value={search}
                       onValueChange={setSearch}
-                      placeholder="Search notifications..."
+                      placeholder="Search loaded notifications..."
                       className="w-full"
                       inputClassName="border-border bg-background text-foreground placeholder:text-muted-foreground"
                     />
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {hasQuery
-                        ? `${filteredNotifications.length} of ${notifications.length}`
-                        : `${hasUnread ? `${unreadCount} unread` : 'All read'} · ${notifications.length} total`}
+                        ? `${filteredNotifications.length} of ${notifications.length} loaded`
+                        : `${hasUnread ? `${unreadCount} unread` : 'No unread items loaded'} · ${notifications.length} loaded`}
                     </span>
                   </div>
 
@@ -281,12 +281,12 @@ export default function NotificationsPage() {
                         </EmptyMedia>
                         <EmptyTitle>
                           {hasQuery
-                            ? 'No matching notifications'
+                            ? 'No matches in loaded notifications'
                             : "You're all caught up"}
                         </EmptyTitle>
                         <EmptyDescription>
                           {hasQuery
-                            ? 'Try a different title, message, or category.'
+                            ? notificationsStatus === 'Exhausted' ? 'Try a different title, message, or category.' : 'Load more to search older notifications.'
                             : 'New updates will appear here when they need attention.'}
                         </EmptyDescription>
                       </EmptyHeader>
@@ -382,8 +382,7 @@ export default function NotificationsPage() {
                     </Elevated>
                   )}
 
-                  {filteredNotifications.length > 0 &&
-                  notificationsStatus !== 'Exhausted' ? (
+                  {!isLoading && notificationsStatus !== 'Exhausted' ? (
                     <div className="mt-4 flex justify-center">
                       <Button
                         variant="tertiary"

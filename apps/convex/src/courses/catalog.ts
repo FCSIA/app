@@ -85,57 +85,29 @@ export const listPage = query({
     const search = args.q?.trim();
     const department = args.department?.trim() || undefined;
 
-    if (search) {
-      const result = await (
-        department && args.pathway
-          ? ctx.db
-              .query("courses")
-              .withSearchIndex("search_courses", (q) =>
-                q.search("searchText", search).eq("department", department).eq("pathway", args.pathway),
-              )
-          : department
-            ? ctx.db
-                .query("courses")
-                .withSearchIndex("search_courses", (q) =>
-                  q.search("searchText", search).eq("department", department),
-                )
-            : args.pathway
-              ? ctx.db
-                  .query("courses")
-                  .withSearchIndex("search_courses", (q) =>
-                    q.search("searchText", search).eq("pathway", args.pathway),
-                  )
-              : ctx.db
-                  .query("courses")
-                  .withSearchIndex("search_courses", (q) => q.search("searchText", search))
-      ).paginate(args.paginationOpts);
-
-      return {
-        ...result,
-        page: result.page
-          .filter((course) => matchesCourseGradeLevel(course, args.gradeLevel))
-          .map(toCourseSummary),
-      };
-    }
-
-    const result = await (
-      department
-        ? ctx.db
-            .query("courses")
-            .withIndex("by_department_and_title", (q) => q.eq("department", department))
+    const candidates = search
+      ? ctx.db.query("courses").withSearchIndex("search_courses", (q) => {
+          let matches = q.search("searchText", search);
+          if (department) matches = matches.eq("department", department);
+          if (args.pathway) matches = matches.eq("pathway", args.pathway);
+          return matches;
+        })
+      : department
+        ? ctx.db.query("courses").withIndex("by_department_and_title", (q) => q.eq("department", department))
         : args.pathway
-          ? ctx.db
-              .query("courses")
-              .withIndex("by_pathway_and_minGrade_and_maxGrade", (q) =>
-                q.eq("pathway", args.pathway),
-              )
-          : ctx.db.query("courses").withIndex("by_title")
-    ).paginate(args.paginationOpts);
+          ? ctx.db.query("courses").withIndex("by_pathway_and_minGrade_and_maxGrade", (q) =>
+              q.eq("pathway", args.pathway),
+            )
+          : ctx.db.query("courses").withIndex("by_title");
 
+    // Keep the native cursor for sparse grade/pathway matches. An empty page
+    // says nothing about the remaining candidates.
+    const result = await candidates.paginate(args.paginationOpts);
     return {
       ...result,
       page: result.page
-        .filter((course) => matchesCourseGradeLevel(course, args.gradeLevel))
+        .filter((course) => (!args.pathway || args.pathway === course.pathway)
+          && matchesCourseGradeLevel(course, args.gradeLevel))
         .map(toCourseSummary),
     };
   },

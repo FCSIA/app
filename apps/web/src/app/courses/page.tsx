@@ -159,8 +159,9 @@ export default function CoursesPage() {
             </div>
           }
         >
-          {courses.length > 0 ? (
+          {isLoading ? null : courses.length > 0 || coursesStatus !== 'Exhausted' ? (
             <div className="space-y-5">
+              {courses.length === 0 ? <p>No matches in the courses loaded so far.</p> : null}
               <div className="grid gap-4 xl:grid-cols-2">
                 {courses.map((course) => (
                   <Link key={course.id} href={`/courses/${course.slug}`}>

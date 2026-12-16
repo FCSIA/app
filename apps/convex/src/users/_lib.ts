@@ -9,7 +9,9 @@ import {
   STUDENT_GROUP_ROLES,
   TEACHER_GROUP_ROLES,
   hasAnyRole,
-  isStudent,
+  hasHigherPrivilege,
+  canResetUserPassword,
+  privilegeTierForRoles,
   type AppRole,
 } from "../../../shared/roles";
 import { incrementUserCounts, replaceUserCounts } from "../stats";
@@ -237,14 +239,6 @@ export function assertInitialPasswordAllowed(
   }
 }
 
-export function privilegeTierForRoles(roles: readonly string[]) {
-  if (roles.includes("SUPER_ADMIN")) return 4;
-  if (roles.includes("ADMIN")) return 3;
-  if (roles.includes("SUPPORT_STAFF")) return 2;
-  if (roles.includes("STUDENT_ADMIN")) return 1;
-  return 0;
-}
-
 export function isPrivilegeReduction(
   currentRoles: readonly string[],
   nextRoles: readonly string[],
@@ -259,9 +253,7 @@ export function assertCanActOn(
   actor: Pick<Doc<"users">, "roles">,
   target: Pick<Doc<"users">, "roles">,
 ) {
-  if (
-    privilegeTierForRoles(target.roles) >= privilegeTierForRoles(actor.roles)
-  ) {
+  if (!hasHigherPrivilege(actor, target)) {
     throw new ConvexError(
       "You cannot act on an account with equal or greater privileges.",
     );
@@ -273,10 +265,7 @@ export function assertCanResetPassword(
   target: Pick<Doc<"users">, "roles">,
 ) {
   assertCanActOn(actor, target);
-  if (
-    actor.roles.includes("SUPPORT_STAFF") &&
-    !isStudent(target)
-  ) {
+  if (!canResetUserPassword(actor, target)) {
     throw new ConvexError("Support staff can only reset student passwords.");
   }
 }

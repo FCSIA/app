@@ -10,7 +10,7 @@ import {
 } from '~/apps/shared/audit';
 import { displayName } from '~/apps/shared/user-name';
 import { api } from '~/apps/convex/src/_generated/api';
-import { useQuery } from '@/lib/convex-react';
+import { useTransientQuery } from '@/lib/convex-react';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { DateField } from '@/components/forms/date-field';
 import {
@@ -131,10 +131,10 @@ function PersonFilter({
 }) {
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search.trim());
-  const people = useQuery(
-    api.users.admin.list,
+  const people = useTransientQuery(
+    api.audit.events.suggestActors,
     deferredSearch
-      ? { paginationOpts: { numItems: MATCH_LIMIT, cursor: null }, search: deferredSearch }
+      ? { limit: MATCH_LIMIT, search: deferredSearch }
       : 'skip',
   );
   const noPerson = !audit.auditActorId && !audit.auditActor;
@@ -165,7 +165,7 @@ function PersonFilter({
   const chosenRow: Row[] = !search.trim() && chosen
     ? [{ key: 'chosen', label: chosen.label, checked: true, onSelect: () => audit.setAuditActorSource('ALL') }]
     : [];
-  const personRows: Row[] = (search.trim() ? people?.page ?? [] : []).map((person) => ({
+  const personRows: Row[] = (search.trim() ? people ?? [] : []).map((person) => ({
     key: person._id,
     label: displayName(person),
     checked: audit.auditActorId === person._id,

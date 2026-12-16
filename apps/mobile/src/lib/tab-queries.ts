@@ -1,5 +1,5 @@
 import type { FunctionArgs, FunctionReference } from "convex/server";
-import { format } from "date-fns";
+import { schoolDateKey } from "~/apps/shared/school-time";
 import { api } from "~/apps/convex/src/_generated/api";
 import { calendarQueryRange } from "~/apps/shared/calendar-date";
 import { isStudent, isSuperAdmin } from "~/apps/shared/roles";
@@ -64,7 +64,7 @@ function sharedDashboardQueries(inputs: DashboardInputs) {
       now: inputs.announcementNow,
     }),
     schoolDay: descriptor(api.schedule.dashboard.getDay, {
-      dateKey: format(inputs.at, "yyyy-MM-dd"),
+      dateKey: schoolDateKey(inputs.at),
     }),
     upcomingEvents: descriptor(api.events.calendar.list, inputs.upcomingWindow),
   };

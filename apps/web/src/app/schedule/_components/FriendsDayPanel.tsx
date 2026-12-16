@@ -475,7 +475,7 @@ function IncomingRequests() {
     acceptFriendRequest,
     data,
     incomingRequestsRef,
-    pendingAction,
+    pendingActions,
     removeFriend,
     runScheduleAction,
   } = useScheduleWorkspace();
@@ -503,8 +503,8 @@ function IncomingRequests() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    disabled={pendingAction === acceptKey}
-                    loading={pendingAction === removeKey}
+                    disabled={pendingActions.has(acceptKey)}
+                    loading={pendingActions.has(removeKey)}
                     onClick={() =>
                       void runScheduleAction(
                         removeKey,
@@ -517,8 +517,8 @@ function IncomingRequests() {
                   </Button>
                   <Button
                     size="sm"
-                    disabled={pendingAction === removeKey}
-                    loading={pendingAction === acceptKey}
+                    disabled={pendingActions.has(removeKey)}
+                    loading={pendingActions.has(acceptKey)}
                     onClick={() =>
                       void runScheduleAction(
                         acceptKey,

@@ -1,8 +1,8 @@
 import { errorMessage } from "@/lib/errors";
 import { displayName } from '~/apps/shared/user-name';
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert, ScrollView, View } from "react-native";
-import { useMutation, usePaginatedQuery } from "@/lib/convex-react";
+import { useMutation, useStreamPaginatedQuery, useTransientQuery } from "@/lib/convex-react";
 import type { FunctionReturnType } from "convex/server";
 import { Search, UserRoundX, Users } from "lucide-react-native";
 import { AppHeader } from "@/components/app-header";
@@ -31,6 +31,7 @@ import {
   canResetUserPassword,
   isSuperAdmin,
   ROLE_LABELS,
+  sameRoles,
 } from "~/apps/shared/roles";
 import { api } from "~/apps/convex/src/_generated/api";
 
@@ -47,14 +48,20 @@ const ROLE_GROUPS = [
 
 export function UserManagementScreen() {
   const actor = useLiveCurrentUser();
+  const scope = actor ? `${actor._id}:${[...actor.roles].sort().join(",")}` : "signed-out";
+  return <AccountEditor key={scope} actor={actor} />;
+}
+
+function AccountEditor({ actor }: { actor: ReturnType<typeof useLiveCurrentUser> }) {
   const { color } = useTheme();
   const { showToast } = useToast();
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search.trim());
   const [roleGroup, setRoleGroup] = useState<RoleGroup>("all");
-  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [selection, setSelection] = useState<Pick<AdminUser, "_id" | "roles"> | null>(null);
   const [draftRoles, setDraftRoles] = useState<AppRole[]>([]);
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
+  const submitting = useRef(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
 
   const queryArgs = useMemo(
@@ -64,9 +71,14 @@ export function UserManagementScreen() {
     }),
     [deferredSearch, roleGroup],
   );
-  const { results, status, loadMore } = usePaginatedQuery(api.users.admin.list, queryArgs, {
+  const { results, status, loadMore } = useStreamPaginatedQuery(api.users.admin.list, queryArgs, {
     initialNumItems: 30,
   });
+  const detail = useTransientQuery(api.users.admin.list, selection ? {
+    userId: selection._id,
+    paginationOpts: { cursor: null, numItems: 1 },
+  } : "skip");
+  const selectedUser = detail?.page.find((user) => user._id === selection?._id);
   const activate = useMutation(api.users.admin.activate);
   const deactivate = useMutation(api.users.admin.deactivate);
   const assignRoles = useMutation(api.users.admin.assignRoles);
@@ -75,22 +87,36 @@ export function UserManagementScreen() {
   const isSelf = selectedUser?._id === actor?._id;
   const canManageSelected = !!selectedUser && canManageUser(actor, selectedUser);
   const canResetSelected = !!selectedUser && canResetUserPassword(actor, selectedUser);
+  const rolesChanged = !!selectedUser && !!selection && !sameRoles(selection.roles, selectedUser.roles);
+  const statusTarget = useMemo(
+    () => canManageSelected && !isSelf && selectedUser
+      ? { id: selectedUser._id, active: selectedUser.isActive, name: displayName(selectedUser) }
+      : null,
+    [canManageSelected, isSelf, selectedUser],
+  );
+  const targetRef = useRef(statusTarget);
+  useLayoutEffect(() => {
+    targetRef.current = statusTarget;
+    return () => { targetRef.current = null; };
+  }, [statusTarget]);
   const actorIsSuperAdmin = isSuperAdmin(actor);
   const availableRoles = APP_ROLES.filter((role) => canGrantRole(actorIsSuperAdmin, role));
 
   function openUser(user: AdminUser) {
-    setSelectedUser(user);
+    setSelection({ _id: user._id, roles: user.roles });
     setDraftRoles([...user.roles]);
     setTemporaryPassword(null);
   }
 
   function closeUser() {
-    if (pendingAction) return;
-    setSelectedUser(null);
+    if (submitting.current) return;
+    setSelection(null);
     setTemporaryPassword(null);
   }
 
   async function runAction(label: string, action: () => Promise<unknown>, success: string) {
+    if (submitting.current) return false;
+    submitting.current = true;
     setPendingAction(label);
     try {
       await action();
@@ -104,32 +130,32 @@ export function UserManagementScreen() {
       });
       return false;
     } finally {
+      submitting.current = false;
       setPendingAction(null);
     }
   }
 
   function confirmAccountStatusChange() {
-    if (!selectedUser || !canManageSelected || isSelf) return;
-    const nextActive = !selectedUser.isActive;
+    if (!statusTarget) return;
+    const { id, active, name } = statusTarget;
+    const nextActive = !active;
     Alert.alert(
       nextActive ? "Activate account?" : "Deactivate account?",
-      `${displayName(selectedUser)} will ${nextActive ? "regain" : "lose"} access to the app.`,
+      `${name} will ${nextActive ? "regain" : "lose"} access to the app.`,
       [
         { text: "Cancel", style: "cancel" },
         {
           text: nextActive ? "Activate" : "Deactivate",
           style: nextActive ? "default" : "destructive",
           onPress: () => {
+            const current = targetRef.current;
+            if (current?.id !== id || current.active !== active || current.name !== name) return;
             const mutation = nextActive ? activate : deactivate;
             void runAction(
               nextActive ? "Activation" : "Deactivation",
-              () => mutation({ userId: selectedUser._id }),
+              () => mutation({ userId: id }),
               nextActive ? "Account activated" : "Account deactivated",
-            ).then((succeeded) => {
-              if (succeeded) {
-                setSelectedUser((current) => current ? { ...current, isActive: nextActive } : null);
-              }
-            });
+            );
           },
         },
       ],
@@ -137,33 +163,23 @@ export function UserManagementScreen() {
   }
 
   async function saveRoles() {
-    if (!selectedUser || !canManageSelected || draftRoles.length === 0) return;
+    if (!selection || !canManageSelected || rolesChanged || draftRoles.length === 0) return;
     const succeeded = await runAction(
       "Role update",
-      () => assignRoles({ userId: selectedUser._id, roles: draftRoles }),
+      () => assignRoles({ userId: selection._id, roles: draftRoles, expectedRoles: selection.roles }),
       "Access updated",
     );
     if (succeeded) {
-      setSelectedUser((current) => current ? { ...current, roles: draftRoles } : null);
+      setSelection((current) => current ? { ...current, roles: draftRoles } : null);
     }
   }
 
   async function createTemporaryPassword() {
     if (!selectedUser || !canResetSelected) return;
-    setPendingAction("Password reset");
-    try {
+    await runAction("Password reset", async () => {
       const result = await resetPassword({ userId: selectedUser._id });
       setTemporaryPassword(result.temporaryPassword);
-      showToast({ title: "Temporary password created", tone: "success" });
-    } catch (error) {
-      showToast({
-        title: "Password reset failed",
-        body: errorMessage(error),
-        tone: "warning",
-      });
-    } finally {
-      setPendingAction(null);
-    }
+    }, "Temporary password created");
   }
 
   return (
@@ -230,8 +246,8 @@ export function UserManagementScreen() {
           ) : null}
           {status !== "LoadingFirstPage" && results.length === 0 ? (
             <Empty
-              title="No people found"
-              body={search ? "Try a different name or email." : "No accounts match this group."}
+              title={status === "Exhausted" ? "No people found" : "No matches in the accounts loaded so far"}
+              body={status !== "Exhausted" ? "Load more to keep looking." : search ? "Try a different name or email." : "No accounts match this group."}
               icon={UserRoundX}
             />
           ) : null}
@@ -247,9 +263,9 @@ export function UserManagementScreen() {
       </Screen>
 
       <Sheet
-        open={!!selectedUser}
+        open={!!selection}
         onClose={closeUser}
-        title={selectedUser ? displayName(selectedUser) : undefined}
+        title={selectedUser ? displayName(selectedUser) : "Account"}
         snapPoints={["72%", "92%"]}
       >
         {selectedUser ? (
@@ -279,9 +295,10 @@ export function UserManagementScreen() {
                 <Button
                   title="Save access"
                   loading={pendingAction === "Role update"}
-                  disabled={draftRoles.length === 0 || sameRoles(draftRoles, selectedUser.roles)}
+                  disabled={!!pendingAction || rolesChanged || draftRoles.length === 0 || sameRoles(draftRoles, selectedUser.roles)}
                   onPress={() => void saveRoles()}
                 />
+                {rolesChanged ? <Txt tone="muted">Access changed. Reopen this account to edit its roles.</Txt> : null}
               </View>
             ) : (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
@@ -289,7 +306,7 @@ export function UserManagementScreen() {
               </View>
             )}
 
-            {temporaryPassword ? (
+            {temporaryPassword && canResetSelected ? (
               <View style={{ gap: spacing.xs }}>
                 <Txt variant="overline" tone="muted">Temporary password</Txt>
                 <Txt variant="section" selectable>{temporaryPassword}</Txt>
@@ -302,6 +319,7 @@ export function UserManagementScreen() {
                 <Button
                   title="Reset password"
                   variant="secondary"
+                  disabled={!!pendingAction}
                   loading={pendingAction === "Password reset"}
                   onPress={() => void createTemporaryPassword()}
                 />
@@ -310,13 +328,14 @@ export function UserManagementScreen() {
                 <Button
                   title={selectedUser.isActive ? "Deactivate account" : "Activate account"}
                   variant="tertiary"
+                  disabled={!!pendingAction}
                   loading={pendingAction === "Activation" || pendingAction === "Deactivation"}
                   onPress={confirmAccountStatusChange}
                 />
               ) : null}
             </View>
           </View>
-        ) : null}
+        ) : <Txt tone="muted">{detail === undefined ? "Checking account…" : "This account is no longer available."}</Txt>}
       </Sheet>
     </>
   );
@@ -324,10 +343,4 @@ export function UserManagementScreen() {
 
 function summarizeRoles(roles: readonly AppRole[]) {
   return roles.map((role) => ROLE_LABELS[role]).join(", ");
-}
-
-function sameRoles(left: readonly AppRole[], right: readonly AppRole[]) {
-  if (left.length !== right.length) return false;
-  const rightSet = new Set(right);
-  return left.every((role) => rightSet.has(role));
 }

@@ -3,8 +3,10 @@
 import { useQuery } from '@/lib/convex-react';
 import { api } from '~/apps/convex/src/_generated/api';
 
-/** Shares the report queue subscription with the moderation section. */
 export function useAdminModerationPending(enabled = true) {
-  const reports = useQuery(api.moderation.reports.list, enabled ? {} : 'skip');
-  return reports?.filter((report) => report.status === 'PENDING').length ?? 0;
+  return useQuery(api.moderation.reports.pendingCount, enabled ? {} : 'skip') ?? 0;
+}
+
+export function pendingReportCountLabel(count: number) {
+  return count > 100 ? '100+' : String(count);
 }

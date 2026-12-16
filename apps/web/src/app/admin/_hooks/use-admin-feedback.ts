@@ -1,67 +1,26 @@
 'use client';
 
-import { useDeferredValue, useMemo, useState } from 'react';
-import { useMutation, useQuery } from '@/lib/convex-react';
+import { useDeferredValue, useState } from 'react';
+import { useMutation, useStreamPaginatedQuery } from '@/lib/convex-react';
 import { api } from '~/apps/convex/src/_generated/api';
-import type { Doc, Id } from '~/apps/convex/src/_generated/dataModel';
+import type { Id } from '~/apps/convex/src/_generated/dataModel';
+import type { FeedbackStatus } from '~/apps/shared/feedback-status';
 import { useToast } from '@/hooks/use-toast';
-import { filterBySearchQuery } from '@/lib/search';
-import { nameSearchValues } from '~/apps/shared/user-name';
-import { STAFF_FEEDBACK_STATUS_LABELS } from '~/apps/shared/feedback-status';
+import { useReportStatusMutation } from './use-report-status-mutation';
 
-export function useAdminFeedback() {
+const PAGE_SIZE = 20;
+
+export function useAdminFeedback(status: FeedbackStatus) {
   const { toast } = useToast();
-  const [updating, setUpdating] = useState(false);
   const [feedbackSearch, setFeedbackSearch] = useState('');
-  const deferredFeedbackSearch = useDeferredValue(feedbackSearch);
-  const reportResult = useQuery(api.moderation.reports.listFeedback, {});
-  const reports = useMemo(() => reportResult ?? [], [reportResult]);
-  const updateReport = useMutation(api.moderation.reports.update);
+  const deferredFeedbackSearch = useDeferredValue(feedbackSearch.trim());
+  const reports = useStreamPaginatedQuery(api.moderation.reports.listFeedbackPage, {
+    status,
+    search: deferredFeedbackSearch || undefined,
+  }, { initialNumItems: PAGE_SIZE });
+  const reportMutation = useReportStatusMutation('Feedback');
   const addFeedbackResponse = useMutation(api.moderation.reports.addFeedbackResponse);
   const retryGithubIssueSync = useMutation(api.moderation.reports.retryGithubIssueSync);
-
-  const filteredReports = useMemo(
-    () =>
-      filterBySearchQuery(reports, deferredFeedbackSearch, (report) => [
-        report.reason,
-        ...nameSearchValues(report.submitter),
-        STAFF_FEEDBACK_STATUS_LABELS[report.status],
-        ...report.responses.map((response) => response.body),
-      ]),
-    [reports, deferredFeedbackSearch],
-  );
-
-  const reportMutation = {
-    mutate: ({
-      id,
-      status,
-      expectedStatus,
-      reviewNote,
-    }: {
-      id: Id<'moderationReports'>;
-      status: Doc<'moderationReports'>['status'];
-      expectedStatus: Doc<'moderationReports'>['status'];
-      reviewNote: string;
-    }) => {
-      if (updating) return;
-      setUpdating(true);
-      void updateReport({
-        reportId: id,
-        status,
-        expectedStatus,
-        reviewNote,
-      })
-        .then(() => toast({ title: 'Feedback updated' }))
-        .catch((error: unknown) =>
-          toast({
-            title: error instanceof Error ? error.message : 'Failed to update feedback',
-            variant: 'destructive',
-          }),
-        )
-        .finally(() => setUpdating(false));
-    },
-    isPending: updating,
-  };
 
   async function responseMutation({ reportId, body }: { reportId: Id<'moderationReports'>; body: string }) {
     try {
@@ -90,11 +49,13 @@ export function useAdminFeedback() {
   }
 
   return {
-    isLoading: reportResult === undefined,
+    isLoading: reports.status === 'LoadingFirstPage',
+    queueStatus: reports.status,
+    loadMore: () => reports.loadMore(PAGE_SIZE),
     feedbackSearch,
     setFeedbackSearch,
     deferredFeedbackSearch,
-    filteredReports,
+    reports: reports.results,
     reportMutation,
     responseMutation,
     retryGithubIssueMutation,

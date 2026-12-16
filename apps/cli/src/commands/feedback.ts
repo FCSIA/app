@@ -12,15 +12,18 @@ import { CliError, usageError } from "../core/errors";
 import { sanitizeRemoteText } from "../core/theme";
 import type { CommandSpec, GroupSpec } from "../registry/types";
 import { limitOption } from "./announcements";
+import { readReportPages } from "./report-pages";
 import { localTimestamp, personName, preview } from "./format";
 
-type Feedback = FunctionReturnType<typeof api.moderation.reports.listFeedback>[number];
+type Feedback = FunctionReturnType<typeof api.moderation.reports.listFeedbackPage>["page"][number];
+type FeedbackRow = Pick<Feedback, "_id" | "status" | "reason" | "submitter" | "createdAt">
+  & Partial<Pick<Feedback, "appVersion" | "githubIssueUrl" | "responseCount">>;
 
 function statusLabel(status: string) {
   return STAFF_FEEDBACK_STATUS_LABELS[status as FeedbackStatus] ?? status;
 }
 
-function row(report: Feedback) {
+function row(report: FeedbackRow) {
   return {
     id: report._id,
     status: report.status,
@@ -30,7 +33,7 @@ function row(report: Feedback) {
     createdAt: report.createdAt,
     appVersion: report.appVersion ?? null,
     githubIssue: report.githubIssueUrl ?? null,
-    responses: report.responses.length,
+    responses: report.responseCount ?? null,
   };
 }
 
@@ -71,14 +74,16 @@ const list: CommandSpec = {
       throw usageError("invalid_status", `${requested} isn't a status. Use ${FEEDBACK_STATUSES.join(", ")}.`);
     }
     const connection = await connect(context);
-    const reports = (await query(connection, api.moderation.reports.listFeedback, {}))
-      .filter((report) => !requested || report.status === requested)
-      .map(row);
     const limit = limitOption(context, 20);
-    const shown = reports.slice(0, limit);
-
+    const { items, hasMore } = await readReportPages(limit, (paginationOpts) =>
+      query(connection, api.moderation.reports.listFeedbackPage, {
+        paginationOpts,
+        status: requested as FeedbackStatus | undefined,
+      }),
+    );
+    const shown = items.map(row);
     if (out.json) {
-      out.document({ feedback: shown, total: reports.length, showing: shown.length });
+      out.document({ feedback: shown, total: hasMore ? null : shown.length, showing: shown.length, hasMore });
       return;
     }
     if (shown.length === 0) {
@@ -95,9 +100,7 @@ const list: CommandSpec = {
         preview(report.body),
       ]),
     );
-    if (reports.length > shown.length) {
-      out.text(`Showing ${shown.length} of ${reports.length}. Use --limit to see more.`);
-    }
+    if (hasMore) out.text(`Showing ${shown.length}. Use --limit to see more.`);
   },
 };
 
@@ -115,7 +118,7 @@ const inspect: CommandSpec = {
     const connection = await connect(context);
     const report = await query(connection, api.moderation.reports.getFeedback, { reportId: id });
     if (!report) throw missing(id, connection);
-    const item = row(report);
+    const item = row({ ...report, responseCount: report.responses.length });
 
     if (out.json) {
       out.document({

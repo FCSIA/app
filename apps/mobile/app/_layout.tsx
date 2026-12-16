@@ -18,6 +18,7 @@ import { convex } from "@/lib/convex";
 import { statusBarStyleForBackground } from "@/lib/status-bar-style";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { ToastProvider } from "@/components/ui";
+import { clearOfflineCache } from "@/lib/offline-cache";
 import { useLiveCurrentUser } from "@/lib/auth";
 import { Onboarding } from '@/features/onboarding/onboarding';
 
@@ -69,6 +70,7 @@ function PasswordResetGate() {
 
 export default function Layout() {
   useEffect(() => {
+    void clearOfflineCache(true);
     SplashScreen.hideAsync().catch(() => {});
   }, []);
 

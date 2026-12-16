@@ -1,3 +1,4 @@
+import { pendingReportCountLabel } from "@/hooks/use-admin-moderation-pending";
 import {
   Bell,
   CalendarRange,
@@ -117,7 +118,7 @@ export function getAdminItems({ adminAccess, pendingReports }: Pick<AppShellNavi
   if (!adminAccess) return [];
   return visibleAdminSections(adminAccess).map((section) => ({
     href: adminSectionHref(section.id),
-    label: section.id === "moderation" && pendingReports ? `${section.label} (${pendingReports})` : section.label,
+    label: section.id === "moderation" && pendingReports ? `${section.label} (${pendingReportCountLabel(pendingReports)})` : section.label,
     icon: section.icon,
   }));
 }

@@ -8,10 +8,16 @@ import {
 } from "../../../shared/roles";
 import { displayName } from '../../../shared/user-name';
 import { canRetryGithubSync } from '../../../shared/feedback-sync';
+import { paginationOptsValidator, paginationResultValidator, type PaginationOptions } from "convex/server";
+import { mergedStream, stream } from "convex-helpers/server/stream";
+import { Migrations } from "@convex-dev/migrations";
+import { STAFF_FEEDBACK_STATUS_LABELS } from "../../../shared/feedback-status";
+import { nameSearchValues } from "../../../shared/user-name";
+import { MAX_FEEDBACK_IMAGES } from "../../../shared/limits";
 import { ConvexError, v } from "convex/values";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { DataModel, Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { internal } from "../_generated/api";
+import { components, internal } from "../_generated/api";
 import { mutation, query } from "../_generated/server";
 import {
   getCurrentAppUser,
@@ -110,16 +116,12 @@ async function serializeReport(
   ctx: QueryCtx,
   report: Doc<"moderationReports">,
 ) {
-  const [submitter, reportedUser, club, images, responses] = await Promise.all([
-    ctx.db.get(report.submitterId),
-    report.reportedUserId ? ctx.db.get(report.reportedUserId) : null,
-    report.clubId ? ctx.db.get(report.clubId) : null,
+  const [people, images, responses] = await Promise.all([
+    readReportPeople(ctx, report),
     ctx.db.query("feedbackReportImages")
       .withIndex("by_reportId_and_createdAt", (q) => q.eq("reportId", report._id))
-      .take(3),
-    ctx.db.query("feedbackReportResponses")
-      .withIndex("by_reportId_and_createdAt", (q) => q.eq("reportId", report._id))
-      .take(MAX_FEEDBACK_RESPONSES_PER_REPORT),
+      .take(MAX_FEEDBACK_IMAGES),
+    listFeedbackResponses(ctx, report._id),
   ]);
   const [serializedImages, serializedResponses] = await Promise.all([
     Promise.all(images.map(async (image) => ({
@@ -144,15 +146,13 @@ async function serializeReport(
 
   return {
     ...report,
-    submitter: submitter ? userSummary(submitter, "uniqueId") : null,
-    reportedUser: reportedUser ? userSummary(reportedUser, "uniqueId") : null,
-    club: club ? clubSummary(club) : null,
+    ...people,
     images: serializedImages,
     responses: serializedResponses,
   };
 }
 
-async function listFeedbackResponsesForSubmitter(
+async function listFeedbackResponses(
   ctx: QueryCtx,
   reportId: Id<"moderationReports">,
 ) {
@@ -183,6 +183,8 @@ async function createReport(
   const reportId = await ctx.db.insert("moderationReports", {
     submitterId: user._id,
     contentType: input.contentType,
+    queue: queueForContent(input.contentType),
+    ...(input.contentType === "GENERAL" ? { imageCount: input.imageUploadIds?.length ?? 0, responseCount: 0 } : {}),
     contentId: input.contentId,
     reason: input.reason,
     ...(input.appVersion ? { appVersion: input.appVersion } : {}),
@@ -237,62 +239,131 @@ async function createReport(
   return reportId;
 }
 
-async function loadReports(
-  ctx: QueryCtx,
-  args: {
-    status?: Doc<"moderationReports">["status"];
-    clubId?: Id<"clubs">;
-    isEscalated?: boolean;
-  },
-) {
-  let reports: Doc<"moderationReports">[];
-  if (args.status) {
-    reports = await ctx.db
-      .query("moderationReports")
-      .withIndex("by_status_and_createdAt", (q) => q.eq("status", args.status!))
-      .order("desc")
-      .take(200);
-  } else if (args.clubId) {
-    reports = await ctx.db
-      .query("moderationReports")
-      .withIndex("by_clubId_and_createdAt", (q) => q.eq("clubId", args.clubId!))
-      .order("desc")
-      .take(200);
-  } else {
-    reports = await ctx.db
-      .query("moderationReports")
-      .withIndex("by_createdAt")
-      .order("desc")
-      .take(200);
-  }
+type ReportQueue = NonNullable<Doc<"moderationReports">["queue"]>;
 
-  if (args.clubId && args.status) {
-    reports = reports.filter((report) => report.clubId === args.clubId);
-  }
-  if (args.isEscalated !== undefined) {
-    reports = reports.filter(
-      (report) => report.isEscalated === args.isEscalated,
-    );
-  }
+type QueueFilters = {
+  status?: Doc<"moderationReports">["status"];
+  clubId?: Id<"clubs">;
+  isEscalated?: boolean;
+  search?: string;
+};
 
-  return reports;
+function queueForContent(contentType: string): ReportQueue {
+  return contentType === "GENERAL" ? "FEEDBACK" : "MODERATION";
 }
 
+const reportSummaryValidator = reportValidator.pick(
+  "_id", "_creationTime", "contentType", "contentId", "status", "reason",
+  "isEscalated", "reviewNote", "reviewedAt", "createdAt", "appVersion",
+  "githubIssueUrl", "githubIssueSyncState", "imageCount", "responseCount",
+  "submitter", "reportedUser", "club",
+);
+
+async function readReportPeople(ctx: QueryCtx, report: Doc<"moderationReports">) {
+  const [submitter, reportedUser, club] = await Promise.all([
+    ctx.db.get(report.submitterId),
+    report.reportedUserId ? ctx.db.get(report.reportedUserId) : null,
+    report.clubId ? ctx.db.get(report.clubId) : null,
+  ]);
+  return {
+    submitter: submitter ? userSummary(submitter, "uniqueId") : null,
+    reportedUser: reportedUser ? userSummary(reportedUser, "uniqueId") : null,
+    club: club ? clubSummary(club) : null,
+  };
+}
+
+async function summarizeReport(ctx: QueryCtx, report: Doc<"moderationReports">) {
+  return {
+    _id: report._id,
+    _creationTime: report._creationTime,
+    contentType: report.contentType,
+    contentId: report.contentId,
+    status: report.status,
+    reason: report.reason,
+    isEscalated: report.isEscalated,
+    reviewNote: report.reviewNote,
+    reviewedAt: report.reviewedAt,
+    createdAt: report.createdAt,
+    appVersion: report.appVersion,
+    githubIssueUrl: report.githubIssueUrl,
+    githubIssueSyncState: report.githubIssueSyncState,
+    imageCount: report.imageCount,
+    responseCount: report.responseCount,
+    ...await readReportPeople(ctx, report),
+  };
+}
+
+function reportStream(ctx: QueryCtx, queue: ReportQueue, args: QueueFilters) {
+  const reports = stream(ctx.db, schema).query("moderationReports");
+  const ordered = (value: ReportQueue | undefined) => args.status
+    ? reports.withIndex("by_queue_and_status_and_createdAt", (q) => q.eq("queue", value).eq("status", args.status!)).order("desc")
+    : reports.withIndex("by_queue_and_createdAt", (q) => q.eq("queue", value)).order("desc");
+  const historical = ordered(undefined).filterWith(async (report) => queueForContent(report.contentType) === queue);
+  const source = mergedStream([ordered(queue), historical], ["createdAt"]);
+  if (args.clubId === undefined && args.isEscalated === undefined && !args.search) return source;
+  return source.filterWith(async (report) => {
+    if (args.clubId !== undefined && args.clubId !== report.clubId) return false;
+    if (args.isEscalated !== undefined && args.isEscalated !== report.isEscalated) return false;
+    if (!args.search) return true;
+
+    const submitter = await ctx.db.get(report.submitterId);
+    const values = queue === "FEEDBACK"
+      ? [report.reason, ...nameSearchValues(submitter), STAFF_FEEDBACK_STATUS_LABELS[report.status]]
+      : [report.reason, report.contentType, ...nameSearchValues(submitter), report.status];
+    const matches = (fields: string[]) => fields.map((value) => value.trim()).filter(Boolean).join(" ").toLowerCase().includes(args.search!);
+    if (matches(values)) return true;
+    if (queue !== "FEEDBACK" || report.responseCount === 0) return false;
+    const responses = await listFeedbackResponses(ctx, report._id);
+    return matches([...values, ...responses.map((response) => response.body)]);
+  });
+}
+
+const emptyPage = { page: [], isDone: true, continueCursor: "" };
+
+async function getQueuePage(ctx: QueryCtx, queue: ReportQueue, args: QueueFilters, pagination: PaginationOptions) {
+  const search = args.search?.trim().toLowerCase();
+  if (search && search.length > 500) return emptyPage;
+  // Text that reaches response bodies may read up to 25 additional rows per
+  // candidate. Keep both the history scan and the response work bounded.
+  const maxRows = search ? 80 : 400;
+  const page = await reportStream(ctx, queue, { ...args, search }).paginate({
+    ...pagination,
+    numItems: Math.max(1, Math.min(pagination.numItems, 50)),
+    maximumRowsRead: Math.max(2, Math.min(pagination.maximumRowsRead ?? maxRows, maxRows)),
+    maximumBytesRead: Math.min(pagination.maximumBytesRead ?? 2 * 1024 * 1024, 2 * 1024 * 1024),
+  });
+  return { ...page, page: await Promise.all(page.page.map((report) => summarizeReport(ctx, report))) };
+}
+
+export const listPage = query({
+  args: { ...reportListArgs, search: v.optional(v.string()), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(reportSummaryValidator),
+  handler: async (ctx, args) => {
+    if (!await viewerWithRoles(ctx, MODERATION_READER_ROLES)) return emptyPage;
+    return getQueuePage(ctx, "MODERATION", args, args.paginationOpts);
+  },
+});
+
+export const listFeedbackPage = query({
+  args: { status: v.optional(moderationReportStatusValidator), search: v.optional(v.string()), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(reportSummaryValidator),
+  handler: async (ctx, args) => {
+    const user = await getMaybeCurrentAppUser(ctx);
+    if (!user || !canReviewFeedback(user)) return emptyPage;
+    return getQueuePage(ctx, "FEEDBACK", args, args.paginationOpts);
+  },
+});
+
+// Older mobile clients still use the bounded response shape. The current
+// queues use listPage and listFeedbackPage for an explicit continuation.
 export const list = query({
   args: reportListArgs,
   returns: v.array(reportValidator),
   handler: async (ctx, args) => {
-    const user = await viewerWithRoles(ctx, MODERATION_READER_ROLES);
-    if (!user) {
-      return [];
-    }
-
-    const reports = await loadReports(ctx, args);
-    return Promise.all(
-      reports
-        .filter((report) => report.contentType !== "GENERAL")
-        .map((report) => serializeReport(ctx, report)),
-    );
+    if (!await viewerWithRoles(ctx, MODERATION_READER_ROLES)) return [];
+    const { page } = await reportStream(ctx, "MODERATION", args)
+      .paginate({ numItems: 200, cursor: null, maximumRowsRead: 600 });
+    return Promise.all(page.map((report) => serializeReport(ctx, report)));
   },
 });
 
@@ -301,16 +372,60 @@ export const listFeedback = query({
   returns: v.array(reportValidator),
   handler: async (ctx) => {
     const user = await getMaybeCurrentAppUser(ctx);
-    if (!user || !canReviewFeedback(user)) {
-      return [];
-    }
+    if (!user || !canReviewFeedback(user)) return [];
+    const { page } = await reportStream(ctx, "FEEDBACK", {})
+      .paginate({ numItems: 200, cursor: null, maximumRowsRead: 600 });
+    return Promise.all(page.map((report) => serializeReport(ctx, report)));
+  },
+});
 
-    const reports = await loadReports(ctx, {});
-    return Promise.all(
-      reports
-        .filter((report) => report.contentType === "GENERAL")
-        .map((report) => serializeReport(ctx, report)),
-    );
+export const getReport = query({
+  args: { reportId: v.string() },
+  returns: v.union(reportSummaryValidator, v.null()),
+  handler: async (ctx, args) => {
+    if (!await viewerWithRoles(ctx, MODERATION_READER_ROLES)) return null;
+    const id = ctx.db.normalizeId("moderationReports", args.reportId);
+    const report = id ? await ctx.db.get(id) : null;
+    return report && report.contentType !== "GENERAL" ? summarizeReport(ctx, report) : null;
+  },
+});
+
+export const pendingCount = query({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    if (!await viewerWithRoles(ctx, MODERATION_READER_ROLES)) return 0;
+    const limit = 101;
+    const indexed = await ctx.db.query("moderationReports")
+      .withIndex("by_queue_and_status_and_createdAt", (q) => q.eq("queue", "MODERATION").eq("status", "PENDING"))
+      .take(limit);
+    if (indexed.length === limit) return limit;
+    const historical = await ctx.db.query("moderationReports")
+      .withIndex("by_queue_and_status_and_createdAt", (q) => q.eq("queue", undefined).eq("status", "PENDING"))
+      .filter((q) => q.neq(q.field("contentType"), "GENERAL"))
+      .take(limit - indexed.length);
+    return indexed.length + historical.length;
+  },
+});
+
+const migrations = new Migrations<DataModel>(components.migrations);
+
+export const backfillReportQueues = migrations.define({
+  table: "moderationReports",
+  batchSize: 40,
+  migrateOne: async (ctx, report) => {
+    if (report.queue !== undefined) return;
+    const queue = queueForContent(report.contentType);
+    if (queue === "MODERATION") return { queue };
+    const [images, responses] = await Promise.all([
+      ctx.db.query("feedbackReportImages")
+        .withIndex("by_reportId_and_createdAt", (q) => q.eq("reportId", report._id))
+        .take(MAX_FEEDBACK_IMAGES),
+      ctx.db.query("feedbackReportResponses")
+        .withIndex("by_reportId_and_createdAt", (q) => q.eq("reportId", report._id))
+        .take(MAX_FEEDBACK_RESPONSES_PER_REPORT),
+    ]);
+    return { queue, imageCount: images.length, responseCount: responses.length };
   },
 });
 
@@ -353,7 +468,7 @@ export const listMyFeedback = query({
         reviewedAt: report.reviewedAt,
         createdAt: report.createdAt,
         responses: (
-          await listFeedbackResponsesForSubmitter(ctx, report._id)
+          await listFeedbackResponses(ctx, report._id)
         ).map((response) => ({
           _id: response._id,
           body: response.body,
@@ -608,6 +723,8 @@ export const addFeedbackResponse = mutation({
       body,
       createdAt: Date.now(),
     });
+
+    await ctx.db.patch(report._id, { responseCount: existingResponses.length + 1 });
 
     await deliverNotification(ctx, {
       userId: report.submitterId,

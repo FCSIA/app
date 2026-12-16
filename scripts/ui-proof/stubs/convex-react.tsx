@@ -4,6 +4,8 @@ import { getFunctionName } from 'convex/server';
 export * from 'REAL_CONVEX_REACT';
 const fx = () => (window as any).__fixture;
 const answers: Record<string, (args: any) => unknown> = {
+  'audit/events:suggestActors': (a) => fx().usersList({ search: a.search, paginationOpts: { numItems: a.limit } }).page,
+  'moderation/reports:pendingCount': () => 0,
   'audit/events:counts': () => ({ total: fx().events.length, exact: true }),
   'audit/events:listFilterOptions': () => fx().filterOptions,
   'audit/events:get': (a) => fx().events.find((e: any) => e.id === a?.auditEventId) ?? null,
@@ -45,3 +47,5 @@ export const useAction = () => async () => null;
 export const useConvexAuth = () => ({ isAuthenticated: true, isLoading: false });
 export const useConvex = () => ({ query: async () => null, mutation: async () => null, action: async () => null, watchQuery: () => ({ onUpdate: () => () => {}, localQueryResult: () => undefined }) });
 export function useKeepAliveQueries() {}
+
+export const useTransientQuery = useQuery;

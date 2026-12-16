@@ -4,6 +4,7 @@ import { displayName } from '~/apps/shared/user-name';
 import {
   useDataTable,
   DataTableColumnHeader,
+  DataTablePagination,
   type ColumnDef,
 } from '@/components/ui/data-table';
 import { AdminDataTable } from './admin-data-table';
@@ -16,7 +17,8 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
-import type { Doc } from '~/apps/convex/src/_generated/dataModel';
+import type { FunctionReturnType } from 'convex/server';
+import type { api } from '~/apps/convex/src/_generated/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -43,21 +45,10 @@ import {
 import { ReportStatusBadge } from '@/components/moderation/report-status-badge';
 import { formatDateTime, formatShortDate } from '../_lib/admin-utils';
 import { useAdminModeration } from '../_hooks/use-admin-moderation';
-import { useAdminModerationPending } from '@/hooks/use-admin-moderation-pending';
+import { useAdminModerationPending, pendingReportCountLabel } from '@/hooks/use-admin-moderation-pending';
 import { AdminNotice } from './admin-ui';
 
-type ModerationReport = Doc<'moderationReports'> & {
-  submitter: {
-    firstName: string;
-    lastName: string;
-    preferredName?: string | null;
-  } | null;
-  reportedUser: {
-    firstName: string;
-    lastName: string;
-    preferredName?: string | null;
-  } | null;
-};
+type ModerationReport = FunctionReturnType<typeof api.moderation.reports.listPage>['page'][number];
 type ModerationReportStatus = ModerationReport['status'];
 type ModerationAction = ReportStatusAction<ModerationReportStatus>;
 
@@ -109,8 +100,14 @@ export function ModerationSection() {
     reportMutation,
     isLoading,
     isKeywordsLoading,
+    queueStatus,
+    loadMore,
   } = useAdminModeration();
   const pendingReports = useAdminModerationPending();
+  const canContinue = queueStatus === 'CanLoadMore' || queueStatus === 'LoadingMore';
+  const emptyMessage = canContinue
+    ? 'No reports loaded yet. More reports are available.'
+    : deferredModerationSearch ? 'No reports match your search.' : 'No reports submitted.';
   const actions = (
     <>
       <Dialog>
@@ -209,11 +206,7 @@ export function ModerationSection() {
 
   const empty = (
     <AdminNotice
-      message={
-        deferredModerationSearch
-          ? 'No reports match your search.'
-          : 'No reports submitted.'
-      }
+      message={emptyMessage}
       actionLabel={deferredModerationSearch ? 'Clear search' : undefined}
       onAction={
         deferredModerationSearch
@@ -336,16 +329,21 @@ export function ModerationSection() {
       searchPlaceholder="Search reports…"
       controls={actions}
       count={
-        isLoading
-          ? '—'
-          : pendingReports > 0
-            ? `${pendingReports} pending · ${filteredReports.length} total`
-            : `${filteredReports.length} ${filteredReports.length === 1 ? 'report' : 'reports'}`
+        isLoading ? '—' : [
+          pendingReports > 0 ? `${pendingReportCountLabel(pendingReports)} pending` : null,
+          `${filteredReports.length} ${canContinue ? 'loaded' : 'reports'}`,
+        ].filter(Boolean).join(' · ')
       }
-      empty={
-        deferredModerationSearch
-          ? 'No reports match your search.'
-          : 'No reports submitted.'
+      empty={emptyMessage}
+      footer={
+        <>
+          <DataTablePagination table={table} className="hidden md:flex" />
+          {canContinue ? (
+            <Button variant="secondary" size="sm" loading={queueStatus === 'LoadingMore'} onClick={loadMore}>
+              Load more reports
+            </Button>
+          ) : null}
+        </>
       }
       mobile={
         isLoading ? (

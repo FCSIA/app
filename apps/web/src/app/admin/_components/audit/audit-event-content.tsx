@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { CodeBlock } from '@/components/ui/code-block';
 import { cn } from '@/lib/utils';
 import styles from './audit-event-content.module.css';
-import { useQuery } from "@/lib/convex-react";
+import { useTransientQuery } from "@/lib/convex-react";
 import { api } from "~/apps/convex/src/_generated/api";
 import type { AuditEventRecord } from '../../_lib/types';
 import type { Id } from '~/apps/convex/src/_generated/dataModel';
@@ -48,7 +48,7 @@ function Detail({ label, children, wide = false }: { label: string; children: Re
 }
 
 export function AuditEventContent({ event }: { event: AuditEventRecord }) {
-  const detail = useQuery(api.audit.events.get, { auditEventId: event.id });
+  const detail = useTransientQuery(api.audit.events.get, { auditEventId: event.id });
   const snapshot = whiteboardSnapshotTarget(event);
   const preview = detail?.entityPreview;
   const links = event.context?.links ?? [];

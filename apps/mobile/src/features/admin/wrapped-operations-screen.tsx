@@ -3,8 +3,7 @@ import { ADMIN_ROLES, hasAnyRole } from "~/apps/shared/roles";
 import { useMemo, useState } from "react";
 import { Alert, View } from "react-native";
 import { Redirect } from "expo-router";
-import { useMutation, useQuery } from "@/lib/convex-react";
-import type { FunctionReturnType } from "convex/server";
+import { useMutation, usePaginatedQuery } from "@/lib/convex-react";
 import { ChevronLeft, ChevronRight, RefreshCw, Sparkles } from "lucide-react-native";
 import { Screen } from "@/components/screen";
 import { Badge, Button, IconButton, Section, SkeletonList, Txt, useToast } from "@/components/ui";
@@ -12,9 +11,11 @@ import { useLiveCurrentUser } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
+import { useCompleteWrappedSnapshotStatus, WRAPPED_STATUS_PAGE_SIZE } from "~/apps/shared/use-wrapped-snapshot-status";
+import type { summarizeWrappedStatus } from "~/apps/shared/wrapped-status";
 import { schoolYearStart } from "~/apps/shared/school-time";
 
-type SnapshotStatus = FunctionReturnType<typeof api.wrapped.snapshots.snapshotStatus>;
+type SnapshotStatus = ReturnType<typeof summarizeWrappedStatus>;
 type RunKind = "missing" | "refresh";
 
 export function WrappedOperationsScreen() {
@@ -24,10 +25,9 @@ export function WrappedOperationsScreen() {
   const [schoolYear, setSchoolYear] = useState(currentSchoolYear);
   const [running, setRunning] = useState<RunKind | null>(null);
   const isAdmin = hasAnyRole(user, ADMIN_ROLES);
-  const status = useQuery(
-    api.wrapped.snapshots.snapshotStatus,
-    isAdmin ? { schoolYear } : "skip",
-  );
+  const pages = usePaginatedQuery(api.wrapped.snapshots.snapshotStatusPage,
+    isAdmin ? { schoolYear } : "skip", { initialNumItems: WRAPPED_STATUS_PAGE_SIZE });
+  const status = useCompleteWrappedSnapshotStatus(schoolYear, pages);
   const generateSnapshots = useMutation(api.wrapped.snapshots.generateSnapshots);
   const { showToast } = useToast();
 
@@ -44,13 +44,9 @@ export function WrappedOperationsScreen() {
         refresh: kind === "refresh",
       });
       showToast({
-        title: result.generated
-          ? `${result.generated} snapshot${result.generated === 1 ? "" : "s"} generated`
-          : "No snapshots generated",
-        body: kind === "missing"
-          ? `${result.skipped} current snapshot${result.skipped === 1 ? "" : "s"} skipped. Run again if Missing remains above zero.`
-          : `Refreshed the first ${result.generated} eligible student${result.generated === 1 ? "" : "s"}.`,
-        tone: result.generated ? "success" : "default",
+        title: result.queued ? "Wrapped snapshot run queued" : "Wrapped snapshot run finished",
+        body: `Processing eligible students for ${schoolYearEnDashLabel(result.schoolYear)}.`,
+        tone: "success",
       });
     } catch (error) {
       showToast({
@@ -65,8 +61,8 @@ export function WrappedOperationsScreen() {
 
   function confirmRefresh() {
     Alert.alert(
-      "Refresh the first 40 snapshots?",
-      `This rebuilds up to 40 existing snapshots for ${schoolYearEnDashLabel(schoolYear)}. It does not continue to later students on repeated runs.`,
+      "Refresh all snapshots?",
+      `This rebuilds snapshots for all eligible students for ${schoolYearEnDashLabel(schoolYear)}.`,
       [
         { text: "Cancel", style: "cancel" },
         { text: "Refresh", style: "destructive", onPress: () => void runGeneration("refresh") },
@@ -91,7 +87,7 @@ export function WrappedOperationsScreen() {
 
           <Section title="Generation">
             <Txt tone="muted">
-              Generate missing processes up to 40 students. Run it again until Missing reaches zero.
+              Generate missing processes eligible students who need a current snapshot.
             </Txt>
             <Button
               title="Generate missing"
@@ -102,10 +98,10 @@ export function WrappedOperationsScreen() {
             />
 
             <Txt variant="caption" tone="muted">
-              Refresh rebuilds only the first 40 eligible students. Repeating it targets the same group; it is not a full-school refresh.
+              Refresh rebuilds snapshots for every eligible student.
             </Txt>
             <Button
-              title="Refresh first 40"
+              title="Refresh all"
               icon={RefreshCw}
               variant="tertiary"
               loading={running === "refresh"}
@@ -162,8 +158,8 @@ function ReadinessSummary({ status }: { status: SnapshotStatus }) {
     : 0;
   const rows = [
     { label: "Coverage", value: `${status.generated} of ${status.eligibleUsers} · ${coverage}%` },
-    { label: "Missing", value: String(status.missing) },
-    { label: "Stale", value: String(status.stale) },
+    { label: "Need a current snapshot", value: String(status.missing) },
+    { label: "Need a schema refresh", value: String(status.stale) },
     { label: "Schema", value: `v${status.schemaVersion}` },
     { label: "Latest run", value: formatDateTime(status.latestGeneratedAt) },
   ];

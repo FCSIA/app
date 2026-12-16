@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useQuery } from '@/lib/convex-react';
+import { useTransientQuery } from '@/lib/convex-react';
+import type { FunctionReturnType } from 'convex/server';
 import { api } from '~/apps/convex/src/_generated/api';
 import Image from 'next/image';
 import {
@@ -23,7 +24,7 @@ import { useCurrentUser } from '@/lib/auth';
 import { isSuperAdmin } from '~/apps/shared/roles';
 import { displayName } from '~/apps/shared/user-name';
 import { canRetryGithubSync, githubSyncStaleAt } from '~/apps/shared/feedback-sync';
-import type { Doc, Id } from '~/apps/convex/src/_generated/dataModel';
+import type { Id } from '~/apps/convex/src/_generated/dataModel';
 import {
   DataTableCount,
   DataTableSection,
@@ -74,37 +75,9 @@ import { formatDateTime, formatShortDate } from '../_lib/admin-utils';
 import { useAdminFeedback } from '../_hooks/use-admin-feedback';
 import { AdminNotice } from './admin-ui';
 
-type FeedbackReport = Doc<'moderationReports'> & {
-  submitter: {
-    firstName: string;
-    lastName: string;
-    preferredName?: string | null;
-  } | null;
-  images: Array<{
-    _id: Id<'feedbackReportImages'>;
-    url: string;
-    mimeType: string;
-  }>;
-  responses: Array<{
-    _id: Id<'feedbackReportResponses'>;
-    body: string;
-    createdAt: number;
-    author: {
-      firstName: string;
-      lastName: string;
-      preferredName?: string | null;
-    };
-  }>;
-};
-type FeedbackMutation = {
-  mutate: (args: {
-    id: Id<'moderationReports'>;
-    status: FeedbackReport['status'];
-    expectedStatus: FeedbackReport['status'];
-    reviewNote: string;
-  }) => void;
-  isPending: boolean;
-};
+type FeedbackReport = NonNullable<FunctionReturnType<typeof api.moderation.reports.getFeedback>>;
+type FeedbackSummary = FunctionReturnType<typeof api.moderation.reports.listFeedbackPage>['page'][number];
+type FeedbackMutation = ReturnType<typeof useAdminFeedback>['reportMutation'];
 type FeedbackResponseMutation = (args: {
   reportId: Id<'moderationReports'>;
   body: string;
@@ -122,56 +95,44 @@ const VIEWS = [
 
 export function FeedbackSection() {
   const canUpdateFeedback = isSuperAdmin(useCurrentUser());
+  const [view, setView] = useState<(typeof VIEWS)[number]['value']>('new');
+  const queueView = VIEWS.find((item) => item.value === view) ?? VIEWS[0];
   const {
     isLoading,
+    queueStatus,
+    loadMore,
     feedbackSearch,
     setFeedbackSearch,
     deferredFeedbackSearch,
-    filteredReports,
+    reports,
     reportMutation,
     responseMutation,
     retryGithubIssueMutation,
-  } = useAdminFeedback();
+  } = useAdminFeedback(queueView.status);
   const reportId = useParams<{ reportId?: string }>()?.reportId;
   const router = useRouter();
-  const focusedQuery = useQuery(api.moderation.reports.getFeedback, reportId ? { reportId } : 'skip');
-  const focusedReport = focusedQuery ?? undefined;
-  const onFocusedReportClose = () => router.replace('/admin/feedback');
-  const [view, setView] = useState<(typeof VIEWS)[number]['value']>('new');
-  // Drafts live in the queue so closing the sheet or changing views keeps a
-  // reply the reviewer is still writing.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useState<Id<'moderationReports'> | null>(null);
-  // A direct report link opens its sheet until the reviewer closes it.
-  const openId = selectedId ?? focusedReport?._id ?? null;
-  const selected =
-    filteredReports.find((report) => report._id === openId) ??
-    (focusedReport?._id === openId ? focusedReport : undefined);
-  const byStatus = Object.fromEntries(
-    VIEWS.map((item) => [
-      item.value,
-      filteredReports.filter((report) => report.status === item.status),
-    ]),
-  ) as Record<(typeof VIEWS)[number]['value'], typeof filteredReports>;
-  const reports = byStatus[view];
+  const openId = selectedId ?? reportId ?? null;
+  const selected = useTransientQuery(api.moderation.reports.getFeedback, openId ? { reportId: openId } : 'skip');
+  const canContinue = queueStatus === 'CanLoadMore' || queueStatus === 'LoadingMore';
+  const emptyMessage = canContinue
+    ? 'No feedback loaded in this view yet. More items are available.'
+    : deferredFeedbackSearch ? 'No feedback in this view matches your search.' : 'No feedback in this view.';
 
   const close = () => {
-    if (openId === focusedReport?._id) onFocusedReportClose();
+    if (reportId) router.replace('/admin/feedback');
     setSelectedId(null);
   };
   const empty = (
     <AdminNotice
-      message={
-        deferredFeedbackSearch
-          ? 'No feedback in this view matches your search.'
-          : 'No feedback in this view.'
-      }
+      message={emptyMessage}
       actionLabel={deferredFeedbackSearch ? 'Clear search' : undefined}
       onAction={deferredFeedbackSearch ? () => setFeedbackSearch('') : undefined}
     />
   );
 
-  const columns: ColumnDef<FeedbackReport>[] = [
+  const columns: ColumnDef<FeedbackSummary>[] = [
     {
       id: 'feedback',
       accessorFn: (report) => report.reason,
@@ -235,7 +196,7 @@ export function FeedbackSection() {
               </div>
             ),
             meta: { label: 'Status actions' },
-          } satisfies ColumnDef<FeedbackReport>,
+          } satisfies ColumnDef<FeedbackSummary>,
         ]
       : []),
     {
@@ -279,8 +240,6 @@ export function FeedbackSection() {
 
   return (
     <>
-      {reportId && focusedQuery === undefined ? <AdminNotice message="Loading feedback report…" /> : null}
-      {reportId && focusedQuery === null ? <AdminNotice message="Feedback report unavailable." /> : null}
       <Tabs value={view} onValueChange={(value) => setView(value as typeof view)}>
         <DataTableSection
           label="Feedback"
@@ -293,7 +252,7 @@ export function FeedbackSection() {
                   <DataTableCount>
                   {isLoading
                     ? '—'
-                    : `${filteredReports.length} ${deferredFeedbackSearch ? (filteredReports.length === 1 ? 'match' : 'matches') : 'items'}`}
+                    : `${reports.length} ${deferredFeedbackSearch ? 'matching' : ''} ${canContinue ? 'loaded' : 'items'}`}
                 </DataTableCount>
                 </div>
               </SearchToolbarRow>
@@ -302,7 +261,7 @@ export function FeedbackSection() {
                   <TabItem
                     key={item.value}
                     value={item.value}
-                    label={`${item.label} ${byStatus[item.value].length}`}
+                    label={item.label}
                     icon={item.icon}
                   />
                 ))}
@@ -310,8 +269,16 @@ export function FeedbackSection() {
             </>
           }
           tableViewport="desktop"
-          footer={<DataTablePagination table={table} />}
-          footerClassName="hidden md:block"
+          footer={
+            <>
+              <DataTablePagination table={table} className="hidden md:flex" />
+              {canContinue ? (
+                <Button variant="secondary" size="sm" loading={queueStatus === 'LoadingMore'} onClick={loadMore}>
+                  Load more feedback
+                </Button>
+              ) : null}
+            </>
+          }
         >
           <TabPanel value={view} className="md:flex md:min-h-0 md:flex-1 md:flex-col">
             <div className="hidden min-w-0 md:flex md:min-h-0 md:flex-1 md:flex-col" aria-busy={reportMutation.isPending}>
@@ -319,11 +286,7 @@ export function FeedbackSection() {
                 table={table}
                 fill
                 loading={isLoading}
-                empty={{
-                  title: deferredFeedbackSearch
-                    ? 'No feedback in this view matches your search.'
-                    : 'No feedback in this view.',
-                }}
+                empty={{ title: emptyMessage }}
                 onRowClick={(row) => setSelectedId(row.original._id)}
               />
             </div>
@@ -401,7 +364,7 @@ function FeedbackStatusActions({
   report,
   reportMutation,
 }: {
-  report: FeedbackReport;
+  report: Pick<FeedbackSummary, '_id' | 'status' | 'submitter'>;
   reportMutation: FeedbackMutation;
 }) {
   const decided = report.status === 'RESOLVED' || report.status === 'DISMISSED';
@@ -425,22 +388,22 @@ function FeedbackStatusActions({
 }
 
 /** Only what differs between rows: attachments, replies, or a sync problem. */
-function FeedbackRowMeta({ report }: { report: FeedbackReport }) {
+function FeedbackRowMeta({ report }: { report: FeedbackSummary }) {
   const syncFailed = report.githubIssueSyncState === 'FAILED';
-  if (!report.images.length && !report.responses.length && !syncFailed) return null;
+  if (!report.imageCount && !report.responseCount && !syncFailed) return null;
   return (
     <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-      {report.images.length ? (
+      {report.imageCount ? (
         <span className="inline-flex items-center gap-1">
           <Paperclip className="size-3" aria-hidden />
-          {report.images.length}
+          {report.imageCount}
           <span className="sr-only"> attachments</span>
         </span>
       ) : null}
-      {report.responses.length ? (
+      {report.responseCount ? (
         <span className="inline-flex items-center gap-1">
           <MessageSquare className="size-3" aria-hidden />
-          {report.responses.length}
+          {report.responseCount}
           <span className="sr-only"> replies</span>
         </span>
       ) : null}
@@ -461,7 +424,7 @@ function FeedbackSheet({
   onClose,
   ...detail
 }: {
-  report?: FeedbackReport;
+  report?: FeedbackReport | null;
   open: boolean;
   onClose: () => void;
 } & Omit<FeedbackDetailProps, 'report'>) {
@@ -489,7 +452,7 @@ function FeedbackSheet({
               <SheetTitle>Feedback</SheetTitle>
               <SheetDescription className="sr-only">Feedback details</SheetDescription>
             </SheetHeader>
-            <AdminNotice message="Loading feedback…" />
+            <AdminNotice message={report === null ? "Feedback report unavailable." : "Loading feedback…"} />
           </>
         )}
       </SheetContent>

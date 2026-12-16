@@ -68,7 +68,7 @@ export function WrappedSnapshotsSection() {
       >
         Generate missing
       </Button>
-      <AlertDialog>
+      <AlertDialog key={wrappedSchoolYear}>
         <AlertDialogTrigger asChild>
           <Button
             type="button"
@@ -93,7 +93,7 @@ export function WrappedSnapshotsSection() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => generateMutation.mutate(true)}>
+            <AlertDialogAction disabled={!canGenerate} onClick={() => generateMutation.mutate(true)}>
               Refresh all snapshots
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -121,8 +121,7 @@ export function WrappedSnapshotsSection() {
                     : `${status.generated} of ${status.eligibleUsers} student snapshots generated`}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {status.missing} missing · {status.stale} need a schema
-                  refresh
+                  {status.missing} need a current snapshot, including {status.stale} that need a schema refresh
                 </p>
                 <p className="mt-3 text-xs text-muted-foreground">
                   Latest generation: {formatDateTime(status.latestGeneratedAt)}{' '}

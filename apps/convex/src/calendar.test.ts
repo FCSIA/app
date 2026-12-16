@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ConvexError } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { serializeExternalCalendarEntry } from "./events/calendar";
 import schema from "./schema";
@@ -88,6 +88,45 @@ async function calendarFixture() {
 }
 
 describe("calendar invites and visibility", () => {
+  it("keeps shared and imported overlaps visible across repeated span backfills", async () => {
+    const { t, owner, friend, friendClient } = await calendarFixture();
+    const span = { startAt: 1_000, endAt: 4 * 86_400_000 };
+    const ids = await t.run(async (ctx) => {
+      const entry = await ctx.db.insert("calendarEntries", {
+        ...span, title: "Shared", tags: [], source: "PERSONAL", createdById: owner, createdAt: 1,
+      });
+      const invite = await ctx.db.insert("calendarInvites", {
+        calendarEntryId: entry, recipientId: friend, senderId: owner, status: "ACCEPTED", createdAt: 1,
+      });
+      const subscriptionId = await ctx.db.insert("externalCalendarSubscriptions", {
+        userId: friend, provider: "ICS", displayName: "School", feedUrl: "https://example.org/feed.ics",
+        status: "ACTIVE", nextRefreshAt: 10, createdAt: 1, updatedAt: 1,
+      });
+      const imported = await ctx.db.insert("externalCalendarEvents", {
+        subscriptionId, userId: friend, externalId: "event", title: "Imported",
+        startAt: 2_000, endAt: 4_000, tags: [], lastSeenAt: 1,
+      });
+      return { entry, invite, imported };
+    });
+    const titles = async () => (await friendClient.query(api.events.calendar.list, {
+      startDate: 3_000, endDate: 3_500,
+    })).map(row => row.title).sort();
+    expect(await titles()).toEqual(["Imported", "Shared"]);
+    const migrations = internal.events.migrations;
+    const batch = { oneBatchOnly: true, cursor: null, dryRun: false };
+    for (let run = 0; run < 2; run++) {
+      await t.mutation(migrations.backfillCalendarEntries, batch);
+      await t.mutation(migrations.backfillExternalCalendarEvents, batch);
+      await t.mutation(migrations.backfillCalendarInvites, batch);
+      expect(await titles()).toEqual(["Imported", "Shared"]);
+      await t.run(async (ctx) => {
+        expect(await ctx.db.get(ids.entry)).toMatchObject({ ...span, shortSpan: false });
+        expect(await ctx.db.get(ids.invite)).toMatchObject({ ...span, shortSpan: false, status: "ACCEPTED" });
+        expect(await ctx.db.get(ids.imported)).toMatchObject({ shortSpan: true });
+      });
+    }
+  });
+
   it("reschedules only the owner's reminder without overwriting its details", async () => {
     const { t, ownerClient, strangerClient } = await calendarFixture();
     const entryId = await ownerClient.mutation(api.events.calendar.create, { title: "Study", description: "Notes", location: "Library", startAt: 1000, endAt: 3000 });

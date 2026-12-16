@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { displayName } from '~/apps/shared/user-name';
 import { View } from "react-native";
 import { useQuery } from "@/lib/convex-react";
@@ -16,11 +17,15 @@ export default function FlexPassScreen() {
   const user = useCurrentUser();
   const liveRegistrations = useQuery(api.flexFriday.registration.getMyRegistrations, {});
   const liveAssignments = useQuery(api.flexFriday.registration.getMyAssignments, {});
-  const registrations = useOfflineValue("flex-pass-registrations", liveRegistrations);
-  const assignments = useOfflineValue("flex-pass-assignments", liveAssignments);
+  const livePass = useMemo(() =>
+    liveRegistrations && liveAssignments ? [...liveAssignments, ...liveRegistrations] : undefined,
+    [liveRegistrations, liveAssignments],
+  );
+  const pass = useOfflineValue("flex-pass", livePass);
   const { color } = useTheme();
-  const isLoading = registrations.value === undefined || assignments.value === undefined;
-  const items = [...(assignments.value ?? []), ...(registrations.value ?? [])];
+  const isLoading = pass.value === undefined;
+  const items = pass.value ?? [];
+  const ready = !pass.isOffline && !isLoading && items.length > 0;
   const name = displayName(user) || "IA member";
 
   return (
@@ -33,8 +38,8 @@ export default function FlexPassScreen() {
         gap: spacing.xl,
       }}
     >
-      {registrations.isOffline || assignments.isOffline || registrations.isStale || assignments.isStale ? (
-        <OfflineBanner stale={registrations.isStale || assignments.isStale} />
+      {pass.isOffline ? (
+        <OfflineBanner stale={pass.isStale} />
       ) : null}
 
       <View
@@ -72,19 +77,17 @@ export default function FlexPassScreen() {
             gap: spacing.sm,
           }}
         >
-          {isLoading ? (
+          {!ready ? (
             <CircleDashed size={18} color={color("mutedForeground")} />
-          ) : items.length ? (
-            <Check size={18} color={color("primary")} strokeWidth={2.4} />
           ) : (
-            <CircleDashed size={18} color={color("mutedForeground")} />
+            <Check size={18} color={color("primary")} strokeWidth={2.4} />
           )}
           <Txt
             variant="label"
-            tone={!isLoading && items.length ? "primary" : "muted"}
+            tone={ready ? "primary" : "muted"}
             style={{ fontWeight: "800" }}
           >
-            {isLoading ? "Checking pass…" : items.length ? "Ready for check-in" : "No active check-in"}
+            {pass.isOffline ? "Reconnect to verify this pass" : isLoading ? "Checking pass…" : ready ? "Ready for check-in" : "No active check-in"}
           </Txt>
         </View>
       </View>
@@ -92,7 +95,9 @@ export default function FlexPassScreen() {
       <View style={{ gap: spacing.md }}>
         <Txt variant="section">Check-in schedule</Txt>
         <View style={{ gap: spacing.lg }}>
-          {isLoading ? (
+          {isLoading && pass.isOffline ? (
+            <Txt tone="muted">Reconnect to load your check-in schedule.</Txt>
+          ) : isLoading ? (
             <View style={{ minHeight: 68, justifyContent: "center", gap: spacing.sm }}>
               <Skeleton style={{ width: "64%", height: 18 }} />
               <Skeleton style={{ width: "42%", height: 14 }} />

@@ -1,6 +1,7 @@
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/src/_generated/api";
 import { normalizeCsvHeader, readCsv, writeCsv } from "../../../shared/csv";
+import { readStudentRoster } from "../../../shared/student-roster-export";
 import { APP_ROLES, type AppRole } from "../../../shared/roles";
 import { PATHWAY_LABELS, isPathway } from "../../../shared/labels";
 import { hostArgv } from "../client/host";
@@ -39,16 +40,27 @@ function userDocument(user: AdminUser) {
   };
 }
 
-function listUsers(
+async function listUsers(
   connection: Connection,
   options: { limit?: number; search?: string; group?: UserGroup; userId?: string },
 ) {
-  return query(connection, api.users.admin.list, {
-    paginationOpts: { numItems: options.limit ?? 25, cursor: null },
-    ...(options.search ? { search: options.search } : {}),
-    ...(options.group && options.group !== "all" ? { roleGroup: options.group } : {}),
-    ...(options.userId ? { userId: options.userId } : {}),
-  });
+  const limit = options.limit ?? 25;
+  const users: AdminUser[] = [];
+  let cursor: string | null = null;
+  for (;;) {
+    const result: FunctionReturnType<typeof api.users.admin.list> = await query(connection, api.users.admin.list, {
+      paginationOpts: { numItems: limit - users.length, cursor },
+      ...(options.search ? { search: options.search } : {}),
+      ...(options.group && options.group !== "all" ? { roleGroup: options.group } : {}),
+      ...(options.userId ? { userId: options.userId } : {}),
+    });
+    users.push(...result.page);
+    if (result.isDone || users.length >= limit) return { ...result, page: users };
+    if (!result.continueCursor || result.continueCursor === cursor) {
+      throw new CliError("platform", "invalid_roster_cursor", "The roster query stopped before completing.");
+    }
+    cursor = result.continueCursor;
+  }
 }
 
 function missingUser(ref: string, connection: Connection) {
@@ -65,10 +77,7 @@ function missingUser(ref: string, connection: Connection) {
 // People type a student ID far more readily than an internal ID, so both work.
 async function findUser(connection: Connection, ref: string) {
   const exact = await listUsers(connection, { limit: 1, userId: ref });
-  const byId = exact.page.find((user) => user._id === ref);
-  if (byId) return byId;
-  const searched = await listUsers(connection, { limit: 25, search: ref });
-  return searched.page.find((user) => user.uniqueId.toLowerCase() === ref.toLowerCase()) ?? null;
+  return exact.page[0] ?? null;
 }
 
 function userError(error: unknown, connection: Connection): never {
@@ -110,6 +119,13 @@ function userError(error: unknown, connection: Connection): never {
       kind: "permission",
       reason: "super_admin_required",
       message: "Only a super admin can change admin accounts.",
+    },
+    {
+      match: /Roles changed while you were editing/,
+      kind: "conflict",
+      reason: "stale_roles",
+      message: "The person's roles changed. Review their current roles before trying again.",
+      next: list,
     },
     {
       match: /Support staff can only reset student passwords/,
@@ -351,7 +367,7 @@ const exportStudents: CommandSpec = {
   async run(context) {
     const { out } = context;
     const connection = await connect(context);
-    const students = await query(connection, api.users.admin.exportStudents, {});
+    const students = await readStudentRoster((args) => query(connection, api.users.admin.exportStudentsPage, args));
 
     if (out.json) {
       out.document({ students });
@@ -552,6 +568,7 @@ const setRoles: CommandSpec = {
       updated = await mutation(connection, api.users.admin.assignRoles, {
         userId: user._id,
         roles: roles as AppRole[],
+        expectedRoles: user.roles,
       });
     } catch (error) {
       userError(error, connection);

@@ -30,7 +30,7 @@ import { AuditPagination, AuditTable, useAuditDataTable } from './audit-table';
 
 const columns: AuditFilterColumn[] = ['When', 'Actor', 'Action', 'Record'];
 
-/** Shown rows against the exact total when one is known; otherwise a lower bound until history is exhausted. */
+/** Loaded rows include pages beyond the rows visible on this table page. */
 function auditCountLabel(audit: ReturnType<typeof useAdminAudit>) {
   if (audit.isAuditLoading) return '—';
   const shown = audit.auditEvents.length;
@@ -46,10 +46,10 @@ function auditCountLabel(audit: ReturnType<typeof useAdminAudit>) {
   if (total != null)
     return shown >= total
       ? `${total.toLocaleString()} ${unit(total)}`
-      : `${shown.toLocaleString()}/${total.toLocaleString()} ${unit(total)}`;
+      : `${shown.toLocaleString()} of ${total.toLocaleString()} ${unit(total)} loaded`;
   return audit.auditStatus === 'Exhausted'
     ? `${shown.toLocaleString()} ${unit(shown)}`
-    : `${shown.toLocaleString()}+ ${unit(shown)}`;
+    : `${shown.toLocaleString()} ${unit(shown)} loaded`;
 }
 
 export function AuditSection() {

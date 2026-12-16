@@ -58,6 +58,22 @@ attendance, and yearly credits.
 - `flexAssignments`
 - `flexAttendances`
 
+### Attendance dates
+
+The roster, student credits and Wrapped query `by_studentId_and_fridayDate`
+using the inclusive school-year range. Each mark copies the Friday date, so
+a correction made in another year still counts toward the original year.
+Friday dates are fixed at creation. Any future rescheduling path must keep
+the corresponding attendance dates in sync.
+
+Run `flexFriday/migrations:backfillAttendanceFridayDates` after the index and
+writers are deployed. Undated rows remain readable during the migration.
+The reader reports an error above 2,000 undated rows per student or 2,000
+marks in the selected year. Wrapped retains its smaller 500-row budget for
+that year. Overflow fails explicitly so the app cannot present partial totals.
+The [view audit](../architecture/convex-view-audit.md#attendance-read-cost)
+records the measured read reduction.
+
 ## Permissions
 
 Admins create Fridays. Staff manage sessions/workshops and attendance. Students

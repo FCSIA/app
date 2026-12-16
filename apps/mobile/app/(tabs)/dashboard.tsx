@@ -111,7 +111,7 @@ function useSharedDashboardData(queries: SharedDashboardQueries, inputs: Dashboa
 function OperationalDashboardScreen({ user }: { user: AppUser }) {
   const inputs = useDashboardInputs();
   const queries = operationalDashboardQueries(inputs);
-  const schoolDay = useMemo(getDashboardSchoolDay, []);
+  const schoolDay = getDashboardSchoolDay(queries.schoolDay.args.dateKey);
   const { day, announcementCards, calendarEntries } = useSharedDashboardData(queries, inputs);
   const flexFridays = useQuery(queries.flexFridays.query, queries.flexFridays.args);
   const nextFlexFriday = resolveNextFlexFriday(flexFridays ?? []);
@@ -163,7 +163,7 @@ function OperationalDashboardScreen({ user }: { user: AppUser }) {
 function StudentDashboardScreen({ user }: { user: AppUser }) {
   const inputs = useDashboardInputs();
   const queries = studentDashboardQueries(inputs);
-  const schoolDay = useMemo(getDashboardSchoolDay, []);
+  const schoolDay = getDashboardSchoolDay(queries.schoolDay.args.dateKey);
   const { day: liveDay, announcementCards, calendarEntries } = useSharedDashboardData(queries, inputs);
   const myClubs = useQuery(queries.myClubs.query, queries.myClubs.args);
   const flexCredits = useQuery(queries.flexCredits.query, queries.flexCredits.args);
@@ -187,7 +187,9 @@ function StudentDashboardScreen({ user }: { user: AppUser }) {
           title={schedule.value || schoolDay.isToday ? "Today" : schoolDay.label}
           action={<SectionLink label="View week" onPress={() => router.push("/calendar")} />}
         >
-          {schedule.value === undefined ? (
+          {schedule.isOffline && schedule.value === undefined ? (
+            <HomeSurface><HomeEmpty text="Reconnect to load your schedule." /></HomeSurface>
+          ) : schedule.value === undefined ? (
             <HomeSkeleton />
           ) : schedule.value === null ? (
             <HomeSurface><HomeEmpty text="No schedule saved." /></HomeSurface>

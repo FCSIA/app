@@ -1,17 +1,17 @@
 import type { FunctionReturnType } from "convex/server";
 import { format } from "date-fns";
 import { api } from "~/apps/convex/src/_generated/api";
-import { clockMinutes, currentSchoolWeekday, formatClockTime, SCHOOL_WEEKDAY_LABELS } from "~/apps/shared/school-time";
+import { clockMinutes, formatClockTime, SCHOOL_WEEKDAY_LABELS, weekdayForDateKey } from "~/apps/shared/school-time";
 
 export type ScheduleDay = FunctionReturnType<typeof api.schedule.dashboard.getDay>;
 export type ScheduleBlock = ScheduleDay["blocks"][number];
 
 export type SchoolDayLabel = { value: string; label: string; isToday: boolean };
 
-export function getDashboardSchoolDay(): SchoolDayLabel {
-  const value = currentSchoolWeekday();
-  const today = new Date().getDay();
-  return { value, label: SCHOOL_WEEKDAY_LABELS[value], isToday: today >= 1 && today <= 5 };
+export function getDashboardSchoolDay(dateKey: string): SchoolDayLabel {
+  const weekday = weekdayForDateKey(dateKey);
+  const value = weekday ?? "MONDAY";
+  return { value, label: SCHOOL_WEEKDAY_LABELS[value], isToday: weekday !== null };
 }
 
 /** The blocks to show: a custom "Lunch" block is dropped once the canonical lunch exists. */

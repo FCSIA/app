@@ -172,22 +172,38 @@ export function isPrivilegedAccount(subject: RoleSubject): boolean {
   return hasAnyRole(subject, ADMIN_ROLES);
 }
 
-/** Admins manage accounts; privileged accounts need a super admin. */
+export function privilegeTierForRoles(roles: readonly string[]) {
+  if (roles.includes("SUPER_ADMIN")) return 4;
+  if (roles.includes("ADMIN")) return 3;
+  if (roles.includes("SUPPORT_STAFF")) return 2;
+  if (roles.includes("STUDENT_ADMIN")) return 1;
+  return 0;
+}
+
+export function hasHigherPrivilege(actor: RoleSubject, target: RoleSubject): boolean {
+  return privilegeTierForRoles(rolesOf(actor)) > privilegeTierForRoles(rolesOf(target));
+}
+
+/** Admins can manage accounts below their privilege tier. */
 export function canManageUser(actor: RoleSubject, target: RoleSubject): boolean {
-  return isPrivilegedAccount(target) ? isSuperAdmin(actor) : isAdmin(actor);
+  return isAdmin(actor) && hasHigherPrivilege(actor, target);
 }
 
 /** Support staff may also reset student passwords. */
 export function canResetUserPassword(actor: RoleSubject, target: RoleSubject): boolean {
-  return (
-    canManageUser(actor, target) ||
-    (hasAnyRole(actor, ["SUPPORT_STAFF"]) && isStudent(target))
-  );
+  return isStaff(actor) && hasHigherPrivilege(actor, target) &&
+    (!hasAnyRole(actor, ["SUPPORT_STAFF"]) || isStudent(target));
 }
 
-/** Only a super admin may grant ADMIN or SUPER_ADMIN. */
+/** Only a super admin may grant ADMIN. Super admin promotion is out of band. */
 export function canGrantRole(actorIsSuperAdmin: boolean, role: string): boolean {
-  return actorIsSuperAdmin || !(ADMIN_ROLES as readonly string[]).includes(role);
+  return role !== "SUPER_ADMIN" && (role !== "ADMIN" || actorIsSuperAdmin);
+}
+
+export function sameRoles(left: readonly string[], right: readonly string[]): boolean {
+  const leftSet = new Set(left);
+  const rightSet = new Set(right);
+  return leftSet.size === rightSet.size && [...leftSet].every((role) => rightSet.has(role));
 }
 
 export const ROLE_LABELS: Record<AppRole, string> = {

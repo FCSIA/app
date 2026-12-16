@@ -1,7 +1,7 @@
 import { errorMessage } from "@/lib/errors";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, View } from "react-native";
-import { useAction, useMutation, useQuery } from "@/lib/convex-react";
+import { useAction, useConvex, useQuery } from "@/lib/convex-react";
 import type { FunctionReturnType } from "convex/server";
 import {
   Download,
@@ -36,6 +36,7 @@ import {
 } from "@/features/admin/roster-file-sharing";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
+import { readStudentRoster } from "~/apps/shared/student-roster-export";
 import { api } from "~/apps/convex/src/_generated/api";
 
 type ImportResult = FunctionReturnType<typeof api.users.admin.importStudents>;
@@ -53,7 +54,10 @@ export function RosterScreen() {
   const [pending, setPending] = useState<"pick" | "import" | "export" | "credentials" | null>(null);
 
   const importStudents = useAction(api.users.admin.importStudents);
-  const exportRows = useQuery(api.users.admin.exportStudents, {});
+  const convex = useConvex();
+  const studentCount = useQuery(api.users.admin.count, { roleGroup: "students" });
+  const exportRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => exportRequest.current?.abort(), []);
   const canImport = !!selectedCsv
     && selectedCsv.preview.rows.length > 0
     && selectedCsv.preview.blockingIssues.length === 0;
@@ -141,23 +145,33 @@ export function RosterScreen() {
   }
 
   async function exportStudents() {
-    if (!exportRows?.length || pending) return;
+    if (!studentCount || pending || exportRequest.current) return;
+    const request = new AbortController();
+    exportRequest.current = request;
     setPending("export");
     try {
+      const exportRows = await readStudentRoster(
+        (args) => convex.query(api.users.admin.exportStudentsPage, args),
+        request.signal,
+      );
+      if (request.signal.aborted) return;
       await shareCsv({
         fileName: datedCsvName("student-roster"),
         contents: buildStudentExportCsv(exportRows),
         dialogTitle: "Share student roster",
+        signal: request.signal,
       });
-      showToast({ title: "Student roster ready", tone: "success" });
+      if (!request.signal.aborted) showToast({ title: "Student roster ready", tone: "success" });
     } catch (error) {
+      if (request.signal.aborted) return;
       showToast({
         title: "Export failed",
         body: errorMessage(error),
         tone: "warning",
       });
     } finally {
-      setPending(null);
+      exportRequest.current = null;
+      if (!request.signal.aborted) setPending(null);
     }
   }
 
@@ -289,9 +303,9 @@ export function RosterScreen() {
         <Txt variant="body" tone="muted">
           Share a current CSV of all student accounts, including IDs, emails, grades, and pathways.
         </Txt>
-        {exportRows === undefined ? (
+        {studentCount === undefined ? (
           <Empty title="Loading student roster…" icon={FileSpreadsheet} />
-        ) : exportRows.length === 0 ? (
+        ) : studentCount === 0 ? (
           <Empty
             title="No students to export"
             body="Student accounts will appear here after they are created."
@@ -299,9 +313,9 @@ export function RosterScreen() {
           />
         ) : (
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing.xs }}>
-            <Txt variant="title">{exportRows.length}</Txt>
+            <Txt variant="title">{studentCount}</Txt>
             <Txt variant="caption" tone="muted">
-              {exportRows.length === 1 ? "student" : "students"}
+              {studentCount === 1 ? "student" : "students"}
             </Txt>
           </View>
         )}
@@ -310,7 +324,7 @@ export function RosterScreen() {
           variant="secondary"
           icon={Download}
           loading={pending === "export"}
-          disabled={!exportRows?.length || pending != null}
+          disabled={!studentCount || pending != null}
           onPress={() => void exportStudents()}
         />
         <Txt variant="caption" tone="destructive">

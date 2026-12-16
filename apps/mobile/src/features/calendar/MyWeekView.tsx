@@ -8,7 +8,7 @@ import {
   type SchoolWeekday,
 } from '~/apps/shared/school-time';
 import { displayName, greetingName } from '~/apps/shared/user-name';
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { ChevronDown, ChevronRight, UserMinus } from "lucide-react-native";
@@ -29,6 +29,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { PeriodBadge } from "@/features/schedule/period-badge";
+import { useLiveCurrentUser } from "@/lib/auth";
 import { useOfflineValue } from "@/lib/offline-cache";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
@@ -42,6 +43,11 @@ const lunchPeriodOptions = [
 ] as const;
 
 export function MyWeekView() {
+  const viewer = useLiveCurrentUser();
+  return <ViewerWeek key={viewer?._id ?? "signed-out"} />;
+}
+
+function ViewerWeek() {
   const scheduleQuery = calendarQueries.mySchedule();
   const liveData = useQuery(scheduleQuery.query, scheduleQuery.args);
   const data = useOfflineValue("schedule", liveData);
@@ -54,7 +60,10 @@ export function MyWeekView() {
   const { showToast } = useToast();
   const { color } = useTheme();
   const [editing, setEditing] = useState(false);
-  const [isPublic, setIsPublic] = useState(true);
+  const [isPublic, setIsPublic] = useState(false);
+  const [base, setBase] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
   const [lunchPeriod, setLunchPeriod] = useState<SchoolLunchPeriod | null>(null);
   const [draftEntries, setDraftEntries] = useState<any[]>([]);
   const [selectedDay, setSelectedDay] = useState<SchoolWeekday>(currentSchoolWeekday);
@@ -81,9 +90,10 @@ export function MyWeekView() {
       .slice(0, 10);
   }, [courses, courseSearch]);
 
-  function startEditing(schedule: any) {
+  function startEditing(schedule: NonNullable<typeof liveData>) {
+    setBase(schedule.mySchedule?.revision ?? null);
     const nextLunchPeriod = schedule.mySchedule?.lunchPeriod ?? null;
-    setIsPublic(schedule.mySchedule?.isPublic ?? true);
+    setIsPublic(schedule.mySchedule?.isPublic ?? false);
     setLunchPeriod(nextLunchPeriod);
     setDraftEntries([...(schedule.mySchedule?.entries ?? [])]);
     if (nextLunchPeriod && selectedPeriod === lunchPeriodNumber(nextLunchPeriod)) {
@@ -144,6 +154,18 @@ export function MyWeekView() {
   }
 
   async function saveDraft() {
+    if (submitting.current || data.isOffline || !liveData) return;
+    const revision = liveData.mySchedule?.revision ?? null;
+    if (revision !== base) {
+      Alert.alert("Your saved schedule changed",
+        "Use the saved schedule to discard your edits, or keep your edits and review them before saving again.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Use saved schedule", onPress: () => setEditing(false) },
+          { text: "Keep my edits", onPress: () => setBase(revision) },
+        ]);
+      return;
+    }
     if (!lunchPeriod) {
       showToast({
         title: "Choose a lunch period",
@@ -152,8 +174,11 @@ export function MyWeekView() {
       return;
     }
 
+    submitting.current = true;
+    setSaving(true);
     try {
       await saveSchedule({
+        expectedRevision: base,
         isPublic,
         lunchPeriod,
         entries: draftEntries.reduce<any[]>((result, entry) => {
@@ -174,13 +199,19 @@ export function MyWeekView() {
         title: "Schedule not saved",
         body: errorMessage(error),
       });
+    } finally {
+      submitting.current = false;
+      setSaving(false);
     }
   }
 
   return (
     <View style={{ gap: spacing.xl }}>
       {data.isOffline || data.isStale ? <OfflineBanner stale={data.isStale} /> : null}
-      <DataBoundary data={data.value} emptyTitle="Schedule unavailable">
+      <DataBoundary
+        data={data.isOffline && data.value === undefined ? null : data.value}
+        emptyTitle={data.isOffline ? "Reconnect to load your schedule" : "Schedule unavailable"}
+      >
         {(schedule) => {
           const visibleEntries = editing
             ? draftEntries
@@ -197,6 +228,7 @@ export function MyWeekView() {
                 action={
                   <Button
                     title={editing ? "Cancel" : "Edit"}
+                    disabled={saving || (!editing && data.isOffline)}
                     size="sm"
                     variant="ghost"
                     onPress={() =>
@@ -229,6 +261,9 @@ export function MyWeekView() {
 
               {editing ? (
                 <View
+                  pointerEvents={saving ? "none" : "auto"}
+                  accessibilityElementsHidden={saving}
+                  importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
                   style={{
                     gap: spacing.md,
                     borderRadius: radii.xl,
@@ -300,6 +335,8 @@ export function MyWeekView() {
                     />
                     <Button
                       title="Save"
+                      disabled={data.isOffline || !liveData}
+                      loading={saving}
                       onPress={saveDraft}
                       style={{ flex: 1 }}
                     />

@@ -1,7 +1,8 @@
 import { ConvexError, v } from "convex/values";
 import { isStudent } from "../../../shared/roles";
 import type { Doc } from "../_generated/dataModel";
-import { mutation, query } from "../_generated/server";
+import { calendarSpan, overlapsCalendarRange, SHORT_SPAN_MS } from "./calendarRange";
+import { mutation, query, type MutationCtx } from "../_generated/server";
 import {
   getCurrentAppUser,
   getMaybeCurrentAppUser,
@@ -28,6 +29,7 @@ import {
 
 const MAX_CALENDAR_RANGE_MS = 92 * 24 * 60 * 60 * 1000;
 const MAX_CALENDAR_INVITE_RECIPIENTS = 20;
+const MAX_UNINDEXED_INVITES = 2_000;
 const calendarEntryOutputValidator = schema.doc("calendarEntries").extend({
   inviteId: v.optional(v.id("calendarInvites")),
   sharedBy: v.optional(scheduleFriendUserValidator),
@@ -119,26 +121,34 @@ export const list = query({
       }
       return rows;
     };
+    // Bound ordinary reads at both ends. The long-event and legacy paths
+    // only consider past starts. Never let future rows consume a range cap.
+    const spans = [true, false, undefined] as const;
+    const lower = (short: boolean | undefined) =>
+      short ? args.startDate - SHORT_SPAN_MS : -Number.MAX_VALUE;
+    const matchesRange = (entry: { startAt: number; endAt?: number }) =>
+      overlapsCalendarRange(entry, args.startDate, args.endDate);
+
     const sourceEntries = await Promise.all(
       (["DISTRICT", "SCHOOL", "CLUB", "PERSONAL", "FLEX_FRIDAY"] as const)
         .filter((source) => allowed.has(source) || (source === "SCHOOL" && allowed.has("FLEX_FRIDAY")))
         .map(async (source) => {
-          const [starting, spanning] = await Promise.all(source === "PERSONAL" ? [
-            ctx.db.query("calendarEntries").withIndex("by_createdById_and_source_and_startAt", (q) =>
-              q.eq("createdById", user._id).eq("source", source).gte("startAt", args.startDate).lte("startAt", args.endDate),
-            ).take(limit + 1),
-            ctx.db.query("calendarEntries").withIndex("by_createdById_and_source_and_endAt", (q) =>
-              q.eq("createdById", user._id).eq("source", source).gt("endAt", args.startDate),
-            ).take(limit + 1),
-          ] : [
-            ctx.db.query("calendarEntries").withIndex("by_source_and_startAt", (q) =>
-              q.eq("source", source).gte("startAt", args.startDate).lte("startAt", args.endDate),
-            ).take(limit + 1),
-            ctx.db.query("calendarEntries").withIndex("by_source_and_endAt", (q) =>
-              q.eq("source", source).gt("endAt", args.startDate),
-            ).take(limit + 1),
-          ]);
-          return [...assertBounded(starting), ...assertBounded(spanning).filter((entry) => entry.startAt < args.startDate)];
+          const groups = await Promise.all(spans.map(async (short) => {
+            const candidates = source === "PERSONAL"
+              ? ctx.db.query("calendarEntries").withIndex("by_owner_source_span_start", q =>
+                  q.eq("createdById", user._id).eq("source", source).eq("shortSpan", short)
+                    .gte("startAt", lower(short)).lte("startAt", args.endDate))
+              : ctx.db.query("calendarEntries").withIndex("by_source_span_start", q =>
+                  q.eq("source", source).eq("shortSpan", short)
+                    .gte("startAt", lower(short)).lte("startAt", args.endDate));
+            return candidates.filter(q => q.and(
+              q.or(q.gte(q.field("startAt"), args.startDate), q.gt(q.field("endAt"), args.startDate)),
+              source !== "SCHOOL" || (allowed.has("SCHOOL") && allowed.has("FLEX_FRIDAY"))
+                ? true
+                : allowed.has("SCHOOL") ? q.eq(q.field("flexFridayId"), undefined) : q.neq(q.field("flexFridayId"), undefined),
+            )).take(limit + 1);
+          }));
+          return assertBounded(groups.flat());
         }),
     );
     const visibleEntries = sourceEntries.flat().map((entry) => entry.flexFridayId ? {
@@ -149,41 +159,49 @@ export const list = query({
       ...(entry.allDay ? {} : schoolDaySpan(entry.startAt)),
       allDay: true,
     } : entry).filter((entry) => allowed.has(entry.source));
-    const [externalStarting, externalSpanning] = allowed.has("EXTERNAL") ? await Promise.all([
-      ctx.db.query("externalCalendarEvents").withIndex("by_userId_and_startAt", (q) =>
-        q.eq("userId", user._id).gte("startAt", args.startDate).lte("startAt", args.endDate),
-      ).take(limit + 1),
-      ctx.db.query("externalCalendarEvents").withIndex("by_userId_and_endAt", (q) =>
-        q.eq("userId", user._id).gt("endAt", args.startDate),
-      ).take(limit + 1),
-    ]) : [[], []];
-    const importedEntries = [...assertBounded(externalStarting), ...assertBounded(externalSpanning).filter((entry) => entry.startAt < args.startDate)]
-      .map(serializeExternalCalendarEntry);
+    const externalGroups = allowed.has("EXTERNAL") ? await Promise.all(spans.map(short =>
+      ctx.db.query("externalCalendarEvents").withIndex("by_user_span_start", q =>
+        q.eq("userId", user._id).eq("shortSpan", short)
+          .gte("startAt", lower(short)).lte("startAt", args.endDate),
+      ).filter(q => q.or(
+        q.gte(q.field("startAt"), args.startDate), q.gt(q.field("endAt"), args.startDate),
+      )).take(limit + 1),
+    )) : [];
+    const importedEntries = assertBounded(externalGroups.flat()).map(serializeExternalCalendarEntry);
 
     if (!includePersonal) return [...visibleEntries, ...importedEntries];
 
-    const acceptedInvites = await ctx.db
-      .query("calendarInvites")
-      .withIndex("by_recipientId_and_status_and_createdAt", (q) =>
-        q.eq("recipientId", user._id).eq("status", "ACCEPTED"),
-      )
-      .take(limit + 1);
-    assertBounded(acceptedInvites);
+    const [dated, legacy] = await Promise.all([
+      Promise.all([true, false].map(short =>
+        ctx.db.query("calendarInvites").withIndex("by_recipient_status_span_start", q =>
+          q.eq("recipientId", user._id).eq("status", "ACCEPTED").eq("shortSpan", short)
+            .gte("startAt", lower(short)).lte("startAt", args.endDate),
+        ).filter(q => q.or(
+          q.gte(q.field("startAt"), args.startDate), q.gt(q.field("endAt"), args.startDate),
+        )).take(limit + 1),
+      )),
+      // Legacy invites have no time fields until backfillCalendarInvites runs.
+      ctx.db.query("calendarInvites").withIndex("by_recipient_status_span_start", q =>
+        q.eq("recipientId", user._id).eq("status", "ACCEPTED").eq("shortSpan", undefined),
+      ).take(MAX_UNINDEXED_INVITES + 1),
+    ]);
+    if (legacy.length > MAX_UNINDEXED_INVITES) throw new ConvexError("Calendar invitations need to finish indexing. Please contact support.");
+    const acceptedInvites = [...assertBounded(dated.flat()), ...legacy];
     // Resolved together rather than one invite at a time: a month with fifty
     // shared entries used to cost fifty sequential round trips inside the query.
     // The loader collapses the repeated sender lookups a prolific sharer causes.
     const loader = createDocLoader(ctx);
+    const friendships = new Map<string, ReturnType<typeof getFriendshipBetween>>();
     const resolvedInvites = await Promise.all(
       acceptedInvites.map(async (invite) => {
-        const [entry, sender, friendship] = await Promise.all([
-          loader.get(invite.calendarEntryId),
-          loader.get(invite.senderId),
-          getFriendshipBetween(ctx, invite.senderId, user._id),
-        ]);
-        if (!entry || entry.source !== "PERSONAL" || entry.createdById !== invite.senderId || !sender || friendship?.status !== "ACCEPTED") {
+        const entry = await loader.get(invite.calendarEntryId);
+        if (!entry || entry.source !== "PERSONAL" || entry.createdById !== invite.senderId || !matchesRange(entry)) return null;
+        const lookup = friendships.get(invite.senderId) ?? getFriendshipBetween(ctx, invite.senderId, user._id);
+        friendships.set(invite.senderId, lookup);
+        const [sender, friendship] = await Promise.all([loader.get(invite.senderId), lookup]);
+        if (!sender || friendship?.status !== "ACCEPTED") {
           return null;
         }
-        if (entry.startAt > args.endDate || (entry.endAt ?? entry.startAt) < args.startDate) return null;
         return { ...entry, inviteId: invite._id, sharedBy: serializeUser(sender) };
       }),
     );
@@ -191,7 +209,7 @@ export const list = query({
       (entry): entry is NonNullable<typeof entry> => entry !== null,
     );
 
-    return [...visibleEntries, ...sharedEntries, ...importedEntries];
+    return [...visibleEntries, ...assertBounded(sharedEntries), ...importedEntries];
   },
 });
 
@@ -353,6 +371,7 @@ export const respondToInvite = mutation({
       throw new ConvexError("This calendar invitation is no longer available.");
     }
     await ctx.db.patch(invite._id, {
+      ...(entry && args.accept ? calendarSpan(entry) : {}),
       status: args.accept ? "ACCEPTED" : "DECLINED",
       respondedAt: Date.now(),
     });
@@ -407,8 +426,7 @@ export const create = mutation({
       title,
       description,
       location: args.location?.trim(),
-      startAt: args.startAt,
-      endAt: args.endAt,
+      ...calendarSpan(args),
       allDay: args.allDay,
       tags: args.tags ?? ["personal"],
       source: "PERSONAL",
@@ -436,13 +454,24 @@ export const remove = mutation({
       .query("calendarInvites")
       .withIndex("by_calendarEntryId", (q) =>
         q.eq("calendarEntryId", args.entryId),
-      )
-      .take(MAX_CALENDAR_INVITE_RECIPIENTS + 1);
-    for (const invite of invites) await ctx.db.delete(invite._id);
+      );
+    for await (const invite of invites) await ctx.db.delete(invite._id);
     await ctx.db.delete(args.entryId);
     return null;
   },
 });
+
+async function moveReminder(ctx: MutationCtx, entry: Doc<"calendarEntries">, startAt: number, endAt?: number) {
+  if (entry.startAt === startAt && entry.endAt === endAt) return;
+  const timing = calendarSpan({ startAt, endAt });
+  await ctx.db.patch(entry._id, timing);
+  // A reminder can be shared in several batches. Update every accepted
+  // recipient atomically. Pending invitations take the current time on accept.
+  for await (const invite of ctx.db.query("calendarInvites")
+    .withIndex("by_calendarEntryId", q => q.eq("calendarEntryId", entry._id))) {
+    if (invite.status === "ACCEPTED") await ctx.db.patch(invite._id, timing);
+  }
+}
 
 /** Move an owned reminder without overwriting fields changed in another editor. */
 export const reschedule = mutation({
@@ -475,7 +504,7 @@ export const reschedule = mutation({
       }
       endAt = expectedEnd;
     }
-    await ctx.db.patch(args.entryId, { startAt: args.startAt, endAt });
+    await moveReminder(ctx, entry, args.startAt, endAt);
     return null;
   },
 });
@@ -509,13 +538,13 @@ export const update = mutation({
       throw new ConvexError("End time must be after start time");
     }
 
+    // Older callers may omit endAt. Preserve duration when moving a reminder.
+    const endAt = args.endAt ?? (entry.endAt === undefined ? undefined : args.startAt + entry.endAt - entry.startAt);
+    await moveReminder(ctx, entry, args.startAt, endAt);
     await ctx.db.patch(args.entryId, {
       title,
       description,
       location: args.location?.trim(),
-      startAt: args.startAt,
-      // Older callers may omit endAt; preserve duration when moving a reminder.
-      endAt: args.endAt ?? (entry.endAt === undefined ? undefined : args.startAt + entry.endAt - entry.startAt),
       allDay: args.allDay ?? entry.allDay,
     });
     return null;

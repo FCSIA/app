@@ -1,3 +1,4 @@
+import { calendarSpan } from "./calendarRange";
 import { ConvexError, v, type Infer } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -201,8 +202,7 @@ function storedEventFields(event: ImportedEvent, userId: Id<"users">): StoredEve
     title: event.title,
     description: event.description,
     location: event.location,
-    startAt: event.startAt,
-    endAt: event.endAt,
+    ...calendarSpan(event),
     allDay: event.allDay,
     url: event.url,
     tags: EXTERNAL_EVENT_TAGS,
@@ -215,6 +215,7 @@ function storedEventMatches(row: Doc<"externalCalendarEvents">, fields: StoredEv
     row.title === fields.title &&
     row.description === fields.description &&
     row.location === fields.location &&
+    row.shortSpan === fields.shortSpan &&
     row.startAt === fields.startAt &&
     row.endAt === fields.endAt &&
     row.allDay === fields.allDay &&

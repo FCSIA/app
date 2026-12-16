@@ -1,8 +1,11 @@
+import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 export const FLEX_CREDITS_REQUIRED_PER_YEAR = 12;
 export const FLEX_CREDITS_REQUIRED_PER_SEMESTER = 6;
+
+const MAX_ATTENDANCES = 2_000;
 
 /**
  * A student's Flex attendance rows whose Friday falls inside `range`, each with
@@ -19,10 +22,25 @@ export async function flexAttendancesInRange(
     loadFriday?: (id: Id<"flexFridays">) => Promise<Doc<"flexFridays"> | null>;
   } = {},
 ) {
-  const query = ctx.db
-    .query("flexAttendances")
-    .withIndex("by_studentId_and_flexFridayId", (q) => q.eq("studentId", studentId));
-  const rows = options.limit === undefined ? await query.collect() : await query.take(options.limit);
+  // The two index ranges are disjoint, including during the backfill. Once
+  // backfilled the second lookup returns no rows, regardless of history size.
+  const limit = options.limit ?? MAX_ATTENDANCES;
+  const [dated, legacy] = await Promise.all([
+    ctx.db.query("flexAttendances")
+      .withIndex("by_studentId_and_fridayDate", q => q.eq("studentId", studentId)
+        .gte("fridayDate", range.start).lte("fridayDate", range.end))
+      .take(limit + 1),
+    ctx.db.query("flexAttendances")
+      .withIndex("by_studentId_and_fridayDate", q => q.eq("studentId", studentId)
+        .eq("fridayDate", undefined))
+      .take(MAX_ATTENDANCES + 1),
+  ]);
+  if (legacy.length > MAX_ATTENDANCES) {
+    throw new ConvexError("Flex attendance history needs to finish indexing.");
+  }
+  const overflow = () => new ConvexError("Too many Flex attendance records for this date range.");
+  if (dated.length > limit) throw overflow();
+  const rows = dated.concat(legacy);
   const inRange = await Promise.all(
     rows.map(async (attendance) => {
       if (options.presentOnly && attendance.status !== "PRESENT") return null;
@@ -31,9 +49,11 @@ export async function flexAttendancesInRange(
       return { attendance, friday };
     }),
   );
-  return inRange.filter(
+  const matches = inRange.filter(
     (row): row is { attendance: Doc<"flexAttendances">; friday: Doc<"flexFridays"> } => row !== null,
   );
+  if (matches.length > limit) throw overflow();
+  return matches;
 }
 
 export function semesterRanges(startYear: number) {

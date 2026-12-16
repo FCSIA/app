@@ -18,5 +18,5 @@ function SuperAdminRoster() {
   if (!user) return null;
   if (!isSuperAdmin(user)) return <Redirect href="../" />;
 
-  return <RosterScreen />;
+  return <RosterScreen key={user._id} />;
 }

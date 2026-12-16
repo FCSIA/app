@@ -1,10 +1,10 @@
 'use client';
 
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { parseUserSearch, USER_FILTER_KEYS, USER_FILTERS, type UserFilter, type UserFilters } from '~/apps/shared/admin-user-filters';
 import { schoolYearStart } from '~/apps/shared/school-time';
-import { useMutation, useQuery } from '@/lib/convex-react';
+import { useMutation, useQuery, useTransientQuery } from '@/lib/convex-react';
 import { useCurrentUser } from '@/lib/auth';
 import { useToast } from '@/hooks/use-toast';
 import { api } from '~/apps/convex/src/_generated/api';
@@ -13,6 +13,7 @@ import type { AdminUserRecord } from '../_lib/types';
 import {
   type AppRole,
   canManageUser,
+  canResetUserPassword,
   hasAnyRole,
   SUPER_ADMIN_ROLES,
 } from '~/apps/shared/roles';
@@ -53,14 +54,11 @@ export function useAdminUsers(initialSearch = '', initialUserId = '') {
   ));
   const deferredSearch = useDeferredValue(appliedSearch);
   const searchError = parseUserSearch(search).error;
-  const parsed = parseUserSearch(deferredSearch);
-  const plainSearch = parsed.terms.length > 0 &&
-    parsed.terms.every((term) => term.field === 'text' && !term.exclude && !/[\s@]/.test(term.value)) &&
-    !deferredSearch.includes('"');
   const hasFilters = USER_FILTER_KEYS.some((key) => !!filters[key]?.length);
   const [schoolYear] = useState(() => schoolYearStart(new Date()));
   const exactUserId = initialUserId && deferredSearch === initialUserId ? initialUserId : undefined;
-  const [isUserMutationPending, setIsUserMutationPending] = useState(false);
+  const activeMutations = useRef(new Set<string>());
+  const [pendingMutations, setPendingMutations] = useState<ReadonlySet<string>>(() => new Set());
   const [pageSize, setPageSize] = useState(USERS_PAGE_SIZE);
   const [currentCursor, setCurrentCursor] = useState<string | null>(null);
   const [previousCursors, setPreviousCursors] = useState<(string | null)[]>([]);
@@ -76,19 +74,18 @@ export function useAdminUsers(initialSearch = '', initialUserId = '') {
 
   const canManage = (targetUser: AdminUserRecord) => canManageUser(user, targetUser);
 
-  const usersPage = useQuery(api.users.admin.list, {
-    search: plainSearch && !hasFilters ? deferredSearch.trim() : undefined,
+  const usersPage = useTransientQuery(api.users.admin.list, user ? {
     roster: {
       schoolYear,
       filters,
-      search: plainSearch && !hasFilters ? undefined : deferredSearch.trim() || undefined,
+      search: deferredSearch.trim() || undefined,
     },
     userId: exactUserId,
     paginationOpts: {
       numItems: pageSize,
       cursor: currentCursor,
     },
-  });
+  } : 'skip');
 
   const pageScopeChanged =
     displayedPageState.viewerId !== user?._id ||
@@ -122,19 +119,22 @@ export function useAdminUsers(initialSearch = '', initialUserId = '') {
 
   const deactivateUser = useMutation(api.users.admin.deactivate);
   const activateUser = useMutation(api.users.admin.activate);
-  const assignRoles = useMutation(api.users.admin.assignRoles);
+  const changeRole = useMutation(api.users.admin.changeRole);
   const resetPassword = useMutation(api.users.admin.resetPassword);
   const deleteUsers = useMutation(api.users.admin.deleteUsers);
   const setDeveloper = useMutation(api.users.admin.setDeveloper);
 
   const runUserMutation = async <T, TResult = boolean>(
+    targets: string[],
     action: () => Promise<T>,
     successTitle: string,
     successDescription?: (result: T) => string,
     resultMapper?: (result: T) => TResult,
   ) => {
+    if (targets.some((target) => activeMutations.current.has(target))) return undefined;
+    for (const target of targets) activeMutations.current.add(target);
+    setPendingMutations(new Set(activeMutations.current));
     try {
-      setIsUserMutationPending(true);
       const result = await action();
       toast({ title: successTitle, description: successDescription?.(result) });
       return (resultMapper ? resultMapper(result) : true) as TResult;
@@ -145,7 +145,8 @@ export function useAdminUsers(initialSearch = '', initialUserId = '') {
       });
       return undefined;
     } finally {
-      setIsUserMutationPending(false);
+      for (const target of targets) activeMutations.current.delete(target);
+      setPendingMutations(new Set(activeMutations.current));
     }
   };
 
@@ -251,19 +252,24 @@ export function useAdminUsers(initialSearch = '', initialUserId = '') {
     isUsersLoading: !displayedPage && !usersPage,
     currentUserId: user?._id,
     canManage,
+    canResetPassword: (targetUser: AdminUserRecord) => canResetUserPassword(user, targetUser),
+    isUserPending: (userId: string) => pendingMutations.has(userId),
     canDeleteUsers: isSuperAdmin,
     onDeactivate: (userId: string) =>
       void runUserMutation(
+        [userId],
         () => deactivateUser({ userId: userId as Id<'users'> }),
         'Deactivated',
       ),
     onActivate: (userId: string) =>
       void runUserMutation(
+        [userId],
         () => activateUser({ userId: userId as Id<'users'> }),
         'Activated',
       ),
     onResetPassword: async (targetUser: AdminUserRecord) => {
       return await runUserMutation(
+        [targetUser._id],
         () => resetPassword({ userId: targetUser._id as Id<'users'> }),
         'Temporary password generated',
         undefined,
@@ -272,26 +278,27 @@ export function useAdminUsers(initialSearch = '', initialUserId = '') {
     },
     onDeleteUsers: async (userIds: string[]) =>
       await runUserMutation(
+        ['bulk-delete', ...userIds],
         () => deleteUsers({ userIds: userIds as Id<'users'>[] }),
         `Deleted ${userIds.length} ${userIds.length === 1 ? 'user' : 'users'}`,
         (result) => `${result.deleted} account${result.deleted === 1 ? '' : 's'} permanently removed.`,
       ),
-    isDeleteUsersPending: isUserMutationPending,
-    isResetPasswordPending: isUserMutationPending,
+    isDeleteUsersPending: pendingMutations.has('bulk-delete'),
     isSuperAdmin,
-    isSetDeveloperPending: isUserMutationPending,
     onSetDeveloper: (payload: { _id: string; enabled: boolean }) =>
       void runUserMutation(
+        [payload._id],
         () => setDeveloper({ userId: payload._id as Id<'users'>, enabled: payload.enabled }),
         payload.enabled ? 'Developer badge granted' : 'Developer badge removed',
       ),
-    isAssignRolesPending: isUserMutationPending,
-    onAssignRoles: (payload: { _id: string; roles: string[] }) =>
+    onChangeRole: (payload: { _id: string; role: AppRole; enabled: boolean }) =>
       void runUserMutation(
+        [payload._id],
         () =>
-          assignRoles({
+          changeRole({
             userId: payload._id as Id<'users'>,
-            roles: payload.roles as AppRole[],
+            role: payload.role,
+            enabled: payload.enabled,
           }),
         'Permissions updated',
       ),

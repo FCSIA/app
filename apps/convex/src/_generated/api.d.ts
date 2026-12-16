@@ -81,6 +81,7 @@ import type * as events__publish from "../events/_publish.js";
 import type * as events_approvals from "../events/approvals.js";
 import type * as events_calendar from "../events/calendar.js";
 import type * as events_calendarInvitePolicy from "../events/calendarInvitePolicy.js";
+import type * as events_calendarRange from "../events/calendarRange.js";
 import type * as events_contentValidation from "../events/contentValidation.js";
 import type * as events_events from "../events/events.js";
 import type * as events_externalCalendarIcs from "../events/externalCalendarIcs.js";
@@ -252,6 +253,7 @@ declare const fullApi: ApiFromModules<{
   "events/approvals": typeof events_approvals;
   "events/calendar": typeof events_calendar;
   "events/calendarInvitePolicy": typeof events_calendarInvitePolicy;
+  "events/calendarRange": typeof events_calendarRange;
   "events/contentValidation": typeof events_contentValidation;
   "events/events": typeof events_events;
   "events/externalCalendarIcs": typeof events_externalCalendarIcs;

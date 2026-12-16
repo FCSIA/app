@@ -3,8 +3,6 @@ import { schoolDateKey } from "../../../shared/school-time";
 import { v, type Infer } from "convex/values";
 import { pathwayValidator, type Pathway } from "../validators";
 
-export const WRAPPED_SCHEMA_VERSION = 1;
-
 const STOPWORDS = new Set<string>([
   "the", "and", "for", "are", "but", "not", "you", "all", "can", "had",
   "her", "was", "one", "our", "out", "day", "get", "has", "him", "his",

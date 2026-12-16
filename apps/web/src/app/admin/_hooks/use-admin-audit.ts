@@ -3,7 +3,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AUDIT_CATEGORIES, auditActionInfo, auditActionLabel, auditRecordLabel, parseAuditSearch, type AuditCategory } from '~/apps/shared/audit';
-import { useQuery, useStreamPaginatedQuery } from '@/lib/convex-react';
+import { useQuery, useTransientQuery, useStreamPaginatedQuery } from '@/lib/convex-react';
 import { useCurrentUser } from '@/lib/auth';
 import { api } from '~/apps/convex/src/_generated/api';
 import type { Id } from '~/apps/convex/src/_generated/dataModel';
@@ -98,7 +98,7 @@ export function useAdminAudit() {
     api.audit.events.listFilteredPage, auditQueryParams,
     { initialNumItems: AUDIT_FETCH_LIMIT, keepPreviousResults: true, scopeKey: user?._id ?? 'signed-out' },
   );
-  const auditCounts = useQuery(api.audit.events.counts, auditQueryParams);
+  const auditCounts = useTransientQuery(api.audit.events.counts, auditQueryParams);
   const auditFilterOptions = useQuery(api.audit.events.listFilterOptions, {});
   const clearAuditFilters = () => {
     setDraft('');

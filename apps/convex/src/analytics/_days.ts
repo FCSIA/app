@@ -1,7 +1,6 @@
 import { normalizeDateKey } from "../schedule/dayResolver";
-
-/** Analytics days are school days on the school's own clock (SCHOOL_TIME_ZONE). */
-export const maxAnalyticsRangeDays = 180;
+import { maxAnalyticsRangeDays } from "../../../shared/analytics-range";
+export { maxAnalyticsRangeDays };
 
 /** Monday = 0 through Sunday = 6, for a calendar day key. */
 export function mondayIndex(dayKey: string) {

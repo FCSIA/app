@@ -791,7 +791,7 @@ export function fakeBackend(options: FakeBackendOptions = {}) {
             roleGroup?: string;
           };
           if (userId !== undefined) {
-            const target = userRows.find((user) => user._id === userId);
+            const target = userRows.find((user) => user._id === userId || user.uniqueId.toLowerCase() === userId.toLowerCase());
             return { page: target ? [target] : [], isDone: true, continueCursor: "" };
           }
           const text = search?.trim().toLowerCase();
@@ -853,8 +853,12 @@ export function fakeBackend(options: FakeBackendOptions = {}) {
           if (!userRows.some((user) => user._id === userId)) throw new Error("User not found.");
           return { temporaryPassword: "Temp-pass-4821" };
         }
-        if (path === "users/admin:exportStudents") {
-          return userRows
+        if (path === "users/admin:exportStudentsPage") {
+          const { paginationOpts, snapshot } = (args[0] ?? {}) as {
+            paginationOpts: { numItems: number; cursor: string | null };
+            snapshot?: { through: number; viewerId: string };
+          };
+          const rows = userRows
             .filter((user) => user.roles.some((role) => role.startsWith("STUDENT")))
             .map((user) => ({
               firstName: user.firstName,
@@ -865,6 +869,14 @@ export function fakeBackend(options: FakeBackendOptions = {}) {
               major: user.major,
               minor: user.minor,
             }));
+          const start = Number(paginationOpts.cursor ?? 0);
+          const end = start + paginationOpts.numItems;
+          return {
+            page: rows.slice(start, end),
+            isDone: end >= rows.length,
+            continueCursor: String(end),
+            snapshot: snapshot ?? { through: 1, viewerId: "fake-reviewer" },
+          };
         }
         if (path === "users/admin:importStudents") {
           const { rows } = (args[0] ?? {}) as {
@@ -933,26 +945,31 @@ export function fakeBackend(options: FakeBackendOptions = {}) {
           const { auditEventId } = (args[0] ?? {}) as { auditEventId: string };
           return auditEvents.find((event) => event.id === auditEventId) ?? null;
         }
-        if (path === "moderation/reports:list") {
-          const { status, clubId, isEscalated } = (args[0] ?? {}) as {
+        if (path === "moderation/reports:listPage" || path === "moderation/reports:listFeedbackPage") {
+          const { status, clubId, isEscalated, paginationOpts } = (args[0] ?? {}) as {
             status?: string;
             clubId?: string;
             isEscalated?: boolean;
+            paginationOpts: { numItems: number; cursor: string | null };
           };
-          return reportRows
-            .filter((report) => report.contentType !== "GENERAL")
+          const feedback = path === "moderation/reports:listFeedbackPage";
+          const rows = reportRows
+            .filter((report) => (report.contentType === "GENERAL") === feedback)
             .filter((report) => !status || report.status === status)
             .filter((report) => !clubId || report.clubId === clubId)
             .filter((report) => isEscalated === undefined || report.isEscalated === isEscalated);
+          const start = Number(paginationOpts.cursor ?? 0);
+          const end = start + paginationOpts.numItems;
+          return {
+            page: rows.slice(start, end).map((report) => ({ ...report, responseCount: report.responses.length })),
+            continueCursor: String(end),
+            isDone: end >= rows.length,
+          };
         }
-        if (path === "moderation/reports:listFeedback") {
-          return reportRows.filter((report) => report.contentType === "GENERAL");
-        }
-        if (path === "moderation/reports:getFeedback") {
+        if (path === "moderation/reports:getFeedback" || path === "moderation/reports:getReport") {
           const { reportId } = (args[0] ?? {}) as { reportId: string };
-          return (
-            reportRows.find((report) => report._id === reportId && report.contentType === "GENERAL") ?? null
-          );
+          const feedback = path === "moderation/reports:getFeedback";
+          return reportRows.find((report) => report._id === reportId && (report.contentType === "GENERAL") === feedback) ?? null;
         }
         if (path === "moderation/reports:addFeedbackResponse") {
           const { reportId, body } = (args[0] ?? {}) as { reportId: string; body: string };

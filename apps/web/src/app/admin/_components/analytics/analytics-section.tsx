@@ -22,6 +22,7 @@ import {
   formatRatio,
   useStableValue,
 } from './analytics-charts';
+import { analyticsPresets as rangeOptions, analyticsRanges } from '~/apps/shared/analytics-range';
 import { schoolDateKey } from '~/apps/shared/school-time';
 
 const sections = [
@@ -33,33 +34,17 @@ const sections = [
 ] as const;
 type SectionId = (typeof sections)[number]['id'];
 
-const rangeOptions = [30, 90, 180] as const;
 const maxFillDays = 90;
-// Matches the server's longest allowed range.
-const maxRangeDays = 180;
-const flexLookaheadDays = 21;
 
 const platformLabels = { ios: 'iPhone & iPad', android: 'Android', desktop: 'Computers' } as const;
 
-function shiftDay(day: string, days: number) {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
 type Range = { fromDay: string; toDay: string };
-
-/** Daily rollups describe finished days, so ranges end yesterday. */
-function rangeFor(days: number, today: string): Range {
-  const toDay = shiftDay(today, -1);
-  return { fromDay: shiftDay(toDay, -(days - 1)), toDay };
-}
 
 export function AnalyticsSection() {
   const [section, setSection] = useState<SectionId>('engagement');
   const [days, setDays] = useState<(typeof rangeOptions)[number]>(30);
   const today = useMemo(() => schoolDateKey(), []);
-  const range = useMemo(() => rangeFor(days, today), [days, today]);
+  const { completed: range, push, flex } = useMemo(() => analyticsRanges(today, days), [days, today]);
   const sectionIndex = sections.findIndex((item) => item.id === section);
 
   // One row above everything it scopes. It lives in the panel body rather than
@@ -93,10 +78,10 @@ export function AnalyticsSection() {
     <AdminPanel title="Analytics" contentClassName="space-y-5">
       {toolbar}
       {section === 'engagement' ? <EngagementSection range={range} /> : null}
-      {section === 'notifications' ? <NotificationsSection range={range} today={today} /> : null}
+      {section === 'notifications' ? <NotificationsSection range={range} pushRange={push} /> : null}
       {section === 'communication' ? <CommunicationSection range={range} /> : null}
       {section === 'safety' ? <SafetySection range={range} /> : null}
-      {section === 'flex' ? <FlexSection days={days} today={today} /> : null}
+      {section === 'flex' ? <FlexSection range={flex} today={today} /> : null}
     </AdminPanel>
   );
 }
@@ -293,10 +278,10 @@ function EngagementSection({ range }: { range: Range }) {
   );
 }
 
-function NotificationsSection({ range, today }: { range: Range; today: string }) {
+function NotificationsSection({ range, pushRange }: { range: Range; pushRange: Range }) {
   const notifications = useStableValue(useQuery(api.analytics.dashboard.notifications, range));
   const push = useStableValue(
-    useQuery(api.analytics.dashboard.pushHealth, { fromDay: range.fromDay, toDay: today }),
+    useQuery(api.analytics.dashboard.pushHealth, pushRange),
   );
   if (!notifications.value || !push.value) return <Loading />;
 
@@ -443,7 +428,7 @@ function NotificationsSection({ range, today }: { range: Range; today: string })
             ]),
           }}
         >
-          <DailyTrendChart range={{ fromDay: range.fromDay, toDay: today }} data={push.value.series} dataKey="lost" label="Lost push" />
+          <DailyTrendChart range={pushRange} data={push.value.series} dataKey="lost" label="Lost push" />
         </ChartBlock>
       </div>
     </>
@@ -604,15 +589,7 @@ function SafetySection({ range }: { range: Range }) {
   );
 }
 
-function FlexSection({ days, today }: { days: number; today: string }) {
-  // Upcoming Fridays matter most, so the range reaches three weeks ahead.
-  const range = useMemo(
-    () => ({
-      fromDay: shiftDay(today, -Math.min(days, maxRangeDays - flexLookaheadDays)),
-      toDay: shiftDay(today, flexLookaheadDays - 1),
-    }),
-    [days, today],
-  );
+function FlexSection({ range, today }: { range: Range; today: string }) {
   const result = useStableValue(useQuery(api.analytics.dashboard.flex, range));
   if (!result.value) return <Loading />;
 

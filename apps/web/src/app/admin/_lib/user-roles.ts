@@ -1,6 +1,5 @@
 import { titleCaseEnum } from '~/apps/shared/labels';
-import { type AppRole, canGrantRole, isPrivilegedAccount } from '~/apps/shared/roles';
-import type { AdminUserRecord } from './types';
+import { type AppRole, canGrantRole } from '~/apps/shared/roles';
 
 type AssignableRole = {
   role: AppRole;
@@ -20,8 +19,4 @@ const ASSIGNABLE_ROLES: AssignableRole[] = (
 
 export function getAssignableRoleOptions(isSuperAdmin: boolean) {
   return ASSIGNABLE_ROLES.filter((item) => canGrantRole(isSuperAdmin, item.role));
-}
-
-export function canEditUserRoles(user: AdminUserRecord, isSuperAdmin: boolean) {
-  return isPrivilegedAccount(user) ? isSuperAdmin : true;
 }

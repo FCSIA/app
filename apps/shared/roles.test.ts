@@ -55,22 +55,29 @@ describe("sets that intentionally differ", () => {
 });
 
 describe("user management", () => {
-  test("admins manage ordinary accounts; privileged accounts need a super admin", () => {
-    expect(canManageUser(["ADMIN"], ["STUDENT"])).toBe(true);
-    expect(canManageUser(["ADMIN"], ["ADMIN"])).toBe(false);
-    expect(canManageUser(["SUPER_ADMIN"], ["ADMIN"])).toBe(true);
-    expect(canManageUser(["SUPPORT_STAFF"], ["STUDENT"])).toBe(false);
-  });
-
-  test("support staff may reset student passwords only", () => {
-    expect(canResetUserPassword(["SUPPORT_STAFF"], ["STUDENT_ADMIN"])).toBe(true);
-    expect(canResetUserPassword(["SUPPORT_STAFF"], ["TEACHER"])).toBe(false);
+  test.each([
+    ["STUDENT", "STUDENT", false, false],
+    ["TEACHER", "STUDENT", false, false],
+    ["SUPPORT_STAFF", "STUDENT", false, true],
+    ["SUPPORT_STAFF", "STUDENT_ADMIN", false, true],
+    ["SUPPORT_STAFF", "TEACHER", false, false],
+    ["SUPPORT_STAFF", "SUPPORT_STAFF", false, false],
+    ["ADMIN", "STUDENT", true, true],
+    ["ADMIN", "SUPPORT_STAFF", true, true],
+    ["ADMIN", "ADMIN", false, false],
+    ["ADMIN", "SUPER_ADMIN", false, false],
+    ["SUPER_ADMIN", "ADMIN", true, true],
+    ["SUPER_ADMIN", "SUPER_ADMIN", false, false],
+  ])("%s acting on %s: manage %s, reset %s", (actor, target, manage, reset) => {
+    expect(canManageUser([actor], [target])).toBe(manage);
+    expect(canResetUserPassword([actor], [target])).toBe(reset);
   });
 
   test("only a super admin grants admin roles", () => {
     expect(canGrantRole(false, "ADMIN")).toBe(false);
     expect(canGrantRole(false, "SUPER_ADMIN")).toBe(false);
     expect(canGrantRole(false, "TEACHER")).toBe(true);
-    expect(canGrantRole(true, "SUPER_ADMIN")).toBe(true);
+    expect(canGrantRole(true, "ADMIN")).toBe(true);
+    expect(canGrantRole(true, "SUPER_ADMIN")).toBe(false);
   });
 });

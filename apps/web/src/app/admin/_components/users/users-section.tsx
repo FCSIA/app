@@ -2,6 +2,7 @@
 
 import { isPathway, PATHWAY_ABBREVIATIONS } from '~/apps/shared/labels';
 import { isPrivilegedAccount } from '~/apps/shared/roles';
+import { MAX_BULK_USER_DELETION_SIZE } from '~/apps/shared/limits';
 import type { UserFilter } from '~/apps/shared/admin-user-filters';
 import { SCHOOL_TIME_ZONE } from '~/apps/shared/school-time';
 import { displayName } from '~/apps/shared/user-name';
@@ -155,7 +156,7 @@ function ResetPasswordAction({
           ) : (
             <>
               <AlertDialogCancel disabled={isResetting}>Cancel</AlertDialogCancel>
-              <Button type="button" onClick={() => void resetPassword()} disabled={isResetting}>
+              <Button type="button" onClick={() => void resetPassword()} disabled={disabled || isResetting}>
                 {isResetting ? 'Resetting...' : 'Reset password'}
               </Button>
             </>
@@ -167,18 +168,25 @@ function ResetPasswordAction({
 }
 
 function BulkDeleteUsersAction({
-  selectedCount,
+  targets,
+  scope,
   disabled,
   onDelete,
 }: {
-  selectedCount: number;
+  targets: AdminUserRecord[];
+  scope: string;
   disabled: boolean;
   onDelete: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const selectedCount = targets.length;
+  const targetLabels = targets.map((target) => `${displayName(target)} (${target.uniqueId})`);
+  const review = JSON.stringify([scope, targets.map((target) => target._id), targetLabels]);
+  const [reviewed, setReviewed] = useState<string>();
+  if (reviewed && reviewed !== review) setReviewed(undefined);
+  const open = reviewed === review;
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog open={open} onOpenChange={(nextOpen) => setReviewed(nextOpen ? review : undefined)}>
       <AlertDialogTrigger asChild>
         <Button
           type="button"
@@ -198,14 +206,18 @@ function BulkDeleteUsersAction({
             This permanently deletes the selected sign-ins, sessions, profile records, and profile images. Historical school and collaboration records remain for audit continuity.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <ul className="max-h-48 list-disc overflow-y-auto pl-5 text-sm">
+          {targets.map((target, index) => <li key={target._id}>{targetLabels[index]}</li>)}
+        </ul>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={disabled}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             disabled={disabled}
             variant="destructive"
             onClick={() => {
+              if (!open || disabled) return;
               onDelete();
-              setOpen(false);
+              setReviewed(undefined);
             }}
           >
             Delete permanently
@@ -268,15 +280,15 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
     currentUserId,
     isSuperAdmin,
     canManage,
+    canResetPassword,
     canDeleteUsers,
     onDeactivate,
     onActivate,
     onResetPassword,
     onDeleteUsers,
     isDeleteUsersPending,
-    isResetPasswordPending,
-    isAssignRolesPending,
-    onAssignRoles,
+    isUserPending,
+    onChangeRole,
     onSetDeveloper,
     status,
     canLoadPrevious,
@@ -289,36 +301,48 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
     loadPreviousPage,
   } = roster;
   // Keep the Fluid table mounted so frozen/visible columns survive paging.
-  const scope = JSON.stringify([roster.selectionScope, pageIndex, pageSize]);
+  const scope = JSON.stringify([currentUserId, roster.selectionScope, pageIndex, pageSize]);
+  const eligibleIds = new Set(canDeleteUsers && currentUserId && status !== 'LoadingMore' && !isSearchPending
+    ? users.filter((user) => user._id !== currentUserId && canManage(user)).map((user) => user._id)
+    : []);
   const [selectionScope, setSelectionScope] = useState(scope);
-  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(() => new Set());
-  if (selectionScope !== scope) {
+  const [selection, setSelection] = useState<Set<string>>(() => new Set());
+  const selectedUserIds = new Set(selectionScope === scope ? [...selection].filter((id) => eligibleIds.has(id)) : []);
+  if (selectionScope !== scope || selectedUserIds.size !== selection.size) {
     setSelectionScope(scope);
-    setSelectedUserIds(new Set());
+    setSelection(selectedUserIds);
   }
   const selectedCount = selectedUserIds.size;
+  const selectedUsers = users.filter((user) => selectedUserIds.has(user._id));
+  const exceedsDeleteLimit = selectedCount > MAX_BULK_USER_DELETION_SIZE;
+  const canSubmitDeletion = selectedCount > 0 && !exceedsDeleteLimit &&
+    !isDeleteUsersPending && !selectedUsers.some((user) => isUserPending(user._id));
 
-  const clearSelection = () => setSelectedUserIds(new Set());
+  const clearSelection = () => setSelection(new Set());
 
   const deleteSelectedUsers = () => {
-    void onDeleteUsers(Array.from(selectedUserIds)).then((didDelete) => {
-      if (didDelete) clearSelection();
+    if (!canSubmitDeletion) return;
+    void onDeleteUsers([...selectedUserIds]).then((didDelete) => {
+      if (didDelete) setSelection((current) => new Set([...current].filter((id) => !selectedUserIds.has(id))));
     });
   };
 
   const userActions = (user: AdminUserRecord) => (
     <>
-      <UserPermissionsPopover
-        user={user}
-        isSuperAdmin={isSuperAdmin}
-        isPending={isAssignRolesPending}
-        onAssignRoles={onAssignRoles}
-        onSetDeveloper={onSetDeveloper}
-      />
-      {canManage(user) && user._id !== currentUserId ? (
+      {canManage(user) || isSuperAdmin ? (
+        <UserPermissionsPopover
+          user={user}
+          isSuperAdmin={isSuperAdmin}
+          canEditRoles={canManage(user)}
+          isPending={isUserPending(user._id)}
+          onChangeRole={onChangeRole}
+          onSetDeveloper={onSetDeveloper}
+        />
+      ) : null}
+      {canResetPassword(user) && user._id !== currentUserId ? (
         <ResetPasswordAction
           user={user}
-          disabled={isResetPasswordPending}
+          disabled={isUserPending(user._id)}
           onResetPassword={onResetPassword}
         />
       ) : null}
@@ -328,25 +352,27 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
           name={displayName(user)}
         />
       ) : null}
-      {user.isActive ? (
-        canManage(user) && user._id !== currentUserId ? (
+      {canManage(user) && user._id !== currentUserId ? (
+        user.isActive ? (
           <IconActionButton
             label={`Deactivate ${displayName(user)}`}
             onClick={() => onDeactivate(user._id)}
+            disabled={isUserPending(user._id)}
             className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             <UserX className="size-4" />
           </IconActionButton>
-        ) : null
-      ) : (
-        <IconActionButton
-          label={`Activate ${displayName(user)}`}
-          onClick={() => onActivate(user._id)}
-          className="text-tone-positive hover:bg-tone-positive/10 hover:text-tone-positive"
-        >
-          <UserCheck className="size-4" />
-        </IconActionButton>
-      )}
+        ) : (
+          <IconActionButton
+            label={`Activate ${displayName(user)}`}
+            onClick={() => onActivate(user._id)}
+            disabled={isUserPending(user._id)}
+            className="text-tone-positive hover:bg-tone-positive/10 hover:text-tone-positive"
+          >
+            <UserCheck className="size-4" />
+          </IconActionButton>
+        )
+      ) : null}
     </>
   );
 
@@ -376,9 +402,15 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
           >
             Clear
           </Button>
+          {exceedsDeleteLimit ? (
+            <span role="status" className="text-xs text-destructive">
+              Select at most {MAX_BULK_USER_DELETION_SIZE} users to delete.
+            </span>
+          ) : null}
           <BulkDeleteUsersAction
-            selectedCount={selectedCount}
-            disabled={isDeleteUsersPending}
+            targets={selectedUsers}
+            scope={scope}
+            disabled={!canSubmitDeletion}
             onDelete={deleteSelectedUsers}
           />
         </div>
@@ -473,12 +505,12 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
       onPageSizeChange(next.pageSize);
     },
     onGlobalFilterChange: (update) => onSearchChange(typeof update === 'function' ? update(search) : update),
-    enableRowSelection: (row) => canDeleteUsers && row.original._id !== currentUserId && !isDeleteUsersPending,
+    enableRowSelection: (row) => eligibleIds.has(row.original._id) && !isDeleteUsersPending,
     onRowSelectionChange: (update) =>
-      setSelectedUserIds((current) => {
+      setSelection((current) => {
         const previous = Object.fromEntries([...current].map((id) => [id, true]));
         const next = typeof update === 'function' ? update(previous) : update;
-        return new Set(Object.keys(next).filter((id) => next[id]));
+        return new Set(Object.keys(next).filter((id) => next[id] && eligibleIds.has(id)));
       }),
   });
 

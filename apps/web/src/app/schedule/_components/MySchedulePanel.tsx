@@ -32,10 +32,12 @@ export function MySchedulePanel() {
     courses,
     data,
     handleSaveSchedule,
+    hasScheduleConflict,
+    resolveScheduleConflict,
     isPublic,
     isScheduleDirty,
     lunchPeriod,
-    pendingAction,
+    pendingActions,
     scheduleEntries,
     selectedDateKey,
     setIsPublic,
@@ -94,11 +96,12 @@ export function MySchedulePanel() {
           >
             {editing ? "View schedule" : "Edit schedule"}
           </Button>
-          {isScheduleDirty || pendingAction === "save-schedule" ? (
+          {isScheduleDirty || pendingActions.has("save-schedule") ? (
             <Button
               type="button"
               leadingIcon={Save}
-              loading={pendingAction === "save-schedule"}
+              loading={pendingActions.has("save-schedule")}
+              disabled={hasScheduleConflict}
               onClick={handleSaveSchedule}
             >
               Save schedule
@@ -106,6 +109,18 @@ export function MySchedulePanel() {
           ) : null}
         </div>
       </header>
+
+      {hasScheduleConflict ? (
+        <Alert>
+          <TriangleAlert />
+          <AlertTitle>Your saved schedule changed</AlertTitle>
+          <AlertDescription>
+            <p>Use the saved schedule to discard your edits, or keep your edits and review them before replacing the saved schedule.</p>
+            <Button variant="tertiary" onClick={() => resolveScheduleConflict("saved")}>Use saved schedule</Button>
+            <Button variant="ghost" onClick={() => resolveScheduleConflict("draft")}>Keep my edits</Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {editing ? (
         <div className="flex flex-wrap items-center gap-1.5">

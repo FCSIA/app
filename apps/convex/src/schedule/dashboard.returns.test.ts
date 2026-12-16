@@ -62,3 +62,21 @@ test("schedule friends and search results include profile photos when available"
   const signedOut = await t.query(api.schedule.dashboard.get, options);
   expect(signedOut.friends).toEqual([]);
 });
+
+test("competing creates and stale schedule replacements cannot overwrite a newer draft", async () => {
+  const t = convexTest(schema, modules);
+  const viewerId = await t.run(ctx => insertUser(ctx, { uniqueId: "student" }));
+  const viewer = t.withIdentity({ subject: viewerId });
+  const draft = { entries: [], lunchPeriod: "PERIOD_5" as const, isPublic: false, expectedRevision: null };
+  const first = await viewer.mutation(api.schedule.dashboard.save, draft);
+  expect(first?.isPublic).toBe(false);
+  await expect(viewer.mutation(api.schedule.dashboard.save, draft)).rejects.toThrow(/schedule changed/);
+  const edit = { ...draft, expectedRevision: first!.revision };
+  const noOp = await viewer.mutation(api.schedule.dashboard.save, edit);
+  expect(noOp?.revision).toBe(first!.revision);
+  const saved = await viewer.mutation(api.schedule.dashboard.save, { ...edit, isPublic: true });
+  expect(saved?.revision).not.toBe(first!.revision);
+  await expect(viewer.mutation(api.schedule.dashboard.save, edit)).rejects.toThrow(/schedule changed/);
+  const latest = await viewer.query(api.schedule.dashboard.get, {});
+  expect(latest.mySchedule).toMatchObject({ isPublic: true, revision: saved!.revision });
+});

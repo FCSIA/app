@@ -7,6 +7,8 @@ import schema from "../schema";
 import type { QueryCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import type { AppRole } from "../../../shared/roles";
+import { analyticsPresets, analyticsRanges } from "../../../shared/analytics-range";
+import { dayKeysBetween } from "./_days";
 import { schoolDayBounds } from "../../../shared/school-time";
 import { insertUser } from "../../test/fixtures";
 
@@ -41,6 +43,18 @@ async function fixture() {
 }
 
 describe("admin analytics", () => {
+  test.each(analyticsPresets)("accepts the %i-day preset including push health today", async days => {
+    const { superAdmin } = await fixture();
+    const { completed, push, flex } = analyticsRanges("2028-03-01", days);
+    expect(completed.toDay).toBe("2028-02-29");
+    expect(push.toDay).toBe("2028-03-01");
+    expect(dayKeysBetween(push.fromDay, push.toDay)).toHaveLength(days);
+    expect(dayKeysBetween(completed.fromDay, completed.toDay)).toHaveLength(days);
+    await superAdmin.query(api.analytics.dashboard.notifications, completed);
+    await superAdmin.query(api.analytics.dashboard.pushHealth, push);
+    await superAdmin.query(api.analytics.dashboard.flex, flex);
+  });
+
   test("only super admins can read analytics or fill in history", async () => {
     const { admin, student } = await fixture();
 

@@ -7,10 +7,11 @@ import { CliError, usageError } from "../core/errors";
 import { sanitizeRemoteText } from "../core/theme";
 import type { CommandSpec, GroupSpec } from "../registry/types";
 import { limitOption } from "./announcements";
+import { readReportPages } from "./report-pages";
 import { localTimestamp, personName, preview } from "./format";
 import { MODERATION_READER_ROLES } from "../../../shared/roles";
 
-type Report = FunctionReturnType<typeof api.moderation.reports.list>[number];
+type Report = FunctionReturnType<typeof api.moderation.reports.listPage>["page"][number];
 
 const CONTENT_TYPE_LABELS: Record<string, string> = {
   ANNOUNCEMENT: "Announcement",
@@ -110,18 +111,18 @@ const list: CommandSpec = {
     }
     const club = typeof context.options.club === "string" ? context.options.club : undefined;
     const connection = await connect(context);
-    const reports = (
-      await query(connection, api.moderation.reports.list, {
+    const limit = limitOption(context, 25);
+    const { items, hasMore } = await readReportPages(limit, (paginationOpts) =>
+      query(connection, api.moderation.reports.listPage, {
+        paginationOpts,
         ...(requested ? { status: requested as (typeof STATUSES)[number] } : {}),
         ...(club ? { clubId: asId<"clubs">(club) } : {}),
         ...(context.options.escalated === true ? { isEscalated: true } : {}),
-      })
-    ).map(row);
-    const limit = limitOption(context, 25);
-    const shown = reports.slice(0, limit);
-
+      }),
+    );
+    const shown = items.map(row);
     if (out.json) {
-      out.document({ reports: shown, total: reports.length, showing: shown.length });
+      out.document({ reports: shown, total: hasMore ? null : shown.length, showing: shown.length, hasMore });
       return;
     }
     if (shown.length === 0) {
@@ -138,9 +139,7 @@ const list: CommandSpec = {
         preview(report.reason),
       ]),
     );
-    if (reports.length > shown.length) {
-      out.text(`Showing ${shown.length} of ${reports.length}. Use --limit to see more.`);
-    }
+    if (hasMore) out.text(`Showing ${shown.length}. Use --limit to see more.`);
   },
 };
 
@@ -156,10 +155,7 @@ const inspect: CommandSpec = {
     const { out } = context;
     const id = context.args[0]!;
     const connection = await connect(context);
-    // The list has no single-report query, and it is capped at the newest 200,
-    // so an old report can be missing here even though it still exists.
-    const reports = await query(connection, api.moderation.reports.list, {});
-    const report = reports.find((candidate) => candidate._id === id);
+    const report = await query(connection, api.moderation.reports.getReport, { reportId: id });
     if (!report) throw missing(id, connection);
     const item = row(report);
 
@@ -206,8 +202,7 @@ const update: CommandSpec = {
     }
     const note = typeof context.options.note === "string" ? context.options.note : "";
     const connection = await connect(context);
-    const reports = await query(connection, api.moderation.reports.list, {});
-    const report = reports.find((candidate) => candidate._id === id);
+    const report = await query(connection, api.moderation.reports.getReport, { reportId: id });
     if (!report) throw missing(id, connection);
     try {
       await mutation(connection, api.moderation.reports.update, {

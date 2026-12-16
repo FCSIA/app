@@ -45,14 +45,17 @@ export async function shareCsv({
   fileName,
   contents,
   dialogTitle,
+  signal,
 }: {
   fileName: string;
   contents: string;
   dialogTitle: string;
+  signal?: AbortSignal;
 }) {
   if (!(await Sharing.isAvailableAsync())) {
     throw new Error("File sharing is not available on this device.");
   }
+  if (signal?.aborted) return;
 
   const file = new File(Paths.cache, fileName);
   try {

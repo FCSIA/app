@@ -1,12 +1,17 @@
 import { isAdmin, isStudent } from "../../../shared/roles";
 import { ConvexError, v } from "convex/values";
+import { paginationOptsValidator, paginationResultValidator } from "convex/server";
+import {
+  summarizeWrappedStatus,
+  WRAPPED_SCHEMA_VERSION,
+  type StudentSnapshotStatus,
+} from "../../../shared/wrapped-status";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { internalMutation, mutation, query } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { getCurrentAppUser, getMaybeCurrentAppUser } from "../../lib/currentUser";
 import {
-  WRAPPED_SCHEMA_VERSION,
   wrappedSummaryValidator,
   type WrappedSummary,
   dailyMessageActivity,
@@ -36,6 +41,7 @@ const availabilityValidator = v.object({
 
 const SNAPSHOT_BATCH_SIZE = 10;
 const MAX_PATHWAY_PEER_SCAN = 500;
+const LEGACY_STATUS_LIMIT = 5_000;
 
 type PathwayStudentCounts = Record<Pathway, number>;
 
@@ -396,6 +402,53 @@ export const getMine = query({
   },
 });
 
+function studentSnapshotStatus(
+  snapshot?: Doc<"wrappedSnapshots"> | null,
+): StudentSnapshotStatus {
+  return {
+    state: !snapshot ? "missing" : snapshot.schemaVersion === WRAPPED_SCHEMA_VERSION ? "current" : "stale",
+    generatedAt: snapshot?.generatedAt ?? null,
+  };
+}
+
+async function readStudentSnapshotStatus(ctx: QueryCtx, studentId: Id<"users">, schoolYear: number) {
+  const snapshot = await ctx.db.query("wrappedSnapshots")
+    .withIndex("by_userId_and_schoolYearStart", (q) =>
+      q.eq("userId", studentId).eq("schoolYearStart", schoolYear),
+    )
+    .unique();
+  return { studentId, ...studentSnapshotStatus(snapshot) };
+}
+
+export const snapshotStatusPage = query({
+  args: { schoolYear: v.number(), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(v.object({
+    studentId: v.id("users"),
+    state: v.union(v.literal("current"), v.literal("stale"), v.literal("missing")),
+    generatedAt: v.union(v.number(), v.null()),
+  })),
+  handler: async (ctx, args) => {
+    const user = await getMaybeCurrentAppUser(ctx);
+    if (!user || !isAdmin(user.roles)) return { page: [], isDone: true, continueCursor: "" };
+    const page = await ctx.db.query("users")
+      .withIndex("by_isStudent_and_lastName_and_firstName", (q) => q.eq("isStudent", true))
+      .paginate({
+        ...args.paginationOpts,
+        numItems: Math.max(1, Math.min(args.paginationOpts.numItems, 50)),
+        maximumRowsRead: Math.min(args.paginationOpts.maximumRowsRead ?? 120, 120),
+      });
+    return {
+      ...page,
+      page: await Promise.all(
+        page.page.filter((student) => student.isActive && isStudent(student))
+          .map((student) => readStudentSnapshotStatus(ctx, student._id, args.schoolYear)),
+      ),
+    };
+  },
+});
+
+// Keep the status shape for older mobile builds. Current clients spread these
+// indexed student lookups across transactions with snapshotStatusPage.
 export const snapshotStatus = query({
   args: { schoolYear: v.number() },
   returns: v.object({
@@ -409,57 +462,24 @@ export const snapshotStatus = query({
   }),
   handler: async (ctx, args) => {
     const user = await getMaybeCurrentAppUser(ctx);
-    if (!user || !isAdmin(user.roles)) {
-      return {
-        schoolYear: args.schoolYear,
-        schemaVersion: WRAPPED_SCHEMA_VERSION,
-        eligibleUsers: 0,
-        generated: 0,
-        stale: 0,
-        missing: 0,
-        latestGeneratedAt: null,
-      };
+    if (!user || !isAdmin(user.roles)) return summarizeWrappedStatus(args.schoolYear, []);
+    const [roster, snapshots] = await Promise.all([
+      ctx.db.query("users")
+        .withIndex("by_isStudent_and_lastName_and_firstName", (q) => q.eq("isStudent", true))
+        .take(LEGACY_STATUS_LIMIT + 1),
+      ctx.db.query("wrappedSnapshots")
+        .withIndex("by_schoolYearStart", (q) => q.eq("schoolYearStart", args.schoolYear))
+        .take(LEGACY_STATUS_LIMIT + 1),
+    ]);
+    if (roster.length > LEGACY_STATUS_LIMIT || snapshots.length > LEGACY_STATUS_LIMIT) {
+      throw new ConvexError("This roster requires paged Wrapped status. Use the current app to continue.");
     }
-
-    const students = await ctx.db
-      .query("users")
-      .withIndex("by_isStudent_and_lastName_and_firstName", (q) =>
-        q.eq("isStudent", true),
-      )
-      .take(5000);
-    const eligibleUsers = students.filter(
-      (u) => u.isActive && isStudent(u),
-    ).length;
-
-    const snapshots = await ctx.db
-      .query("wrappedSnapshots")
-      .withIndex("by_schoolYearStart", (q) =>
-        q.eq("schoolYearStart", args.schoolYear),
-      )
-      .take(5000);
-
-    const generated = snapshots.filter(
-      (s) => s.schemaVersion === WRAPPED_SCHEMA_VERSION,
-    ).length;
-    const stale = snapshots.filter(
-      (s) => s.schemaVersion !== WRAPPED_SCHEMA_VERSION,
-    ).length;
-    const latestGeneratedAt =
-      snapshots.length > 0
-        ? new Date(
-            Math.max(...snapshots.map((s) => s.generatedAt)),
-          ).toISOString()
-        : null;
-
-    return {
-      schoolYear: args.schoolYear,
-      schemaVersion: WRAPPED_SCHEMA_VERSION,
-      eligibleUsers,
-      generated,
-      stale,
-      missing: Math.max(eligibleUsers - generated, 0),
-      latestGeneratedAt,
-    };
+    const byStudent = new Map(snapshots.map((snapshot) => [snapshot.userId, snapshot]));
+    return summarizeWrappedStatus(
+      args.schoolYear,
+      roster.filter((student) => student.isActive && isStudent(student))
+        .map((student) => studentSnapshotStatus(byStudent.get(student._id))),
+    );
   },
 });
 

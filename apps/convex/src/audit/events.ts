@@ -1,3 +1,4 @@
+import { userSummary } from "../summaries";
 import { clubChannelHref } from "../../../shared/routes";
 import { STAFF_ROLES } from "../../../shared/roles";
 import { mergedStream, stream } from "convex-helpers/server/stream";
@@ -87,6 +88,23 @@ async function resolveEntityPreview(ctx: QueryCtx, row: Doc<"auditEvents">) {
         : [],
   };
 }
+
+// Actor autocomplete has no cursor UI. Use the name/ID index directly so a
+// person beyond the first roster scan can still be suggested.
+export const suggestActors = query({
+  args: { search: v.string(), limit: v.number() },
+  returns: v.array(schema.doc("users").pick("_id", "firstName", "lastName", "preferredName", "uniqueId")),
+  handler: async (ctx, args) => {
+    if (!await viewerWithRoles(ctx, STAFF_ROLES)) return [];
+    const text = args.search.trim().toLowerCase();
+    if (text.length > 500 || !Number.isFinite(args.limit)) return [];
+    const limit = Math.max(1, Math.min(10, Math.floor(args.limit)));
+    const people = text
+      ? await ctx.db.query("users").withSearchIndex("search_users", q => q.search("searchText", text)).take(limit)
+      : await ctx.db.query("users").withIndex("by_lastName_and_firstName").take(limit);
+    return people.map(person => userSummary(person, "uniqueId"));
+  },
+});
 
 export const list = query({
   args: { limit: v.optional(v.number()), ...auditFilters },

@@ -90,6 +90,7 @@ export const create = mutation({
       title: "Flex Friday",
       description: args.notes?.trim(),
       ...schoolDaySpan(date),
+      shortSpan: true,
       allDay: true,
       tags: ["flex-friday"],
       source: "FLEX_FRIDAY",

@@ -5,6 +5,16 @@ import { countFlexSessions } from "./counts";
 
 const migrations = new Migrations<DataModel>(components.migrations);
 
+export const backfillAttendanceFridayDates = migrations.define({
+  table: "flexAttendances",
+  batchSize: 100,
+  migrateOne: async (ctx, attendance) => {
+    if (attendance.fridayDate !== undefined) return;
+    const friday = await ctx.db.get(attendance.flexFridayId);
+    if (friday) return { fridayDate: friday.date };
+  },
+});
+
 /**
  * Fill in `flexFridays.sessionCount` for Fridays written before the counter
  * existed.

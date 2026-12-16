@@ -1,3 +1,4 @@
+import { calendarSpan } from "./calendarRange";
 import { eventHref } from "../../../shared/routes";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
@@ -26,8 +27,7 @@ export async function publishEvent(ctx: MutationCtx, event: Doc<"events">) {
       title: event.title,
       description: event.description,
       location: event.location,
-      startAt: event.startAt,
-      endAt: event.endAt,
+      ...calendarSpan(event),
       tags: ["event"],
       source: event.clubId ? "CLUB" : "SCHOOL",
       createdById: event.authorId,

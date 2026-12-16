@@ -11,6 +11,7 @@ import {
   DataTablePagination,
   type ColumnDef,
 } from '@/components/ui/data-table';
+import { auditPageStep } from './audit-pagination';
 import { AuditEventContent } from './audit-event-content';
 import { format, isSameDay } from 'date-fns';
 import {
@@ -285,6 +286,7 @@ type AuditPagerProps = {
 
 export function AuditPagination({ audit, table }: AuditPagerProps) {
   const { pageIndex, pageSize } = table.getState().pagination;
+  const scans = useRef(0);
   const [pending, setPending] = useState<{
     filterKey: string;
     pageIndex: number;
@@ -301,20 +303,23 @@ export function AuditPagination({ audit, table }: AuditPagerProps) {
 
   useEffect(() => {
     if (!pending) return;
-    if (!isPending || isAuditUpdating) {
-      setPending(null);
+    const step = auditPageStep({
+      current: isPending && !isAuditUpdating,
+      status: auditStatus,
+      scans: scans.current,
+      loaded,
+      targetPage: pending.targetPage,
+      pageSize: pending.pageSize,
+    });
+    if (step === 'wait') return;
+    if (step === 'scan') {
+      scans.current++;
+      loadMoreAuditEvents(AUDIT_FETCH_LIMIT);
       return;
     }
-
-    const start = pending.targetPage * pending.pageSize;
-    if (loaded >= start + pending.pageSize || exhausted) {
-      setPending(null);
-      if (loaded > start) table.setPageIndex(pending.targetPage);
-    } else if (auditStatus === 'CanLoadMore') {
-      // Sparse filters can return short or empty cursor batches.
-      loadMoreAuditEvents(AUDIT_FETCH_LIMIT);
-    }
-  }, [auditStatus, exhausted, isAuditUpdating, isPending, loaded, loadMoreAuditEvents, pending, table]);
+    setPending(null);
+    if (step === 'advance') table.setPageIndex(pending.targetPage);
+  }, [auditStatus, isAuditUpdating, isPending, loaded, loadMoreAuditEvents, pending, table]);
 
   const exactTotal = !isAuditUpdating && audit.auditCounts?.exact
     ? audit.auditCounts.total
@@ -332,6 +337,7 @@ export function AuditPagination({ audit, table }: AuditPagerProps) {
           if (exhausted || loaded >= (targetPage + 1) * pageSize) {
             table.setPageIndex(targetPage);
           } else {
+            scans.current = 0;
             setPending({ filterKey, pageIndex, pageSize, targetPage });
           }
         },

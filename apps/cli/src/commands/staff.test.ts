@@ -83,6 +83,16 @@ describe("users", () => {
     expect(bad.code).toBe(2);
     expect(JSON.parse(bad.stderr)).toMatchObject({ reason: "invalid_csv" });
   });
+
+  test("exports student rows as CSV", async () => {
+    const { backend, invoke } = await setup();
+    const result = await invoke(["users", "export"]);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("STU011");
+    expect(result.stdout).toContain("Ada");
+    expect(result.stdout).not.toContain("staff");
+    expect(backend.invocations.some((entry) => entry.path === "users/admin:exportStudentsPage")).toBe(true);
+  });
 });
 
 describe("announcements", () => {

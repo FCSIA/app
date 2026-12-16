@@ -37,7 +37,12 @@ export const studentScheduleEntryValidator = v.object({
   course: v.union(courseSummaryValidator, v.null()),
 });
 
+export function scheduleRevision(schedule: Doc<"studentSchedules">) {
+  return schedule._id + ":" + schedule.updatedAt;
+}
+
 export const studentScheduleRecordValidator = v.object({
+  revision: v.string(),
   id: v.id("studentSchedules"),
   isPublic: v.boolean(),
   lunchPeriod: v.union(scheduleLunchPeriodValidator, v.null()),
@@ -278,6 +283,7 @@ export async function serializeScheduleForUser(
 
   return {
     id: schedule._id,
+    revision: scheduleRevision(schedule),
     isPublic: schedule.isPublic,
     lunchPeriod,
     lunchNeedsResolution: lunchPeriod === null,

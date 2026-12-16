@@ -23,7 +23,7 @@ export const getMyCredits = query({
 
     const inRange = await flexAttendancesInRange(ctx, user._id, { start: rangeStart, end: rangeEnd });
     const scoped = await Promise.all(
-      inRange.map(async ({ attendance, friday }) => {
+      inRange.map(async ({ attendance: { fridayDate: _indexDate, ...attendance }, friday }) => {
         const workshop = await ctx.db.get(attendance.workshopId);
         return {
           ...attendance,

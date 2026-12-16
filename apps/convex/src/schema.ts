@@ -1307,6 +1307,7 @@ export const schema = defineSchema({
     .index("by_sponsorId_and_status", ["sponsorId", "status"]),
 
   calendarEntries: defineTable({
+    shortSpan: v.optional(v.boolean()),
     allDay: v.optional(v.boolean()),
     eventId: v.optional(v.id("events")),
     flexFridayId: v.optional(v.id("flexFridays")),
@@ -1323,12 +1324,17 @@ export const schema = defineSchema({
     .index("by_eventId", ["eventId"])
     .index("by_flexFridayId", ["flexFridayId"])
     .index("by_startAt", ["startAt"])
+    .index("by_source_span_start", ["source", "shortSpan", "startAt"])
+    .index("by_owner_source_span_start", ["createdById", "source", "shortSpan", "startAt"])
     .index("by_source_and_startAt", ["source", "startAt"])
     .index("by_createdById_and_source_and_startAt", ["createdById", "source", "startAt"])
     .index("by_source_and_endAt", ["source", "endAt"])
     .index("by_createdById_and_source_and_endAt", ["createdById", "source", "endAt"]),
 
   calendarInvites: defineTable({
+    shortSpan: v.optional(v.boolean()),
+    startAt: v.optional(v.number()),
+    endAt: v.optional(v.number()),
     calendarEntryId: v.id("calendarEntries"),
     senderId: v.id("users"),
     recipientId: v.id("users"),
@@ -1336,6 +1342,7 @@ export const schema = defineSchema({
     createdAt: v.number(),
     respondedAt: v.optional(v.number()),
   })
+    .index("by_recipient_status_span_start", ["recipientId", "status", "shortSpan", "startAt"])
     .index("by_calendarEntryId", ["calendarEntryId"])
     .index("by_calendarEntryId_and_recipientId", [
       "calendarEntryId",
@@ -1366,6 +1373,7 @@ export const schema = defineSchema({
     .index("by_status_and_nextRefreshAt", ["status", "nextRefreshAt"]),
 
   externalCalendarEvents: defineTable({
+    shortSpan: v.optional(v.boolean()),
     subscriptionId: v.id("externalCalendarSubscriptions"),
     userId: v.id("users"),
     externalId: v.string(),
@@ -1380,6 +1388,7 @@ export const schema = defineSchema({
     lastSeenAt: v.number(),
   })
     .index("by_subscriptionId_and_externalId", ["subscriptionId", "externalId"])
+    .index("by_user_span_start", ["userId", "shortSpan", "startAt"])
     .index("by_userId_and_startAt", ["userId", "startAt"])
     .index("by_userId_and_endAt", ["userId", "endAt"])
     .index("by_subscriptionId_and_lastSeenAt", [
@@ -1455,13 +1464,17 @@ export const schema = defineSchema({
     workshopId: v.id("flexWorkshops"),
     studentId: v.id("users"),
     flexFridayId: v.id("flexFridays"),
+    // Copied from the Friday, independent of when staff mark attendance.
+    // Friday dates are fixed on creation. A future reschedule must update
+    // matching attendance rows as well.
+    fridayDate: v.optional(v.number()),
     status: flexAttendanceStatusValidator,
     markedById: v.id("users"),
     markedAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_workshopId_and_studentId", ["workshopId", "studentId"])
-    .index("by_studentId_and_flexFridayId", ["studentId", "flexFridayId"])
+    .index("by_studentId_and_fridayDate", ["studentId", "fridayDate"])
     .index("by_flexFridayId", ["flexFridayId"]),
 
   moderationKeywordRules: defineTable({
@@ -1477,6 +1490,9 @@ export const schema = defineSchema({
   moderationReports: defineTable({
     submitterId: v.id("users"),
     contentType: v.string(),
+    queue: v.optional(v.union(v.literal("FEEDBACK"), v.literal("MODERATION"))),
+    imageCount: v.optional(v.number()),
+    responseCount: v.optional(v.number()),
     contentId: v.string(),
     clubId: v.optional(v.id("clubs")),
     reportedUserId: v.optional(v.id("users")),
@@ -1517,6 +1533,8 @@ export const schema = defineSchema({
     .index("by_githubIssuePushingSince", ["githubIssuePushingSince"])
     .index("by_createdAt", ["createdAt"])
     .index("by_status_and_createdAt", ["status", "createdAt"])
+    .index("by_queue_and_createdAt", ["queue", "createdAt"])
+    .index("by_queue_and_status_and_createdAt", ["queue", "status", "createdAt"])
     .index("by_clubId_and_createdAt", ["clubId", "createdAt"])
     .index("by_githubIssueNumber", ["githubIssueNumber"])
     .index("by_submitterId_and_contentType_and_createdAt", [

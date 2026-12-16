@@ -1,22 +1,21 @@
 'use client';
 
 import { displayName } from '~/apps/shared/user-name';
+import type { AppRole } from '~/apps/shared/roles';
 
 import { ShieldCheck, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownContent, DropdownTrigger, DropdownLabel, DropdownSeparator } from '@/components/ui/dropdown';
 import { MenuItem } from '@/components/ui/menu-item';
-import {
-  canEditUserRoles,
-  getAssignableRoleOptions,
-} from '../../_lib/user-roles';
+import { getAssignableRoleOptions } from '../../_lib/user-roles';
 import type { AdminUserRecord } from '../../_lib/types';
 
 type UserPermissionsPopoverProps = {
   user: AdminUserRecord;
   isSuperAdmin: boolean;
+  canEditRoles: boolean;
   isPending: boolean;
-  onAssignRoles: (payload: { _id: string; roles: string[] }) => void;
+  onChangeRole: (payload: { _id: string; role: AppRole; enabled: boolean }) => void;
   /** Super-admin-only: grant/revoke the developer (wrench) badge. */
   onSetDeveloper?: (payload: { _id: string; enabled: boolean }) => void;
 };
@@ -24,20 +23,19 @@ type UserPermissionsPopoverProps = {
 export function UserPermissionsPopover({
   user,
   isSuperAdmin,
+  canEditRoles,
   isPending,
-  onAssignRoles,
+  onChangeRole,
   onSetDeveloper,
 }: UserPermissionsPopoverProps) {
   const roles = user.roles ?? [];
   const roleSet = new Set(roles);
-  const canEdit = canEditUserRoles(user, isSuperAdmin);
-  const roleOptions = getAssignableRoleOptions(isSuperAdmin);
+  const roleOptions = canEditRoles ? getAssignableRoleOptions(isSuperAdmin) : [];
   const checkedIndices = new Set(
     roleOptions.flatMap(({ role }, index) =>
       roleSet.has(role) ? [index] : [],
     ),
   );
-  const roleSelectionDisabled = !canEdit || isPending;
   const fullName = displayName(user);
 
   return (
@@ -54,7 +52,6 @@ export function UserPermissionsPopover({
       } />
       <DropdownContent align="end" checkedIndices={[...checkedIndices, ...(user.isDeveloper ? [roleOptions.length] : [])]}>
         <DropdownLabel>{fullName}</DropdownLabel>
-        {!canEdit ? <DropdownLabel>Super Admin only</DropdownLabel> : null}
           {roleOptions.map(({ role, label }, index) => {
             const active = roleSet.has(role);
             return (
@@ -63,11 +60,9 @@ export function UserPermissionsPopover({
                 index={index}
                 label={label}
                 checked={active}
-                disabled={roleSelectionDisabled}
+                disabled={isPending || (active && roles.length === 1)}
                 onSelect={() => {
-                  if (roleSelectionDisabled) return;
-                  const next = active ? roles.filter((r) => r !== role) : [...roles, role];
-                  onAssignRoles({ _id: user._id, roles: next });
+                  onChangeRole({ _id: user._id, role, enabled: !active });
                 }}
               />
             );

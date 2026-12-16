@@ -1,3 +1,4 @@
+import { calendarSpan } from "./calendarRange";
 import { Migrations } from "@convex-dev/migrations";
 import { components } from "../_generated/api";
 import type { DataModel } from "../_generated/dataModel";
@@ -19,5 +20,32 @@ export const dropUnusedLifecycleFields = migrations.define({
   migrateOne: (_ctx, event) => {
     if (event.isInactive === undefined && event.deactivatedAt === undefined) return;
     return { isInactive: undefined, deactivatedAt: undefined };
+  },
+});
+
+export const backfillCalendarEntries = migrations.define({
+  table: "calendarEntries",
+  batchSize: 100,
+  migrateOne: (_ctx, row) => {
+    if (row.shortSpan === undefined) return calendarSpan(row);
+  },
+});
+
+export const backfillExternalCalendarEvents = migrations.define({
+  table: "externalCalendarEvents",
+  batchSize: 100,
+  migrateOne: (_ctx, row) => {
+    if (row.shortSpan === undefined) return calendarSpan(row);
+  },
+});
+
+export const backfillCalendarInvites = migrations.define({
+  table: "calendarInvites",
+  batchSize: 100,
+  migrateOne: async (ctx, invite) => {
+    if (invite.status !== "ACCEPTED" || invite.shortSpan !== undefined) return;
+    const entry = await ctx.db.get(invite.calendarEntryId);
+    if (entry) return calendarSpan(entry);
+    return { status: "DECLINED" as const };
   },
 });

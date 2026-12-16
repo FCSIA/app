@@ -20,7 +20,7 @@ export function AdminSectionPage({ section, children }: {
 
   return (
     <AdminPageLayout title={destination.label}>
-      <AdminScrollPanel label={destination.label}>{children}</AdminScrollPanel>
+      <AdminScrollPanel key={user._id} label={destination.label}>{children}</AdminScrollPanel>
     </AdminPageLayout>
   );
 }

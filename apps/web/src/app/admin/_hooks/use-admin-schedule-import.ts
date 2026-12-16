@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { useAction, useQuery } from '@/lib/convex-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAction, useConvex } from '@/lib/convex-react';
+import { readStudentRoster } from '~/apps/shared/student-roster-export';
 import { api } from '~/apps/convex/src/_generated/api';
 import { useToast } from '@/hooks/use-toast';
 import { downloadCsv } from '../_lib/admin-utils';
@@ -38,7 +39,9 @@ export function useAdminScheduleImport() {
   const [isExporting, setIsExporting] = useState(false);
   const importStudents = useAction(api.users.admin.importStudents);
   const updateStudents = useAction(api.users.admin.updateStudents);
-  const exportRows = useQuery(api.users.admin.exportStudents, {});
+  const convex = useConvex();
+  const exportRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => exportRequest.current?.abort(), []);
 
   const importStudentsMutation = {
     isPending: isImporting,
@@ -116,32 +119,49 @@ export function useAdminScheduleImport() {
 
   const exportStudentsMutation = {
     isPending: isExporting,
-    mutate: () => {
-      if (exportRows === undefined || isExporting) return;
+    mutate: async () => {
+      if (exportRequest.current) return;
+      const request = new AbortController();
+      exportRequest.current = request;
       setIsExporting(true);
-      downloadCsv(
-        'students.csv',
-        exportRows.map((student) => [
-          student.firstName,
-          student.lastName,
-          student.uniqueId,
-          student.email,
-          student.gradeLevel ?? '',
-          student.major ?? '',
-          student.minor ?? '',
-        ]),
-        [
-          'first_name',
-          'last_name',
-          'student_id',
-          'email',
-          'grade_level',
-          'major_pathway',
-          'minor_pathway',
-        ],
-      );
-      toast({ title: 'Student CSV exported' });
-      setIsExporting(false);
+      try {
+        const exportRows = await readStudentRoster(
+          (args) => convex.query(api.users.admin.exportStudentsPage, args),
+          request.signal,
+        );
+        if (request.signal.aborted) return;
+        downloadCsv(
+          'students.csv',
+          exportRows.map((student) => [
+            student.firstName,
+            student.lastName,
+            student.uniqueId,
+            student.email,
+            student.gradeLevel ?? '',
+            student.major ?? '',
+            student.minor ?? '',
+          ]),
+          [
+            'first_name',
+            'last_name',
+            'student_id',
+            'email',
+            'grade_level',
+            'major_pathway',
+            'minor_pathway',
+          ],
+        );
+        toast({ title: 'Student CSV exported' });
+      } catch (error) {
+        if (request.signal.aborted) return;
+        toast({
+          title: error instanceof Error ? error.message : 'Student CSV export failed',
+          variant: 'destructive',
+        });
+      } finally {
+        exportRequest.current = null;
+        if (!request.signal.aborted) setIsExporting(false);
+      }
     },
   };
 
@@ -179,7 +199,7 @@ export function useAdminScheduleImport() {
     isImporting: importStudentsMutation.isPending,
     onImport: () => importStudentsMutation.mutate(),
     isExporting: exportStudentsMutation.isPending,
-    canExport: exportRows !== undefined,
+    canExport: !isExporting,
     onExport: () => exportStudentsMutation.mutate(),
     lastStudentImport,
     isUpdating,

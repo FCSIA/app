@@ -58,6 +58,7 @@ same change.
 - [Azure deployment plan](architecture/azure-deployment-plan.md)
 - [Azure hosting migration](architecture/azure-hosting-migration.md)
 - [Client state ownership](architecture/client-state-ownership.md)
+- [Convex and TanStack DB view audit](architecture/convex-view-audit.md)
 
 ## Backend
 

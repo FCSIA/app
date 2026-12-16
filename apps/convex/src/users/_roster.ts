@@ -1,6 +1,6 @@
 import { stream } from "convex-helpers/server/stream";
 import type { PaginationOptions } from "convex/server";
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import schema from "../schema";
@@ -44,9 +44,7 @@ export const rosterDetailsValidator = v.object({
   flex: v.union(rosterFlexValidator, v.null()),
 });
 
-export function userRoster(ctx: QueryCtx, year: number) {
-  const range = schoolYearRange(year);
-  const [fall, spring] = semesterRanges(year);
+export function userRoster(ctx: QueryCtx, year?: number) {
   const totals = new Map<Id<"users">, ReturnType<typeof readFlex>>();
   const fridays = new Map<Id<"flexFridays">, Promise<Doc<"flexFridays"> | null>>();
 
@@ -59,9 +57,10 @@ export function userRoster(ctx: QueryCtx, year: number) {
   }
 
   async function readFlex(user: Doc<"users">) {
-    if (!isStudent(user)) return null;
+    if (year === undefined || !isStudent(user)) return null;
 
-    const rows = await flexAttendancesInRange(ctx, user._id, range, { loadFriday });
+    const [fall, spring] = semesterRanges(year);
+    const rows = await flexAttendancesInRange(ctx, user._id, schoolYearRange(year), { loadFriday });
     let earned = 0;
     let fallCredits = 0;
     let springCredits = 0;
@@ -109,7 +108,10 @@ export function userRoster(ctx: QueryCtx, year: number) {
   }
 
   return {
-    async serialize(user: Doc<"users">) {
+    async serialize(user: Doc<"users">): Promise<ReturnType<typeof toAdminUserProfile> & {
+      roster?: Infer<typeof rosterDetailsValidator>;
+    }> {
+      if (year === undefined) return toAdminUserProfile(user);
       return {
         ...toAdminUserProfile(user),
         roster: {
@@ -135,6 +137,8 @@ export function userRoster(ctx: QueryCtx, year: number) {
         return values?.length ? [{ key, values: USER_FILTERS[key].options.map((option) => option.value).filter((value) => values.includes(value)) }] : [];
       });
       const needsFlex = !!filters.flex?.length || terms.some((term) => term.field === "flex");
+      // The club sponsor picker requests a single, unhydrated page of staff.
+      const pageLimit = !year && roleGroup === "teachers" && !terms.length ? 250 : 50;
       return source.filterWith(async (user) => {
         const values: Record<Exclude<UserSearchTerm["field"], "flex">, string[]> = {
           text: [user.searchText, user.email ?? ""],
@@ -165,7 +169,7 @@ export function userRoster(ctx: QueryCtx, year: number) {
           terms.every(({ field, value, exclude }) => field !== "flex" || (exclude ? value !== progress : value === progress));
       }).paginate({
         ...pagination,
-        numItems: Math.max(1, Math.min(50, Math.floor(pagination.numItems || 1))),
+        numItems: Math.max(1, Math.min(pageLimit, Math.floor(pagination.numItems || 1))),
         maximumRowsRead: Math.min(pagination.maximumRowsRead ?? (needsFlex ? 50 : 400), needsFlex ? 50 : 400),
       });
     },

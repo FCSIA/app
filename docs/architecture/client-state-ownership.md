@@ -37,16 +37,24 @@ Convex subscriptions, draft synchronization, search, permissions, admin edit
 state, mutations, pending actions, derived schedule state, toasts, and a DOM
 ref. The maintenance problem is its breadth, not the absence of selectors.
 
-The single `pendingAction: string | null` also cannot represent independent
-operations running at the same time. Draft synchronization compares the source
-object by reference and has no explicit policy for preserving or discarding a
-dirty local draft when server data changes.
+The provider tracks pending work by command key. Drafts retain a saved base
+and compare incoming revisions, including after a date change. Conflicts
+require an explicit choice. A successful save only replaces the submitted
+draft if the user made no further edits. Convex checks the expected revision
+inside the write. See the [Convex view audit](convex-view-audit.md) for the
+original reproduction, rollout requirements and assessment of TanStack DB.
 
-A Zustand store would move the same mixed responsibilities without defining
-their ownership. First split query composition, navigation, draft editing, and
-commands. Put draft transitions in a reducer, represent pending work by keyed
-state such as `Set<string>`, and specify source-change/reset behavior. Profile
-consumer renders afterward; hook count alone is not adoption evidence.
+The remaining refactoring opportunity is to isolate draft transitions from
+query composition, navigation and commands. Preserve the existing conflict
+and in-flight edit tests when splitting these responsibilities. Profile
+consumer renders before adding a store.
+
+### Mobile snapshots
+
+A verified viewer scopes the shared navigation cache and the mobile offline
+reader. Only the offline reader persists selected query results. It validates
+the account, schema, school date and age, and treats live absence as authoritative.
+Administrative commands and generated credentials stay outside this cache.
 
 ### Mobile chat attachments
 
@@ -121,8 +129,8 @@ state, or requires more adapter code than the workflow it replaces.
 
 The current pilot is library-free:
 
-1. Extract schedule draft and keyed-pending transitions into a reducer with
-   reset/conflict tests.
+1. Use the schedule reset and conflict tests to guide a smaller draft reducer
+   if the provider needs another state transition.
 2. Extract attachment item transitions and test cancellation, late finalize,
    removal, abandonment, and cleanup.
 3. Model navigation-loading transitions with a reducer or pure function and

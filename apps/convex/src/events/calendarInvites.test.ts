@@ -107,3 +107,54 @@ describe("external calendar range and privacy", () => {
     expect(updated.find((entry) => entry.title === "Changed to timed")).not.toHaveProperty("allDay");
   });
 });
+
+describe("indexed calendar overlap", () => {
+  it("excludes 1,001 future starts before the cap and rejects a genuinely dense month", async () => {
+    const { t, recipient } = await fixture();
+    for (let j = 0; j <= 1000; j += 200) {
+      await t.run(async ctx => {
+        for (let i = j; i < Math.min(1001, j + 200); i++) {
+          await ctx.db.insert("calendarEntries", {
+            title: "Future", source: "SCHOOL", startAt: 10000 + i, endAt: 20000 + i,
+            ...(i % 2 ? { shortSpan: true } : {}), createdAt: 1, tags: [],
+          });
+        }
+      });
+    }
+    const viewer = t.withIdentity({ subject: recipient });
+    const range = { startDate: 0, endDate: 10, sources: ["SCHOOL"] };
+    await expect(viewer.query(api.events.calendar.list, range)).resolves.toEqual([]);
+    await expect(viewer.query(api.events.calendar.list, { ...range, endDate: 12000 })).rejects.toThrow(/too many entries/);
+  });
+
+  it("filters dated and legacy invites by the reminder and updates accepted ranges on a move", async () => {
+    const { t, sender, recipient, entry } = await fixture();
+    const viewer = t.withIdentity({ subject: recipient });
+    const owner = t.withIdentity({ subject: sender });
+    await owner.mutation(api.events.calendar.inviteFriends, { entryId: entry, friendIds: [recipient] });
+    const [pending] = await viewer.query(api.events.calendar.listPendingInvites, {});
+    await viewer.mutation(api.events.calendar.respondToInvite, { inviteId: pending._id, accept: true });
+    for (let j = 0; j <= 1000; j += 200) {
+      await t.run(async ctx => {
+        for (let i = j; i < Math.min(1001, j + 200); i++) {
+          const startAt = 100000 + i;
+          const calendarEntryId = await ctx.db.insert("calendarEntries", {
+            title: "Outside", source: "PERSONAL", createdById: sender, startAt, tags: [], createdAt: 0,
+          });
+          await ctx.db.insert("calendarInvites", {
+            calendarEntryId, recipientId: recipient, senderId: sender, status: "ACCEPTED", createdAt: i,
+            ...(i % 2 ? { shortSpan: true, startAt } : {}),
+          });
+        }
+      });
+    }
+    const range = { startDate: 0, endDate: 2000, sources: ["PERSONAL"] };
+    await expect(viewer.query(api.events.calendar.list, range)).resolves.toMatchObject([{ _id: entry }]);
+    await owner.mutation(api.events.calendar.reschedule, { entryId: entry, expectedStartAt: 1000, startAt: 3500 });
+    await expect(viewer.query(api.events.calendar.list, range)).resolves.toEqual([]);
+    await expect(viewer.query(api.events.calendar.list, { ...range, startDate: 3500, endDate: 4000 })).resolves.toMatchObject([{ _id: entry }]);
+    await owner.mutation(api.events.calendar.update, { entryId: entry, title: "Long", startAt: -500000000, endAt: 5000 });
+    await expect(viewer.query(api.events.calendar.list, range)).resolves.toMatchObject([{ title: "Long" }]);
+    await expect(viewer.query(api.events.calendar.list, { ...range, startDate: 5000, endDate: 6000 })).resolves.toEqual([]);
+  });
+});

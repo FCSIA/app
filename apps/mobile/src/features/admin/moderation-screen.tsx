@@ -1,9 +1,9 @@
 import { errorMessage } from "@/lib/errors";
 import { isStaff } from "~/apps/shared/roles";
 import { displayName } from '~/apps/shared/user-name';
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Alert, View } from "react-native";
-import { useMutation, useQuery } from "@/lib/convex-react";
+import { useMutation, useStreamPaginatedQuery, useQuery, useTransientQuery } from "@/lib/convex-react";
 import type { FunctionReturnType } from "convex/server";
 import { Flag, Plus, ShieldAlert, Trash2 } from "lucide-react-native";
 import { Screen } from "@/components/screen";
@@ -27,7 +27,7 @@ import { radii, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 import type { Id } from "~/apps/convex/src/_generated/dataModel";
 
-type Report = FunctionReturnType<typeof api.moderation.reports.list>[number];
+type Report = FunctionReturnType<typeof api.moderation.reports.listPage>["page"][number];
 type ReportStatus = Report["status"];
 
 const statuses = [
@@ -41,10 +41,16 @@ export function ModerationScreen() {
   const [selectedId, setSelectedId] = useState<Id<"moderationReports"> | null>(null);
   const [reviewNote, setReviewNote] = useState("");
   const [updatingId, setUpdatingId] = useState<Id<"moderationReports"> | null>(null);
-  const reports = useQuery(api.moderation.reports.list, { status });
+  const reviewPending = useRef(false);
+  const actor = useLiveCurrentUser();
+  const { results: reports, status: queueStatus, loadMore } = useStreamPaginatedQuery(
+    api.moderation.reports.listPage, { status }, { initialNumItems: 25 },
+  );
   const updateReport = useMutation(api.moderation.reports.update);
   const { showToast } = useToast();
-  const selectedReport = reports?.find((report) => report._id === selectedId) ?? null;
+  const selectedReport = useTransientQuery(api.moderation.reports.getReport, selectedId ? { reportId: selectedId } : "skip");
+  const canReview = isStaff(actor) && selectedReport?.status === "PENDING";
+  const hasMore = queueStatus === "CanLoadMore" || queueStatus === "LoadingMore";
 
   function openReport(report: Report) {
     setSelectedId(report._id);
@@ -58,12 +64,14 @@ export function ModerationScreen() {
   }
 
   async function submitReview(nextStatus: Extract<ReportStatus, "RESOLVED" | "DISMISSED">) {
-    if (!selectedReport || !reviewNote.trim() || updatingId) return;
+    if (!selectedReport || !canReview || !reviewNote.trim() || reviewPending.current) return;
+    reviewPending.current = true;
     setUpdatingId(selectedReport._id);
     try {
       await updateReport({
         reportId: selectedReport._id,
         status: nextStatus,
+        expectedStatus: selectedReport.status,
         reviewNote: reviewNote.trim(),
       });
       showToast({
@@ -79,6 +87,7 @@ export function ModerationScreen() {
         tone: "warning",
       });
     } finally {
+      reviewPending.current = false;
       setUpdatingId(null);
     }
   }
@@ -100,22 +109,30 @@ export function ModerationScreen() {
       <SegmentedControl segments={statuses} value={status} onChange={setStatus} />
 
       <Section title="Reports">
-        {reports === undefined ? (
+        {queueStatus === "LoadingFirstPage" ? (
           <SkeletonList count={4} />
         ) : reports.length === 0 ? (
           <Empty
             icon={Flag}
-            title={`No ${status.toLowerCase()} reports`}
-            body={status === "PENDING" ? "The review queue is clear." : undefined}
+            title={hasMore ? "More reports are available" : `No ${status.toLowerCase()} reports`}
+            body={!hasMore && status === "PENDING" ? "The review queue is clear." : undefined}
           />
         ) : (
           <ReportList reports={reports} onOpen={openReport} />
         )}
+        {hasMore ? (
+          <Button
+            title="Load more reports"
+            variant="secondary"
+            loading={queueStatus === "LoadingMore"}
+            onPress={() => loadMore(25)}
+          />
+        ) : null}
       </Section>
 
       <KeywordRules />
 
-      <Sheet open={!!selectedReport} onClose={closeReport} title="Review report" snapPoints={["72%", "90%"]}>
+      <Sheet open={selectedId !== null} onClose={closeReport} title="Review report" snapPoints={["72%", "90%"]}>
         {selectedReport ? (
           <>
             <View style={{ gap: spacing.sm }}>
@@ -133,7 +150,7 @@ export function ModerationScreen() {
               <Txt variant="label">Review note</Txt>
               <TextField
                 accessibilityLabel="Review note"
-                editable={!updatingId && selectedReport.status === "PENDING"}
+                editable={!updatingId && canReview}
                 multiline
                 numberOfLines={4}
                 placeholder="Record what you reviewed and why"
@@ -141,14 +158,14 @@ export function ModerationScreen() {
                 onChangeText={setReviewNote}
                 style={{ minHeight: 104 }}
               />
-              {selectedReport.status === "PENDING" ? (
+              {canReview ? (
                 <Txt variant="caption" tone={reviewNote.trim() ? "muted" : "destructive"}>
                   A note is required before closing a report.
                 </Txt>
               ) : null}
             </View>
 
-            {selectedReport.status === "PENDING" ? (
+            {canReview ? (
               <View style={{ flexDirection: "row", gap: spacing.sm }}>
                 <Button
                   title="Resolve"
@@ -165,12 +182,14 @@ export function ModerationScreen() {
                   onPress={confirmDismiss}
                 />
               </View>
-            ) : (
+            ) : selectedReport.reviewedAt ? (
               <Txt variant="caption" tone="muted">
                 Reviewed {formatDateTime(selectedReport.reviewedAt)}
               </Txt>
-            )}
+            ) : null}
           </>
+        ) : selectedId ? (
+          <Txt tone="muted">{selectedReport === null ? "Report unavailable." : "Loading report…"}</Txt>
         ) : null}
       </Sheet>
     </Screen>

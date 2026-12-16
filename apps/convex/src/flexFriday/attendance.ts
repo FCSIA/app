@@ -144,24 +144,28 @@ export const markAttendance = mutation({
       )
       .first();
 
+    // A correction keeps the original Friday even if the workshop's first
+    // linked session has changed since the student was marked.
+    const friday = await ctx.db.get(existingAttendance?.flexFridayId ?? session.flexFridayId);
+    if (!friday) throw new ConvexError("Flex Friday not found");
+    const now = Date.now();
+    const mark = {
+      fridayDate: friday.date,
+      status: args.status,
+      markedById: user._id,
+      markedAt: now,
+      updatedAt: now,
+    };
     let attendanceId;
     if (existingAttendance) {
-      await ctx.db.patch(existingAttendance._id, {
-        status: args.status,
-        markedById: user._id,
-        markedAt: Date.now(),
-        updatedAt: Date.now(),
-      });
+      await ctx.db.patch(existingAttendance._id, mark);
       attendanceId = existingAttendance._id;
     } else {
       attendanceId = await ctx.db.insert("flexAttendances", {
         workshopId: args.workshopId,
         studentId: args.studentId,
-        flexFridayId: session.flexFridayId,
-        status: args.status,
-        markedById: user._id,
-        markedAt: Date.now(),
-        updatedAt: Date.now(),
+        flexFridayId: friday._id,
+        ...mark,
       });
     }
 

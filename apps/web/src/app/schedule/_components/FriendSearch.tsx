@@ -20,7 +20,7 @@ export function FriendSearch({ autoFocus = false }: { autoFocus?: boolean }) {
     deferredSearch,
     isSearching,
     normalizedDeferredSearch,
-    pendingAction,
+    pendingActions,
     runScheduleAction,
     search,
     searchIsDeferred,
@@ -81,7 +81,7 @@ export function FriendSearch({ autoFocus = false }: { autoFocus?: boolean }) {
                   <Button
                     size="sm"
                     variant="secondary"
-                    loading={pendingAction === acceptKey}
+                    loading={pendingActions.has(acceptKey)}
                     onClick={() =>
                       void runScheduleAction(
                         acceptKey,
@@ -97,7 +97,7 @@ export function FriendSearch({ autoFocus = false }: { autoFocus?: boolean }) {
                     size="sm"
                     variant="ghost"
                     leadingIcon={UserPlus}
-                    loading={pendingAction === sendKey}
+                    loading={pendingActions.has(sendKey)}
                     onClick={() =>
                       void runScheduleAction(
                         sendKey,

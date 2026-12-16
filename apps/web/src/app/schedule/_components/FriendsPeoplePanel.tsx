@@ -202,7 +202,7 @@ function PersonRow({
   onCompare: () => void;
   onRemoveFriend: () => void;
 }) {
-  const { pendingAction, runScheduleAction } =
+  const { pendingActions, runScheduleAction } =
     useScheduleWorkspace();
   const removeMember = useMutation(api.schedule.groups.removeMember);
   const removeKey = `friend-remove:${friend.user._id}`;
@@ -242,8 +242,8 @@ function PersonRow({
                 size="icon-sm"
                 aria-label={`Options for ${greetingName(friend.user)}`}
                 loading={
-                  pendingAction === removeKey ||
-                  pendingAction === groupRemoveKey
+                  pendingActions.has(removeKey) ||
+                  pendingActions.has(groupRemoveKey)
                 }
               >
                 <Ellipsis />
@@ -296,7 +296,7 @@ function AddToGroup({
 }) {
   const eligible = useQuery(api.schedule.groups.listEligibleFriends, {});
   const addMember = useMutation(api.schedule.groups.addMember);
-  const { pendingAction, runScheduleAction } = useScheduleWorkspace();
+  const { pendingActions, runScheduleAction } = useScheduleWorkspace();
   const memberIds = new Set(members.map((member) => member.user._id));
   const available = (eligible ?? []).filter(
     (friend) => !memberIds.has(friend._id),
@@ -325,7 +325,7 @@ function AddToGroup({
                     )
                   }
                   label={`Add ${displayName(friend)}`}
-                  disabled={pendingAction === key}
+                  disabled={pendingActions.has(key)}
                   className="min-h-11"
                 >
                   <UserAvatar person={friend} size={24} />

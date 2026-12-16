@@ -53,6 +53,7 @@ export async function moderatePreferredName(
     submitterId: user._id,
     reportedUserId: user._id,
     contentType: "PREFERRED_NAME",
+    queue: "MODERATION",
     contentId: user._id,
     reason: `Automated: Preferred name filtered for language. Submitted name: “${preferredName}”.`,
     status: "PENDING",

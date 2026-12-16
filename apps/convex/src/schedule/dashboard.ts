@@ -4,6 +4,7 @@ import { query, mutation } from "../_generated/server";
 import { getCurrentAppUser, getMaybeCurrentAppUser } from "../../lib/currentUser";
 import {
   serializeScheduleForUser,
+  scheduleRevision,
   serializeBlock,
   serializeUser,
   studentVisibility,
@@ -175,6 +176,7 @@ export const getDay = query({
 
 export const save = mutation({
   args: {
+    expectedRevision: v.union(v.string(), v.null()),
     isPublic: v.boolean(),
     lunchPeriod: v.optional(scheduleLunchPeriodValidator),
     entries: v.array(scheduleEntryInputValidator),
@@ -184,12 +186,14 @@ export const save = mutation({
     const user = await getCurrentAppUser(ctx);
     requireStudentUser(user);
     const entries = normalizeScheduleEntries(args.entries);
-    const now = Date.now();
-
     const existing = await ctx.db
       .query("studentSchedules")
       .withIndex("by_userId", (q) => q.eq("userId", user._id))
       .unique();
+    if (args.expectedRevision !== (existing ? scheduleRevision(existing) : null)) {
+      throw new ConvexError("Your saved schedule changed. Review the latest schedule before saving again.");
+    }
+    const now = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
     const lunchPeriod =
       args.lunchPeriod ??
       existing?.lunchPeriod ??

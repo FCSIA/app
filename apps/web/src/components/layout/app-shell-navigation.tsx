@@ -183,9 +183,9 @@ function AppShellDesktopNavigation(props: AppShellNavigationProps & {
   return (
     <Sidebar variant="inset" role="navigation" aria-label="Primary navigation" className="z-40">
       <SidebarHeader>
-        <Link href="/" aria-label="IA App home" className="flex min-h-8 min-w-0 items-center gap-2 px-2">
+        <Link href="/" aria-label="IA home" className="flex min-h-8 min-w-0 items-center gap-2 px-2">
           <IaOrbitMark alt="" width={16} height={16} className="size-4 shrink-0" />
-          <span className="truncate text-sm font-semibold">IA App</span>
+          <span className="truncate text-sm font-semibold">IA</span>
         </Link>
         <SidebarMenu>
           <SidebarMenuItem>

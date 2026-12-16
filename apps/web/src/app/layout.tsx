@@ -9,7 +9,7 @@ import { ServiceWorkerRegistrar } from '@/components/pwa/service-worker-registra
 const workSans = Work_Sans({ subsets: ['latin'], variable: '--font-work-sans' });
 
 export const metadata: Metadata = {
-  title: 'IA App',
+  title: 'Dashboard',
   description: 'School communication and operations platform',
   manifest: '/manifest.json',
   icons: {

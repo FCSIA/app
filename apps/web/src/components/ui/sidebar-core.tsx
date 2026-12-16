@@ -736,14 +736,16 @@ const SidebarShell = forwardRef<HTMLDivElement, SidebarShellProps>(
     }, [dragFlip]);
     useEffect(() => {
       if (!pinFromPeekHold) return;
-      const id = setTimeout(() => setPinFromPeekHold(false), exitFallbackMs(spring.slow));
+      const id = setTimeout(() => setPinFromPeekHold(false), exitFallbackMs(spring.moderate));
       return () => clearTimeout(id);
     }, [pinFromPeekHold]);
     const pinnedFromPeek = pinFromPeekHold;
     const isClient = useIsClient();
     // Below the drawer breakpoint the rail also gives its width back, on the
-    // same exit tween as the CSS dissolve (slow.exit = 160ms), so the inset
-    // slides into the space instead of snapping when display:none lands.
+    // same exit tween as the CSS dissolve, so the inset slides into the space
+    // instead of snapping when display:none lands. Use the critically damped
+    // moderate spring (bounce: 0) so the flex sibling inset never overshoots
+    // or bounces the document scrollbar during open/close.
     const shown = open && !isMobile;
     const widthTransition = reduceMotion
       ? { duration: 0 }
@@ -754,8 +756,8 @@ const SidebarShell = forwardRef<HTMLDivElement, SidebarShellProps>(
             : spring.moderate.exit
           : { duration: 0 }
         : shown
-          ? spring.slow
-          : spring.slow.exit;
+          ? spring.moderate
+          : spring.moderate.exit;
 
     return (
       <motion.div
@@ -1231,7 +1233,7 @@ const SidebarInset = forwardRef<HTMLElement, SidebarInsetProps>(
         className={cn(
           "relative flex min-h-0 w-full min-w-0 flex-1 flex-col bg-background",
           insetClasses?.frame,
-          "transition-[margin] duration-80",
+          "transition-[margin] duration-150 ease-out",
           shape.bgRadius >= 20 ? insetClasses?.round : insetClasses?.soft,
           className
         )}

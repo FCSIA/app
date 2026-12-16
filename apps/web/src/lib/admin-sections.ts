@@ -84,3 +84,9 @@ export function adminSectionHref(section: AdminSectionId, params?: URLSearchPara
   const query = params?.toString();
   return `/admin/${section}${query ? `?${query}` : ''}`;
 }
+
+export function adminSectionLabel(requested: string | null | undefined): string | undefined {
+  if (!requested) return undefined;
+  const wanted = LEGACY_SECTION_IDS.get(requested) ?? requested;
+  return ADMIN_SECTIONS.find((section) => section.id === wanted)?.label;
+}

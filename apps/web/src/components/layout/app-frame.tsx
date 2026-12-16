@@ -38,6 +38,7 @@ import { ImpersonationBanner } from "@/components/auth/impersonation-banner";
 import { Onboarding } from "@/components/onboarding/onboarding";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { getFixedBottomViewportOffset } from "@/components/layout/visual-viewport";
+import { routeDocumentTitle } from "@/components/layout/route-title";
 import { cn } from "@/lib/utils";
 
 const SHELLLESS_ROUTES = new Set(["/login", "/logout", "/change-password", "/wrapped", "/device"]);
@@ -52,6 +53,12 @@ export function AppFrame({ children, defaultSidebarOpen }: {
 }) {
   const pathname = usePathname() ?? "/";
   const isFramedPage = !SHELLLESS_ROUTES.has(pathname);
+
+  useEffect(() => {
+    if (isFramedPage || pathname === "/device") return;
+    document.title = routeDocumentTitle(pathname);
+  }, [isFramedPage, pathname]);
+
   return isFramedPage ? (
     <PersistentAppFrame defaultSidebarOpen={defaultSidebarOpen}>{children}</PersistentAppFrame>
   ) : children;
@@ -93,6 +100,10 @@ function PersistentAppFrame({ children, defaultSidebarOpen }: {
   }, []);
   const openGlobalSearch = useCallback(() => setCommandOpen(true), []);
   const actions = useMemo(() => ({ register, unregister, openGlobalSearch }), [register, unregister, openGlobalSearch]);
+
+  useEffect(() => {
+    document.title = routeDocumentTitle(safePathname, routeConfig?.activeHref);
+  }, [safePathname, routeConfig?.activeHref]);
 
   useEffect(() => {
     const onOpenGlobalSearch = () => setCommandOpen(true);
@@ -239,7 +250,7 @@ function PersistentAppFrame({ children, defaultSidebarOpen }: {
             "app-root flex w-full bg-background",
             usesVisualViewport
               ? "fixed inset-x-0 top-0 h-[var(--app-visual-viewport-height,100dvh)] min-h-0 overflow-hidden overscroll-y-none"
-              : "min-h-[100dvh]",
+              : "min-h-[100dvh] overflow-x-clip",
           )}
         >
           <AppShellDesktopNavigation {...navigationProps} commandHint={commandHint} />

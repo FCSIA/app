@@ -2,6 +2,24 @@
   "channel": "alpha",
   "releases": [
     {
+      "version": "0.8.54",
+      "date": "2026-12-16",
+      "commit": "743ff12a",
+      "changes": [
+        {
+          "category": "Improved",
+          "scope": "views",
+          "summary": "Your schedule starts private and keeps your edits when another session changes it, and you can keep searching courses and notifications even if the first page has no matches.",
+          "commit": "0f118897"
+        },
+        {
+          "category": "Security",
+          "summary": "Patch semver in both dependency trees.",
+          "commit": "743ff12a"
+        }
+      ]
+    },
+    {
       "version": "0.8.53",
       "date": "2026-12-13",
       "commit": "7980baf2",

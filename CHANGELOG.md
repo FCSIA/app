@@ -12,6 +12,16 @@ capability bumps the minor version, and a fix-only release bumps the patch.
 Entries marked **Internal** are tooling, dependency, and documentation work. They
 are recorded here for maintainers and hidden from the in-app devlog.
 
+## v0.8.54 — 2026-12-16 (alpha)
+
+### Improved
+
+- **views** — Your schedule starts private and keeps your edits when another session changes it, and you can keep searching courses and notifications even if the first page has no matches. ([`0f118897`](https://github.com/FCSIA/ia-app/commit/0f118897))
+
+### Security
+
+- Patch semver in both dependency trees. ([`743ff12a`](https://github.com/FCSIA/ia-app/commit/743ff12a))
+
 ## v0.8.53 — 2026-12-13 (alpha)
 
 ### Improved

@@ -9,6 +9,7 @@ import type { QueryCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import type { AppRole } from "../../../shared/roles";
 import { schoolDayBounds } from "../../../shared/school-time";
+import { PRESENCE_HEARTBEAT_INTERVAL_MS } from "../../../shared/limits";
 import { insertUser } from "../../test/fixtures";
 
 vi.mock("../../lib/currentUser", async (original) =>
@@ -90,6 +91,34 @@ describe("presence", () => {
     expect(await bob.query(api.presence.status.clubStatuses, { clubId })).toEqual([]);
   });
 
+  test("the worker watchdog trails the next presence expiry", async () => {
+    const { t, clubId, alice, bob } = await fixture();
+    const scheduled = vi.spyOn(globalThis, "setTimeout");
+    try {
+      await alice.mutation(api.presence.status.heartbeat, {
+        sessionId: "alice-tab",
+        platform: "desktop",
+      });
+      const firstRunDelayMs = 1_000;
+      const timeoutMs = PRESENCE_HEARTBEAT_INTERVAL_MS * 2.5;
+      const watchdogLagMs = 60_000;
+      scheduled.mockClear();
+      await vi.advanceTimersByTimeAsync(firstRunDelayMs);
+      await t.finishInProgressScheduledFunctions();
+
+      const delays = scheduled.mock.calls.map(([, delay]) => delay);
+      expect(delays).toContain(timeoutMs - firstRunDelayMs);
+      expect(delays).toContain(timeoutMs + watchdogLagMs - firstRunDelayMs);
+      expect(await bob.query(api.presence.status.clubStatuses, { clubId })).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(timeoutMs - firstRunDelayMs);
+      await t.finishInProgressScheduledFunctions();
+      expect(await bob.query(api.presence.status.clubStatuses, { clubId })).toEqual([]);
+    } finally {
+      scheduled.mockRestore();
+    }
+  });
+
   test("heartbeats leave one anonymous mark per person per hour", async () => {
     const { t, alice } = await fixture();
 
@@ -99,6 +128,18 @@ describe("presence", () => {
     const marks = await t.run((ctx) => ctx.db.query("activityMarks").collect());
     expect(marks).toHaveLength(1);
     expect(marks[0]).not.toHaveProperty("userId");
+  });
+
+  test("a rejected presence session rolls back activity", async () => {
+    const { t, alice, bob } = await fixture();
+    await alice.mutation(api.presence.status.heartbeat, { sessionId: "tab", platform: "ios" });
+
+    await expect(
+      bob.mutation(api.presence.status.heartbeat, { sessionId: "tab", platform: "ios" }),
+    ).rejects.toThrow(/sessionId .* must be unique/);
+
+    const marks = await t.run((ctx) => ctx.db.query("activityMarks").collect());
+    expect(marks).toHaveLength(1);
   });
 
   test("heartbeats need a signed-in user", async () => {

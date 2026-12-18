@@ -1,6 +1,6 @@
 import { stream } from "convex-helpers/server/stream";
 import type { PaginationOptions } from "convex/server";
-import { v, type Infer } from "convex/values";
+import { compareValues, v, type Infer } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import schema from "../schema";
@@ -14,6 +14,14 @@ import { isStudent } from "../../../shared/roles";
 import { schoolYearRange } from "../../../shared/school-time";
 import { nameSearchValues } from "../../../shared/user-name";
 import { toAdminUserProfile, type UserRoleGroup } from "./_lib";
+import { rosterSearchToken } from "./_rosterSearch";
+
+const roleGroupField = {
+  students: "isStudent",
+  teachers: "isTeacherStaff",
+  "student-admin": "isStudentAdmin",
+  other: "isOtherRole",
+} as const;
 
 export const rosterFilterValidator = v.object({
   grade: v.optional(v.array(v.string())),
@@ -124,14 +132,7 @@ export function userRoster(ctx: QueryCtx, year?: number) {
       };
     },
 
-    page(roleGroup: UserRoleGroup, filters: UserFilters, terms: UserSearchTerm[], pagination: PaginationOptions) {
-      const users = stream(ctx.db, schema).query("users");
-      const source =
-        roleGroup === "students" ? users.withIndex("by_isStudent_and_lastName_and_firstName", (q) => q.eq("isStudent", true)) :
-        roleGroup === "teachers" ? users.withIndex("by_isTeacherStaff_and_lastName_and_firstName", (q) => q.eq("isTeacherStaff", true)) :
-        roleGroup === "student-admin" ? users.withIndex("by_isStudentAdmin_and_lastName_and_firstName", (q) => q.eq("isStudentAdmin", true)) :
-        roleGroup === "other" ? users.withIndex("by_isOtherRole_and_lastName_and_firstName", (q) => q.eq("isOtherRole", true)) :
-        users.withIndex("by_lastName_and_firstName");
+    async page(roleGroup: UserRoleGroup, filters: UserFilters, terms: UserSearchTerm[], pagination: PaginationOptions) {
       const selected = USER_FILTER_KEYS.flatMap((key) => {
         const values = filters[key];
         return values?.length ? [{ key, values: USER_FILTERS[key].options.map((option) => option.value).filter((value) => values.includes(value)) }] : [];
@@ -139,7 +140,9 @@ export function userRoster(ctx: QueryCtx, year?: number) {
       const needsFlex = !!filters.flex?.length || terms.some((term) => term.field === "flex");
       // The club sponsor picker requests a single, unhydrated page of staff.
       const pageLimit = !year && roleGroup === "teachers" && !terms.length ? 250 : 50;
-      return source.filterWith(async (user) => {
+      const numItems = Math.max(1, Math.min(pageLimit, Math.floor(pagination.numItems || 1)));
+      const maximumRowsRead = Math.min(pagination.maximumRowsRead ?? (needsFlex ? 50 : 400), needsFlex ? 50 : 400);
+      async function matches(user: Doc<"users">) {
         const values: Record<Exclude<UserSearchTerm["field"], "flex">, string[]> = {
           text: [user.searchText, user.email ?? ""],
           name: nameSearchValues(user),
@@ -167,11 +170,61 @@ export function userRoster(ctx: QueryCtx, year?: number) {
         const progress = !flex ? null : flex.remaining === 0 ? "complete" : flex.earned === 0 ? "none" : "in-progress";
         return (!filters.flex?.length || (progress !== null && filters.flex.includes(progress))) &&
           terms.every(({ field, value, exclude }) => field !== "flex" || (exclude ? value !== progress : value === progress));
-      }).paginate({
-        ...pagination,
-        numItems: Math.max(1, Math.min(pageLimit, Math.floor(pagination.numItems || 1))),
-        maximumRowsRead: Math.min(pagination.maximumRowsRead ?? (needsFlex ? 50 : 400), needsFlex ? 50 : 400),
-      });
+      }
+
+      async function completeIndexedPage() {
+        // Pages already pinned by a client must use the original index range.
+        if (pagination.cursor !== null || pagination.endCursor != null ||
+            pagination.maximumBytesRead !== undefined || pagination.maximumRowsRead !== undefined) return;
+
+        // A common given name shouldn't force a scan when the surname is selective.
+        let fragment = "";
+        for (const { field, value, exclude } of terms) {
+          if (exclude || value.length < fragment.length) continue;
+          if (field === "text" || field === "name" || field === "id" || field === "email") {
+            fragment = value;
+          }
+        }
+        const token = rosterSearchToken(fragment);
+        if (token === undefined) return;
+
+        const missingProjection = await ctx.db.query("users")
+          .withIndex("by_rosterSearchId", (q) => q.eq("rosterSearchId", undefined))
+          .first();
+        if (missingProjection) return;
+
+        const candidateLimit = needsFlex ? Math.min(20, numItems) : 60;
+        const candidates = await ctx.db.query("rosterSearch")
+          .withSearchIndex("search_tokens", (q) => q.search("tokens", token))
+          .take(candidateLimit + 1);
+        if (candidates.length > candidateLimit) return;
+
+        const users = await Promise.all(candidates.map(async (candidate) => {
+          const user = await ctx.db.get(candidate.userId);
+          return user?.rosterSearchId === candidate._id ? user : null;
+        }));
+        const page: Doc<"users">[] = [];
+        for (const user of users) {
+          if (!user || (roleGroup !== "all" && !user[roleGroupField[roleGroup]])) continue;
+          if (await matches(user)) page.push(user);
+          if (page.length > numItems) return;
+        }
+        // Complete narrow results can use the index with no special cursor.
+        const key = (user: Doc<"users">) => [user.lastName, user.firstName, user._creationTime, user._id];
+        return { page: page.sort((left, right) => compareValues(key(left), key(right))), isDone: true, continueCursor: "" };
+      }
+
+      const indexed = await completeIndexedPage();
+      if (indexed) return indexed;
+
+      const users = stream(ctx.db, schema).query("users");
+      const source =
+        roleGroup === "students" ? users.withIndex("by_isStudent_and_lastName_and_firstName", (q) => q.eq("isStudent", true)) :
+        roleGroup === "teachers" ? users.withIndex("by_isTeacherStaff_and_lastName_and_firstName", (q) => q.eq("isTeacherStaff", true)) :
+        roleGroup === "student-admin" ? users.withIndex("by_isStudentAdmin_and_lastName_and_firstName", (q) => q.eq("isStudentAdmin", true)) :
+        roleGroup === "other" ? users.withIndex("by_isOtherRole_and_lastName_and_firstName", (q) => q.eq("isOtherRole", true)) :
+        users.withIndex("by_lastName_and_firstName");
+      return source.filterWith(matches).paginate({ ...pagination, numItems, maximumRowsRead });
     },
   };
 }

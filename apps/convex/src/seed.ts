@@ -481,6 +481,7 @@ export const run = internalMutation({
           .withIndex('by_userId', q => q.eq('userId', user._id)).unique();
         if (onboarding) await ctx.db.delete(onboarding._id);
         await incrementUserCounts(ctx, user, -1);
+        if (user.rosterSearchId) await ctx.db.delete(user.rosterSearchId);
         await ctx.db.delete(user._id);
       }
       if (usersToDelete.length > 0) {

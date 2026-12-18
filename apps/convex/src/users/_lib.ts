@@ -20,6 +20,7 @@ import { schema } from "../schema";
 import type { Pathway } from "../validators";
 import { ONBOARDING_VERSION } from '../../../shared/onboarding';
 import { MIN_PASSWORD_LENGTH } from '../../../shared/limits';
+import { syncRosterSearch } from "./_rosterSearch";
 
 export const adminUserProfileValidator = schema
   .doc("users")
@@ -412,6 +413,7 @@ export async function createLinkedUser(
   if (!user) {
     throw new ConvexError("Failed to create user.");
   }
+  await syncRosterSearch(ctx, user);
   await incrementUserCounts(ctx, user, 1);
 
   return {
@@ -459,10 +461,12 @@ export async function writeUserNames(
   names: Partial<Pick<Doc<"users">, "firstName" | "lastName" | "preferredName">>,
 ) {
   const updated = { ...user, ...names };
+  updated.searchText = searchText(updated);
   await ctx.db.patch(user._id, {
     ...names,
-    searchText: searchText(updated),
+    searchText: updated.searchText,
     updatedAt: Date.now(),
   });
+  await syncRosterSearch(ctx, updated);
   return updated;
 }

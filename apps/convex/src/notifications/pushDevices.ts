@@ -43,36 +43,43 @@ export const reportState = mutation({
     const optedOut = args.optedOut === true;
     const userAgent = args.userAgent?.slice(0, maxUserAgentLength);
 
-    const device = await ctx.db
-      .query("notificationPushDevices")
-      .withIndex("by_userId_and_deviceId", (q) =>
-        q.eq("userId", user._id).eq("deviceId", args.deviceId),
-      )
-      .unique();
-    const deviceSubscriptions = await ctx.db
-      .query("notificationPushSubscriptions")
-      .withIndex("by_userId_and_deviceId", (q) =>
-        q.eq("userId", user._id).eq("deviceId", args.deviceId),
-      )
-      .take(maxSubscriptionsPerDevice);
-    const userSubscriptions =
-      args.permission === "default" && args.platform === "ios" && args.standalone
-        ? await ctx.db
-            .query("notificationPushSubscriptions")
-            .withIndex("by_userId_and_enabled", (q) =>
-              q.eq("userId", user._id).eq("enabled", true),
-            )
-            .take(maxUserSubscriptions)
-        : [];
-
-    const evidenceAt = pushEvidenceAt({
+    const [device, deviceSubscriptions] = await Promise.all([
+      ctx.db
+        .query("notificationPushDevices")
+        .withIndex("by_userId_and_deviceId", (q) =>
+          q.eq("userId", user._id).eq("deviceId", args.deviceId),
+        )
+        .unique(),
+      ctx.db
+        .query("notificationPushSubscriptions")
+        .withIndex("by_userId_and_deviceId", (q) =>
+          q.eq("userId", user._id).eq("deviceId", args.deviceId),
+        )
+        .take(maxSubscriptionsPerDevice),
+    ]);
+    const evidence = {
       platform: args.platform,
       standalone: args.standalone,
       userAgent,
       device,
       deviceSubscriptions,
-      userSubscriptions,
-    });
+    };
+    let evidenceAt = pushEvidenceAt({ ...evidence, userSubscriptions: [] });
+    if (
+      evidenceAt === undefined &&
+      args.permission === "default" &&
+      args.platform === "ios" &&
+      args.standalone
+    ) {
+      // Endpoints on other devices can only matter when local evidence is missing.
+      const userSubscriptions = await ctx.db
+        .query("notificationPushSubscriptions")
+        .withIndex("by_userId_and_enabled", (q) =>
+          q.eq("userId", user._id).eq("enabled", true),
+        )
+        .take(maxUserSubscriptions);
+      evidenceAt = pushEvidenceAt({ ...evidence, userSubscriptions });
+    }
     const promptReenable = shouldPromptReenable({
       permission: args.permission,
       optedOut,

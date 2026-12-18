@@ -933,6 +933,7 @@ export const deleteUsers = mutation({
       const onboarding = await ctx.db.query('onboardingStates')
         .withIndex('by_userId', q => q.eq('userId', target._id)).unique();
       if (onboarding) await ctx.db.delete(onboarding._id);
+      if (target.rosterSearchId) await ctx.db.delete(target.rosterSearchId);
       await ctx.db.delete(target._id);
       await incrementUserCounts(ctx, target, -1);
       await settleSponsorApprovals(ctx, target._id);

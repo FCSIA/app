@@ -2,6 +2,7 @@ import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "../src/_generated/dataModel";
 import type { MutationCtx } from "../src/_generated/server";
 import { classifyRoles, searchText } from "../src/users/_lib";
+import { syncRosterSearch } from "../src/users/_rosterSearch";
 
 type UserRow = WithoutSystemFields<Doc<"users">>;
 
@@ -37,9 +38,12 @@ export function userRow(
   };
 }
 
-export function insertUser(
+export async function insertUser(
   ctx: Pick<MutationCtx, "db">,
   fields: Pick<UserRow, "uniqueId"> & Partial<UserRow>,
 ): Promise<Id<"users">> {
-  return ctx.db.insert("users", userRow(fields));
+  const row = userRow(fields);
+  const _id = await ctx.db.insert("users", row);
+  await syncRosterSearch(ctx, { ...row, _id });
+  return _id;
 }

@@ -1,0 +1,16 @@
+diff --git a/src/component/kick.ts b/src/component/kick.ts
+--- a/src/component/kick.ts
++++ b/src/component/kick.ts
+@@ -259,3 +259,3 @@
+   const close =
+-    state.monitorRunAtMs == null || state.monitorRunAtMs <= now + gracePeriod;
++    state.monitorRunAtMs == null || state.monitorRunAtMs <= Math.max(loopRunAtMs, now) + gracePeriod;
+   if (state.monitorId && !close) return;
+diff --git a/dist/component/kick.js b/dist/component/kick.js
+--- a/dist/component/kick.js
++++ b/dist/component/kick.js
+@@ -189,3 +189,3 @@
+     const gracePeriod = Math.min(lag / 2, MONITOR_REFRESH_WITHIN_MS);
+-    const close = state.monitorRunAtMs == null || state.monitorRunAtMs <= now + gracePeriod;
++    const close = state.monitorRunAtMs == null || state.monitorRunAtMs <= Math.max(loopRunAtMs, now) + gracePeriod;
+     if (state.monitorId && !close)

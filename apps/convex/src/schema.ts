@@ -77,6 +77,13 @@ export const schema = defineSchema({
     updatedAt: v.number(),
   }).index("by_key", ["key"]),
 
+  // Keep email-derived tokens out of the directory index used by students,
+  // and off user documents read on every authenticated request.
+  rosterSearch: defineTable({
+    userId: v.id("users"),
+    tokens: v.string(),
+  }).searchIndex("search_tokens", { searchField: "tokens" }),
+
   users: defineTable({
     // Only newly provisioned accounts are invited automatically; legacy accounts opt in.
     onboardingVersion: v.optional(v.number()),
@@ -122,9 +129,11 @@ export const schema = defineSchema({
     customBackgroundTint: v.optional(v.union(v.string(), v.null())),
     customBackgroundBlur: v.optional(v.number()),
     searchText: v.string(),
+    rosterSearchId: v.optional(v.id("rosterSearch")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
+    .index("by_rosterSearchId", ["rosterSearchId"])
     .index("by_authUserId", ["authUserId"])
     .index("by_tokenIdentifier", ["tokenIdentifier"])
     .index("by_uniqueId", ["uniqueId"])

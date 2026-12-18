@@ -45,14 +45,11 @@ export const heartbeat = mutation({
     if (args.sessionId.length === 0 || args.sessionId.length > 64) {
       throw new ConvexError("Invalid presence session.");
     }
-    const { sessionToken } = await presence.heartbeat(
-      ctx,
-      appRoom,
-      user._id,
-      args.sessionId,
-      PRESENCE_HEARTBEAT_INTERVAL_MS,
-    );
-    await recordActivity(ctx, user._id, args.platform, Date.now());
+    // Presence sessions and anonymous activity live in separate tables.
+    const [{ sessionToken }] = await Promise.all([
+      presence.heartbeat(ctx, appRoom, user._id, args.sessionId, PRESENCE_HEARTBEAT_INTERVAL_MS),
+      recordActivity(ctx, user._id, args.platform, Date.now()),
+    ]);
     return { sessionToken };
   },
 });

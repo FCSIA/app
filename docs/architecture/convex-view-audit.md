@@ -33,8 +33,17 @@ After the new fields, indexes and writers are available, run the following migra
 - [Calendar migrations](../../apps/convex/src/events/migrations.ts) include `events/migrations:backfillCalendarEntries`, `events/migrations:backfillExternalCalendarEvents` and `events/migrations:backfillCalendarInvites`. More than 2,000 unindexed accepted invitations for a recipient produces an explicit indexing error. An accepted invitation whose entry no longer exists becomes declined.
 - [Queue migration](../../apps/convex/src/moderation/reports.ts) uses `moderation/reports:backfillReportQueues` to classify old reports and populate feedback counts.
 - [Attendance migration](../../apps/convex/src/flexFriday/migrations.ts) uses `flexFriday/migrations:backfillAttendanceFridayDates` to index existing marks by the original Friday. Until it finishes, queries still read each student's undated rows. Marks with a missing Friday remain undated and do not earn credit.
+- [Roster search migration](../../apps/convex/src/users/migrations.ts) uses `users/migrations:backfillRosterSearch` to build the staff-only search index. Verify that no users are missing `rosterSearchId`. While any link is missing, searches use the original bounded scan to keep every user discoverable.
 
 [Calendar tests](../../apps/convex/src/calendar.test.ts) and [queue tests](../../apps/convex/src/moderation/reportQueues.test.ts) exercise each backfill twice against in-memory legacy fixtures and compare the visible results. Local checks do not establish completion on a shared deployment.
+
+### Search and transaction retries after v0.8.54
+
+The v0.8.54 substring fix made a rare surname near the end of a 1,000-user roster take three requests, with two empty pages. [Roster search](../../apps/convex/src/users/_roster.ts) now looks up a lowercase three- or six-character fragment in a separate index. It rechecks each match against the authorized roster filters and restores surname order. Email fragments stay out of the student directory index. Short, broad and exclusion-only searches, pinned cursors and results that need multiple pages still use the bounded scan.
+
+On an isolated local Convex backend with 1,000 synthetic users, searching for `zimmermann` returned the sole match on the first request. The roster lookup read two documents, one search row and one user. That count excludes authorization and attendance hydration. [Regression tests](../../apps/convex/src/users/roster.test.ts) cover roster sizes of 50, 450 and 1,000. [Migration tests](../../apps/convex/src/users/rosterSearch.test.ts) cover partial backfills, reruns, renames and deletion.
+
+The [Presence worker patch](../../patches/@convex-dev%252Fbatch-worker@0.2.2.patch) schedules the watchdog relative to the next worker run so an idle wait cannot put them on the same deadline. The [timer test](../../apps/convex/src/presence/presence.test.ts) checks that the watchdog trails the expiry and that the session still expires after 75 seconds. Heartbeats and device reports overlap independent work, and a report with device-local push evidence skips the account-wide endpoint lookup. Both mutations keep live session validation, so concurrent session changes can still cause transaction retries. Production retry rates require a follow-up measurement after release.
 
 ### Attendance read cost
 

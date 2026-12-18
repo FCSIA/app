@@ -33,8 +33,8 @@ function iphoneReport(overrides: Record<string, unknown> = {}) {
   };
 }
 
-async function fixture() {
-  const t = convexTest(schema, modules);
+async function fixture(transactionLimits?: { databaseQueries: number }) {
+  const t = convexTest({ schema, modules, transactionLimits });
   const userId = await t.run((ctx) =>
     insertUser(ctx, { uniqueId: "PUSH-DEVICE", firstName: "Push", lastName: "Device", roles: ["STUDENT"] }),
   );
@@ -162,6 +162,21 @@ describe("push device reporting", () => {
     expect(result).toEqual({ promptReenable: true });
     // Unclaimed rows are left for the push service to expire.
     expect((await subscriptions())[0].enabled).toBe(true);
+  });
+
+  test("local push evidence avoids reading the account's other endpoints", async () => {
+    // One account lookup and two device-scoped reads fit in this budget.
+    const { user } = await fixture({ databaseQueries: 3 });
+    await user.mutation(
+      api.notifications.pushDevices.reportState,
+      iphoneReport({ endpoint: "https://web.push.apple.com/A" }),
+    );
+    expect(
+      await user.mutation(
+        api.notifications.pushDevices.reportState,
+        iphoneReport({ permission: "default", endpoint: null }),
+      ),
+    ).toEqual({ promptReenable: true });
   });
 
   test("a deliberate opt-out is not prompted or counted as lost", async () => {

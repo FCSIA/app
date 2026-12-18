@@ -1,29 +1,31 @@
-import { distanceToPath, moveSnakePath, type Point } from "./snake-motion";
-
 export type Direction = "up" | "down" | "left" | "right";
 export type SnakeStatus = "ready" | "playing" | "paused" | "over" | "won";
 export type SnakeSnapshot = { food: number; score: number; status: SnakeStatus };
-export type SnakeGame = SnakeSnapshot & {
+export type SnakeGame = {
   width: number;
   height: number;
-  path: Point[];
+  // Head first. The body and food use the same row-major cells as the board.
+  body: number[];
+  food: number;
+  status: SnakeStatus;
   direction: Direction;
   turns: Direction[];
-  sinceTurn: number;
+  move: { to: number; elapsed: number; duration: number } | null;
 };
-const opposite: Record<Direction, Direction> = { up: "down", down: "up", left: "right", right: "left" };
-const velocity = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 
+const opposite: Record<Direction, Direction> = { up: "down", down: "up", left: "right", right: "left" };
 export const tickMs = (score: number) => Math.round(80 + 100 * Math.exp(-score / 8));
-export const snakeSnapshot = ({ food, score, status }: SnakeGame): SnakeSnapshot => ({ food, score, status });
+const scoreOf = (game: SnakeGame) => game.body.length - 3;
+
+export function snakeSnapshot(game: SnakeGame): SnakeSnapshot {
+  return { food: game.food, score: scoreOf(game), status: game.status };
+}
 
 export function createSnakeGame(width: number, height: number): SnakeGame {
-  const x = Math.floor(width / 2) + 0.5;
-  const y = Math.floor(height / 2) + 0.5;
+  const head = Math.floor(height / 2) * width + Math.floor(width / 2);
   return {
-    width, height, path: [{ x, y }, { x: x - 2, y }], direction: "right",
-    turns: [], sinceTurn: 1, food: Math.floor(y) * width + Math.floor(x) + 3,
-    score: 0, status: "ready",
+    width, height, body: [head, head - 1, head - 2], food: head + 3,
+    direction: "right", turns: [], move: null, status: "ready",
   };
 }
 
@@ -34,42 +36,56 @@ export function steerSnake(game: SnakeGame, direction: Direction) {
   game.turns.push(direction);
 }
 
-/** One authoritative movement pass. Input changes heading, never distance.
- * The first turn starts at the visible head on the next frame. Consecutive
- * turns retain a cell of clearance to keep rapid combos from folding the body.
- */
+function nextCell({ body: [head], width, height, direction }: SnakeGame) {
+  switch (direction) {
+    case "up": return head >= width ? head - width : null;
+    case "down": return head + width < width * height ? head + width : null;
+    case "left": return head % width > 0 ? head - 1 : null;
+    case "right": return head % width < width - 1 ? head + 1 : null;
+  }
+}
+
+function land(game: SnakeGame, cell: number, random: () => number) {
+  game.body.unshift(cell);
+  if (cell !== game.food) {
+    game.body.pop();
+    return;
+  }
+
+  const occupied = new Set(game.body);
+  const free = [];
+  for (let i = 0; i < game.width * game.height; i++) {
+    if (!occupied.has(i)) free.push(i);
+  }
+  if (free.length === 0) game.status = "won";
+  else game.food = free[Math.floor(random() * free.length)];
+}
+
+/** Spend elapsed time on one cell at a time. Only a cell center can start a turn. */
 export function advanceSnake(game: SnakeGame, elapsedMs: number, random = Math.random): boolean {
   if (game.status !== "playing") return false;
-  const beforeScore = game.score;
-  let remainingMs = Math.max(0, Math.min(50, elapsedMs));
-  while (remainingMs > 0.000001 && game.status === "playing") {
-    if (game.turns.length && game.sinceTurn >= 1 - 0.000001) {
-      game.direction = game.turns.shift()!;
-      game.sinceTurn = 0;
+  const length = game.body.length;
+  let remaining = Math.min(50, elapsedMs);
+  while (remaining > 0 && game.status === "playing") {
+    if (!game.move) {
+      game.direction = game.turns.shift() ?? game.direction;
+      const to = nextCell(game);
+      // The last cell vacates as the head enters it. Food is always on a free cell.
+      if (to === null || game.body.slice(0, -1).includes(to)) {
+        game.status = "over";
+        break;
+      }
+      game.move = { to, elapsed: 0, duration: tickMs(scoreOf(game)) };
     }
-    const duration = tickMs(game.score);
-    let distance = Math.min(0.1, remainingMs / duration);
-    if (game.turns.length && game.sinceTurn < 1) distance = Math.min(distance, 1 - game.sinceTurn);
-    const head = game.path[0];
-    const delta = velocity[game.direction];
-    const next = { x: head.x + delta.x * distance, y: head.y + delta.y * distance };
-    // The same radius is used for the visible body (0.82 cell wide).
-    if (next.x < 0.41 || next.x > game.width - 0.41 || next.y < 0.41 || next.y > game.height - 0.41 || distanceToPath(next, game.path, 1.25) < 0.76) {
-      game.status = "over";
+    const move = game.move;
+    const untilCenter = move.duration - move.elapsed;
+    if (remaining < untilCenter) {
+      move.elapsed += remaining;
       break;
     }
-    const food = { x: game.food % game.width + 0.5, y: Math.floor(game.food / game.width) + 0.5 };
-    const eating = Math.hypot(next.x - food.x, next.y - food.y) <= 0.5;
-    if (eating) game.score++;
-    game.path = moveSnakePath(game.path, next, game.score + 2);
-    game.sinceTurn += distance;
-    remainingMs -= distance * duration;
-    if (eating) {
-      const free = Array.from({ length: game.width * game.height }, (_, cell) => cell).filter(cell =>
-        distanceToPath({ x: cell % game.width + 0.5, y: Math.floor(cell / game.width) + 0.5 }, game.path) > 0.91);
-      if (!free.length || game.score >= game.width * game.height - 3) game.status = "won";
-      else game.food = free[Math.min(free.length - 1, Math.floor(random() * free.length))];
-    }
+    remaining -= untilCenter;
+    land(game, move.to, random);
+    game.move = null;
   }
-  return game.score !== beforeScore || game.status !== "playing";
+  return game.body.length !== length || game.status !== "playing";
 }

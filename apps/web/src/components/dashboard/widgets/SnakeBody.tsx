@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { advanceSnake, snakeSnapshot, type SnakeGame, type SnakeSnapshot } from "./snake-game";
 import { startSnakeClock } from "./snake-clock";
+import { snakePoints } from "./snake-motion";
 
 const rotation = { right: 0, down: 90, left: 180, up: 270 };
 
@@ -17,9 +18,9 @@ export function SnakeBody({ simulation, playing, onChange }: {
 
   useLayoutEffect(() => {
     const draw = () => {
-      const { path, direction } = simulation;
+      const path = snakePoints(simulation);
       body.current?.setAttribute("points", path.map(({ x, y }) => `${x},${y}`).join(" "));
-      eyes.current?.setAttribute("transform", `translate(${path[0].x} ${path[0].y}) rotate(${rotation[direction]})`);
+      eyes.current?.setAttribute("transform", `translate(${path[0].x} ${path[0].y}) rotate(${rotation[simulation.direction]})`);
     };
     draw();
     if (!playing) return;

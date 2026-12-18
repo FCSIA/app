@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { snakePoints } from "./snake-motion";
 import { startSnakeClock } from "./snake-clock";
 import { advanceSnake, createSnakeGame, steerSnake } from "./snake-game";
 
@@ -20,15 +21,14 @@ function frameDriver() {
 }
 
 describe("snake frame clock", () => {
-  it("steers and draws on the very next frame without adding travel", () => {
+  it("steers on the first frame from a center without adding travel", () => {
     const frame = frameDriver();
     const game = createSnakeGame(64, 64);
     game.status = "playing";
     game.food = 0;
     const drawn: { x: number; y: number }[] = [];
-    const clock = startSnakeClock(elapsed => { advanceSnake(game, elapsed); drawn.push({ ...game.path[0] }); });
-    frame(16);
-    const before = { ...game.path[0] };
+    const clock = startSnakeClock(elapsed => { advanceSnake(game, elapsed); drawn.push(snakePoints(game)[0]); });
+    const before = snakePoints(game)[0];
     steerSnake(game, "up");
     frame(16);
     expect(drawn.at(-1)?.x).toBeCloseTo(before.x);

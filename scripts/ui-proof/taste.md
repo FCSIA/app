@@ -35,6 +35,7 @@ columns by default.
 | column-balance | No column runs half empty while another cuts text | check:columnDensity | staged | 20 (6 reports) |
 | badges-whole | Badges are never cut; the column grows or the table scrolls | check:cutText | enforced | Users, Nov 26 |
 | anchors-stable | Opening a menu or panel never shifts the page | eye | staged | 17, design-context |
+| snake-grid | Snake turns at cell centers and stays in one lane through game over (domain-truth) | check:snake-motion.test.ts | staged | Dec 17 Snake crops, 10×8 board, before x=4.90 and after x=5.50 |
 | sticky | Header row, toolbar and pagination stay in view while the list scrolls; the header never covers a day label | check:sticky | enforced | 35, 38, 46 |
 | pagination-close | Pagination sits within 8px of the frame's bottom edge | check:paginationGap | staged | 37 (12px was too far) |
 | one-edge-owner | Each edge has one owner: no border on a shadow, no seam where controls join | check:seam | enforced | 16, design-context |

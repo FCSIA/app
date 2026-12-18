@@ -1,115 +1,120 @@
 import { describe, expect, it } from "vitest";
-import { advanceSnake, createSnakeGame, snakeSnapshot, steerSnake, tickMs, type Direction } from "./snake-game";
-import { pathLength } from "./snake-motion";
+import { advanceSnake, createSnakeGame, snakeSnapshot, steerSnake, tickMs, type SnakeGame } from "./snake-game";
 
-function playing(score = 0) {
-  const game = createSnakeGame(64, 64);
+function playing(width = 10, height = 8) {
+  const game = createSnakeGame(width, height);
   game.status = "playing";
   game.food = 0;
-  game.score = score;
   return game;
 }
-const headDistance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
-describe("continuous Snake simulation", () => {
-  it.each([0, 8, 80])("applies a first turn at every sampled phase of the movement interval (score %i)", score => {
-    for (const phase of [0, 0.1, 0.5, 0.9]) {
-      const game = playing(score);
-      let delay = phase * tickMs(score);
-      while (delay > 0) { const elapsed = Math.min(delay, 16); advanceSnake(game, elapsed); delay -= elapsed; }
-      const before = { ...game.path[0] };
-      steerSnake(game, "up");
-      advanceSnake(game, 1000 / 60);
-      expect(game.direction).toBe("up");
-      expect(game.path[0].x).toBeCloseTo(before.x);
-      expect(game.path[0].y).toBeCloseTo(before.y - (1000 / 60) / tickMs(score));
-    }
-  });
+function advance(game: SnakeGame, ms: number, random = () => 0) {
+  while (ms > 0) {
+    const frame = Math.min(ms, 16);
+    advanceSnake(game, frame, random);
+    ms -= frame;
+  }
+}
 
-  it.each([0, 8, 80])("rapid steering has exactly the same travel budget as straight movement (score %i)", score => {
-    const straight = playing(score);
-    const turning = playing(score);
-    let straightTravel = 0;
-    let turningTravel = 0;
-    // A staircase stays clear of the growing body at every tested score.
-    const directions: Direction[] = ["up", "right"];
-    for (let i = 0; i < 80; i++) {
-      const before = { ...straight.path[0] };
-      advanceSnake(straight, 10);
-      straightTravel += headDistance(before, straight.path[0]);
-      steerSnake(turning, directions[i % directions.length]);
-      // Substeps expose path distance even on a frame that crosses a corner.
-      for (let j = 0; j < 10; j++) {
-        const previous = { ...turning.path[0] };
-        advanceSnake(turning, 1);
-        turningTravel += headDistance(previous, turning.path[0]);
-      }
-      expect(turning.status).toBe("playing");
-      expect(turningTravel).toBeCloseTo(straightTravel, 6);
-    }
-  });
-
-  it("buffers quick combinations without reversing or creating a tiny U-turn", () => {
+describe("Snake cell movement", () => {
+  it("buffers two turns without reversing, cutting a corner or adding travel", () => {
     const game = playing();
+    advance(game, 60);
     steerSnake(game, "left");
     expect(game.turns).toEqual([]);
     steerSnake(game, "up");
     steerSnake(game, "left");
     steerSnake(game, "down");
     expect(game.turns).toEqual(["up", "left"]);
-    advanceSnake(game, 16);
-    expect(game.direction).toBe("up");
-    for (let i = 0; i < 11; i++) advanceSnake(game, 16);
-    expect(game.direction).toBe("left");
-    expect(game.status).toBe("playing");
-    expect(pathLength(game.path)).toBeCloseTo(2);
+    advance(game, 120);
+    expect(game.body).toEqual([46, 45, 44]);
+    advance(game, 180);
+    expect(game.body).toEqual([36, 46, 45]);
+    advance(game, 180);
+    expect(game.body).toEqual([35, 36, 46]);
+    expect(game.move).toBeNull();
   });
 
-  it("does not move while paused and resumes from exactly the same position", () => {
+  it.each([0, 8, 80])("rapid turns preserve the travel budget at score %i", score => {
+    const game = playing(200, 40);
+    const start = game.body[0];
+    game.body = Array.from({ length: score + 3 }, (_, i) => start - i);
+    for (let i = 0; i < 80; i++) {
+      steerSnake(game, i % 2 ? "right" : "up");
+      advanceSnake(game, 10);
+    }
+    const head = game.body[0];
+    const cells = head % game.width - start % game.width +
+      Math.floor(start / game.width) - Math.floor(head / game.width);
+    expect(game.status).toBe("playing");
+    expect(cells * tickMs(score) + (game.move?.elapsed ?? 0)).toBe(800);
+  });
+
+  it("freezes a partial move and queued turn while paused", () => {
     const game = playing();
-    advanceSnake(game, 16);
+    advance(game, 80);
+    steerSnake(game, "up");
     game.status = "paused";
     const before = structuredClone(game);
-    steerSnake(game, "up");
+    steerSnake(game, "left");
     expect(advanceSnake(game, 10000)).toBe(false);
     expect(game).toEqual(before);
     game.status = "playing";
-    advanceSnake(game, 16);
-    expect(game.path[0].x - before.path[0].x).toBeCloseTo(16 / 180);
+    advance(game, 105);
+    expect(game.body[0]).toBe(46);
+    expect(game.move).toMatchObject({ to: 36, elapsed: 5 });
   });
 
-  it("grows, places food away from the body, and changes speed only after eating", () => {
+  it("grows on arrival, keeps food free and spends leftover time at the new speed", () => {
     const game = playing();
-    const head = game.path[0];
-    game.food = Math.floor(head.y) * game.width + Math.floor(head.x) + 1;
-    const initialTail = { ...game.path.at(-1)! };
-    let changed = false;
-    for (let i = 0; i < 7; i++) changed = advanceSnake(game, 16, () => 0) || changed;
-    expect(changed).toBe(true);
-    expect(game.score).toBe(1);
-    expect(game.food).toBe(0);
-    expect(pathLength(game.path)).toBeGreaterThan(2);
-    // Tail stops receding once growth begins, rather than teleporting.
-    expect(game.path.at(-1)!.x).toBeGreaterThanOrEqual(initialTail.x);
-    expect(tickMs(game.score)).toBeLessThan(tickMs(0));
-    expect(snakeSnapshot(game)).toEqual({ score: 1, food: 0, status: "playing" });
+    game.food = 46;
+    advance(game, 175);
+    expect(snakeSnapshot(game).score).toBe(0);
+    expect(advanceSnake(game, 15, () => 0.55)).toBe(true);
+    expect(game.body).toEqual([46, 45, 44, 43]);
+    expect(game.body).not.toContain(game.food);
+    expect(snakeSnapshot(game).score).toBe(1);
+    expect(game.move).toEqual({ to: 47, elapsed: 10, duration: tickMs(1) });
+    expect(tickMs(1)).toBeLessThan(tickMs(0));
   });
 
-  it("detects walls and self collision without advancing through them", () => {
-    const wall = playing();
-    wall.path = [{ x: 63.55, y: 10.5 }, { x: 61.55, y: 10.5 }];
-    expect(advanceSnake(wall, 16)).toBe(true);
-    expect(wall.status).toBe("over");
-    const self = playing();
-    self.path = [{ x: 10.5, y: 10.5 }, { x: 8.5, y: 10.5 }, { x: 8.5, y: 8.5 }, { x: 12.5, y: 8.5 }, { x: 12.5, y: 11.5 }, { x: 11, y: 11.5 }, { x: 11, y: 9.5 }];
-    expect(advanceSnake(self, 16)).toBe(true);
-    expect(self.status).toBe("over");
-  });
-
-  it("bounds a stalled frame instead of jumping forward by seconds", () => {
+  it.each([
+    ["left", 30, 1], ["right", 39, -1], ["up", 4, 10], ["down", 74, -10],
+  ] as const)("stops at the %s wall without wrapping", (direction, head, offset) => {
     const game = playing();
-    const before = { ...game.path[0] };
-    advanceSnake(game, 10000);
-    expect(headDistance(before, game.path[0])).toBeCloseTo(50 / 180);
+    game.direction = direction;
+    game.body = [head, head + offset, head + 2 * offset];
+    expect(advanceSnake(game, 16)).toBe(true);
+    expect(game.status).toBe("over");
+    expect(game.body[0]).toBe(head);
+    expect(game.move).toBeNull();
+  });
+
+  it("can enter a vacating tail but cannot enter the body", () => {
+    const game = playing();
+    game.body = [44, 34, 35, 45];
+    advance(game, tickMs(1));
+    expect(game.body).toEqual([45, 44, 34, 35]);
+    game.body = [44, 34, 35, 45, 55];
+    expect(advanceSnake(game, 1)).toBe(true);
+    expect(game.status).toBe("over");
+    expect(game.body[0]).toBe(44);
+  });
+
+  it("wins when the last free cell is eaten", () => {
+    const game = playing(3, 2);
+    game.body = [1, 0, 3, 4, 5];
+    game.food = 2;
+    advance(game, tickMs(2) + 20);
+    expect(game.body).toEqual([2, 1, 0, 3, 4, 5]);
+    expect(game.status).toBe("won");
+    expect(game.move).toBeNull();
+    expect(snakeSnapshot(game).score).toBe(3);
+  });
+
+  it("caps a stalled frame instead of skipping several cells", () => {
+    const game = playing();
+    expect(advanceSnake(game, 10000)).toBe(false);
+    expect(game.move?.elapsed).toBe(50);
   });
 });

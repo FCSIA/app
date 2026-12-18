@@ -157,19 +157,17 @@ export function SnakeWidget({ layoutEditing = false }: { layoutEditing?: boolean
     <span key={cell} aria-hidden className={cn("aspect-square", (Math.floor(cell / width) + cell % width) % 2 === 0 ? styles.lightSquare : styles.darkSquare)} />
   )), [width, height]);
 
-  // Simulation consumes food at the visible head; new food can appear immediately.
-  const foodDot = (cell: number, className: string, key: string | number) => (
+  const foodDot = (cell: number) => (
     <span
-      key={key}
+      key={cell}
       aria-hidden
-      className={cn(className, "pointer-events-none absolute rounded-full bg-destructive")}
+      className={cn(styles.food, "pointer-events-none absolute rounded-full bg-destructive")}
       style={{
         left: `${(cell % width + 0.22) / width * 100}%`,
         top: `${(Math.floor(cell / width) + 0.22) / height * 100}%`,
         width: `${0.56 / width * 100}%`,
         height: `${0.56 / height * 100}%`,
-        "--food-delay": "0ms",
-      } as CSSProperties}
+      }}
     />
   );
 
@@ -245,7 +243,7 @@ export function SnakeWidget({ layoutEditing = false }: { layoutEditing?: boolean
                 tabIndex={layoutEditing ? -1 : 0}
                 role="application"
                 aria-label="Snake game"
-                aria-describedby={instructionsId}
+                aria-describedby={finished ? undefined : instructionsId}
                 className={cn(styles.board, "relative isolate overflow-hidden rounded-2xl bg-muted outline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring")}
                 style={{ "--board-ratio": width / height } as CSSProperties}
                 onBlur={event => {
@@ -269,7 +267,7 @@ export function SnakeWidget({ layoutEditing = false }: { layoutEditing?: boolean
                 <div className="grid" style={{ gridTemplateColumns: `repeat(${width}, minmax(0, 1fr))` }}>
                   {squares}
                 </div>
-                {foodDot(game.food, styles.food, game.food)}
+                {game.status !== "won" && foodDot(game.food)}
                 <SnakeBody simulation={simulation} playing={game.status === "playing" && !layoutEditing && !locked} onChange={setGame} />
                 <AnimatePresence>
                 {game.status === "paused" || finished ? (
@@ -293,7 +291,11 @@ export function SnakeWidget({ layoutEditing = false }: { layoutEditing?: boolean
             </div>
             <div className={styles.footer}>
               <div className="flex min-h-0 items-center justify-center">
-                <p id={instructionsId} className={cn("text-center text-xs text-muted-foreground", !keyboardUsed && styles.keyboardHint)}>WASD / arrows · Space to pause</p>
+                {!finished && (
+                  <p id={instructionsId} className={cn("text-center text-xs text-muted-foreground", !keyboardUsed && styles.keyboardHint)}>
+                    {game.status === "paused" ? "Space to resume" : "WASD / arrows · Space to pause"}
+                  </p>
+                )}
                 {!keyboardUsed && game.status === "playing" ? (
                   <div className={cn(styles.touchControls, "w-fit grid-cols-3 gap-3")} role="group" aria-label="Direction controls">
                     {controls.map(({ direction, icon: Icon }, index) => <Button key={direction} type="button" size="icon" variant="secondary" disabled={layoutEditing} onPointerDown={event => { event.preventDefault(); pressingControl.current = true; }} onPointerCancel={() => { pressingControl.current = false; }} onClick={() => { pressingControl.current = false; steer(direction); board.current?.focus({ preventScroll: true }); }} aria-label={`Move ${direction}`} className={index === 0 ? "col-start-2" : index === 1 ? "col-start-1 row-start-2" : "row-start-2"}><Icon aria-hidden /></Button>)}

@@ -7,6 +7,30 @@ export const RELEASE_CHANNEL: ReleaseChannel = 'alpha';
 
 export const RELEASES: readonly Release[] = [
   {
+    "version": "0.8.55",
+    "date": "2026-12-18",
+    "commit": "9387e7b8",
+    "changes": [
+      {
+        "category": "Improved",
+        "scope": "convex",
+        "summary": "Index staff roster searches and reduce presence contention.",
+        "commit": "8f2e91f6"
+      },
+      {
+        "category": "Improved",
+        "scope": "web",
+        "summary": "Browser tabs now match the current page, the sidebar shows IA, and collapsing or expanding the sidebar no longer bounces.",
+        "commit": "1452b954"
+      },
+      {
+        "category": "Security",
+        "summary": "Patch Vite for GHSA-p4f5-76q4-ffq7.",
+        "commit": "9387e7b8"
+      }
+    ]
+  },
+  {
     "version": "0.8.54",
     "date": "2026-12-16",
     "commit": "743ff12a",

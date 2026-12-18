@@ -12,6 +12,17 @@ capability bumps the minor version, and a fix-only release bumps the patch.
 Entries marked **Internal** are tooling, dependency, and documentation work. They
 are recorded here for maintainers and hidden from the in-app devlog.
 
+## v0.8.55 — 2026-12-18 (alpha)
+
+### Improved
+
+- **convex** — Index staff roster searches and reduce presence contention. ([`8f2e91f6`](https://github.com/FCSIA/ia-app/commit/8f2e91f6))
+- **web** — Browser tabs now match the current page, the sidebar shows IA, and collapsing or expanding the sidebar no longer bounces. ([`1452b954`](https://github.com/FCSIA/ia-app/commit/1452b954))
+
+### Security
+
+- Patch Vite for GHSA-p4f5-76q4-ffq7. ([`9387e7b8`](https://github.com/FCSIA/ia-app/commit/9387e7b8))
+
 ## v0.8.54 — 2026-12-16 (alpha)
 
 ### Improved

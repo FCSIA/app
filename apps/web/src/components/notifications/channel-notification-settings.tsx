@@ -1,6 +1,16 @@
 'use client';
 
-import { channelMuteScopeKey, channelScopeKey, parseChannelMuteScopeKey } from '~/apps/shared/notifications';
+import {
+  CHANNEL_MESSAGE_CATEGORY as MESSAGE_CATEGORY,
+  CHANNEL_NOTIFICATION_MODES as NOTIFICATION_MODES,
+  MUTE_DURATIONS,
+  channelModeLevels,
+  channelNotificationMode,
+  mutedChannels,
+  type ChannelNotificationMode as NotificationMode,
+  type ChannelPreference as NotificationPreference,
+} from '~/apps/shared/channel-notifications';
+import { channelMuteScopeKey } from '~/apps/shared/notifications';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@/lib/convex-react';
@@ -11,11 +21,8 @@ import { RadioGroup, RadioItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip } from '@/components/ui/tooltip';
 import { api } from '~/apps/convex/src/_generated/api';
-import type { NotificationCategory, NotificationPreferenceLevel } from '~/apps/convex/src/validators';
 import { isMuteActive } from '~/apps/shared/notification-mute';
 import { useToast } from '@/hooks/use-toast';
-
-type PreferenceLevel = NotificationPreferenceLevel;
 
 type ChannelNotificationSettingsProps = {
   clubId: string;
@@ -23,51 +30,13 @@ type ChannelNotificationSettingsProps = {
   channelName: string;
 };
 
-const MESSAGE_CATEGORY: NotificationCategory = 'CLUB_CHANNEL_MESSAGE';
-const DIRECT_CATEGORY: NotificationCategory = 'CLUB_CHANNEL_MENTION';
-const TAG_CATEGORY: NotificationCategory = 'CLUB_CHANNEL_TAG_MENTION';
-const THREAD_CATEGORY: NotificationCategory = 'CLUB_CHANNEL_THREAD';
-
-const CHANNEL_CATEGORIES = [
-  MESSAGE_CATEGORY,
-  DIRECT_CATEGORY,
-  TAG_CATEGORY,
-  THREAD_CATEGORY,
-] as const;
-
-type NotificationMode = 'default' | 'all' | 'mentions' | 'nothing';
-
-
 /** Channels the viewer has muted right now, mapped to when the mute ends
  *  (`null` = until turned back on). Lapsed timed mutes drop out on the next
  *  minute tick. One subscription, shared by every caller. */
 export function useMutedChannels(): ReadonlyMap<string, number | null> {
   const preferences = useQuery(api.notifications.preferences.list);
   const now = useMinuteClock();
-  return useMemo(() => {
-    const muted = new Map<string, number | null>();
-    for (const preference of preferences ?? []) {
-      const mutedChannelId = parseChannelMuteScopeKey(preference.scopeKey);
-      if (
-        preference.category === MESSAGE_CATEGORY &&
-        mutedChannelId !== null &&
-        preference.isMuted &&
-        (preference.mutedUntil == null || preference.mutedUntil > now)
-      ) {
-        muted.set(mutedChannelId, preference.mutedUntil ?? null);
-      }
-    }
-    return muted;
-  }, [now, preferences]);
-}
-
-/** Time left on a mute, compact: "5m", "2h", "3d". */
-export function formatMuteRemaining(mutedUntil: number, now = Date.now()) {
-  const minutes = Math.max(1, Math.ceil((mutedUntil - now) / 60_000));
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.round(hours / 24)}d`;
+  return useMemo(() => mutedChannels(preferences ?? [], now), [now, preferences]);
 }
 
 function useMinuteClock() {
@@ -79,81 +48,7 @@ function useMinuteClock() {
   return now;
 }
 
-const MUTE_DURATIONS = [
-  { label: 'For 15 minutes', duration: 15 * 60_000 },
-  { label: 'For 1 hour', duration: 60 * 60_000 },
-  { label: 'For 3 hours', duration: 3 * 60 * 60_000 },
-  { label: 'For 8 hours', duration: 8 * 60 * 60_000 },
-  { label: 'For 24 hours', duration: 24 * 60 * 60_000 },
-  { label: 'Until I turn it back on', duration: null },
-] as const;
-
-const NOTIFICATION_MODES: Array<{ value: NotificationMode; label: string }> = [
-  { value: 'default', label: 'Club default' },
-  { value: 'all', label: 'All messages' },
-  { value: 'mentions', label: 'Only @mentions' },
-  { value: 'nothing', label: 'Nothing' },
-];
-
-type NotificationPreference = {
-  category: NotificationCategory;
-  scopeKey: string;
-  enabled: boolean;
-  level: PreferenceLevel;
-  isMuted: boolean;
-  mutedUntil: number | null;
-};
-
 const EMPTY_NOTIFICATION_PREFERENCES: NotificationPreference[] = [];
-
-function scopePreference(
-  preferences: NotificationPreference[],
-  category: NotificationCategory,
-  channelId: string,
-) {
-  return preferences.find(
-    (preference) =>
-      preference.category === category && preference.scopeKey === channelScopeKey(channelId),
-  );
-}
-
-function storedPreferenceLevel(
-  preferences: NotificationPreference[],
-  category: NotificationCategory,
-  channelId: string,
-  fallback: PreferenceLevel,
-) {
-  const preference = scopePreference(preferences, category, channelId);
-  return preference
-    ? preference.enabled
-      ? preference.level
-      : 'OFF'
-    : fallback;
-}
-
-function storedNotificationMode(
-  preferences: NotificationPreference[],
-  channelId: string,
-): NotificationMode {
-  const hasChannelOverride = CHANNEL_CATEGORIES.some((category) =>
-    scopePreference(preferences, category, channelId),
-  );
-  if (!hasChannelOverride) return 'default';
-
-  const messageLevel = storedPreferenceLevel(
-    preferences,
-    MESSAGE_CATEGORY,
-    channelId,
-    'OFF',
-  );
-  if (messageLevel !== 'OFF') return 'all';
-
-  const mentionsEnabled = [DIRECT_CATEGORY, TAG_CATEGORY, THREAD_CATEGORY].some(
-    (category) =>
-      storedPreferenceLevel(preferences, category, channelId, 'PUSH') !== 'OFF',
-  );
-  return mentionsEnabled ? 'mentions' : 'nothing';
-}
 
 export function ChannelNotificationSettings({
   clubId,
@@ -173,7 +68,7 @@ export function ChannelNotificationSettings({
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<'settings' | 'mute'>('settings');
 
-  const storedMode = storedNotificationMode(preferences, channelId);
+  const storedMode = channelNotificationMode(preferences, channelId);
   const mode = optimisticMode ?? storedMode;
   const mutePreference = preferences.find(
     (preference) =>
@@ -203,21 +98,9 @@ export function ChannelNotificationSettings({
       if (nextMode === 'default') {
         await resetChannel({ channelId });
       } else {
-        const levels: Partial<Record<NotificationCategory, PreferenceLevel>> = {
-          [MESSAGE_CATEGORY]: nextMode === 'all' ? 'PUSH' : 'OFF',
-          [DIRECT_CATEGORY]: nextMode === 'nothing' ? 'OFF' : 'PUSH',
-          [TAG_CATEGORY]: nextMode === 'nothing' ? 'OFF' : 'PUSH',
-          [THREAD_CATEGORY]: nextMode === 'nothing' ? 'OFF' : 'PUSH',
-        };
         await Promise.all(
-          CHANNEL_CATEGORIES.map((category) =>
-            upsertPreference({
-              category,
-              enabled: levels[category]! !== 'OFF',
-              clubId,
-              channelId,
-              level: levels[category]!,
-            }),
+          channelModeLevels(nextMode).map((level) =>
+            upsertPreference({ ...level, clubId, channelId }),
           ),
         );
       }

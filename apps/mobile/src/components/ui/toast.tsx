@@ -1,7 +1,8 @@
+import { badgeColors } from "@ia/design-tokens";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Pressable, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Pressable, View, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import { X } from "lucide-react-native";
+import { CircleAlert, CircleCheck, X } from "lucide-react-native";
 import Animated, {
   FadeInDown,
   FadeOutUp,
@@ -46,8 +47,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const showToast = useCallback((toast: Omit<Toast, "id">) => {
     const id = Date.now() + Math.random();
-    setToasts((current) => [...current, { id, ...toast }]);
-    timers.current.set(id, setTimeout(() => dismissToast(id), 3200));
+    // Two at most, so a run of quick actions never covers the page.
+    setToasts((current) => [...current.slice(-1), { id, ...toast }]);
+    // iPhone ignores accessibilityLiveRegion, so VoiceOver has to be told.
+    AccessibilityInfo.announceForAccessibility([toast.title, toast.body].filter(Boolean).join(". "));
+    timers.current.set(id, setTimeout(() => dismissToast(id), toast.body ? 5000 : 3200));
   }, [dismissToast]);
 
   useEffect(() => () => {
@@ -66,7 +70,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           position: "absolute",
           left: spacing.lg,
           right: spacing.lg,
-          top: insets.top + spacing.sm,
+          // Below the 44-point top bar and a row of tabs, so both stay usable.
+          top: insets.top + 106,
           gap: spacing.sm,
         }}
       >
@@ -83,8 +88,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const translateX = useSharedValue(0);
-  const foreground = toast.tone === "success" ? color("primaryForeground") : color("foreground");
-  const mutedForeground = toast.tone === "success" ? color("primaryForeground") : color("mutedForeground");
+  const Icon = toast.tone === "success" ? CircleCheck : toast.tone === "warning" ? CircleAlert : null;
 
   const pan = Gesture.Pan()
     .activeOffsetX([-12, 12])
@@ -129,8 +133,13 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
               borderRadius: radii.lg,
               borderWidth: 1,
               borderColor: color("border"),
-              backgroundColor: toast.tone === "success" ? color("primary") : color("card"),
-              padding: spacing.md,
+              backgroundColor: color("secondary"),
+              paddingLeft: spacing.md,
+              paddingVertical: toast.body ? 6 : 0,
+              shadowColor: "#000",
+              shadowOpacity: 0.3,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 4 },
               flexDirection: "row",
               alignItems: "center",
               gap: spacing.sm,
@@ -138,12 +147,13 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
             animatedStyle,
           ]}
         >
+        {Icon ? <Icon size={20} color={toast.tone === "success" ? badgeColors.green : color("destructive")} strokeWidth={1.75} /> : null}
         <View style={{ flex: 1, gap: 2 }}>
-          <Txt variant="label" style={{ color: foreground }}>
+          <Txt variant="label">
             {toast.title}
           </Txt>
           {toast.body ? (
-            <Txt variant="caption" style={{ color: mutedForeground }}>
+            <Txt variant="caption" tone="muted">
               {toast.body}
             </Txt>
           ) : null}
@@ -155,7 +165,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
           onPress={() => onDismiss(toast.id)}
           style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
         >
-          <X color={foreground} size={19} strokeWidth={2} />
+          <X color={color("mutedForeground")} size={18} strokeWidth={1.75} />
         </Pressable>
         </Animated.View>
       </Animated.View>

@@ -91,16 +91,13 @@ export default function DiscoverClubsPage() {
     >
       <section className={`mx-auto flex min-h-0 w-full max-w-6xl flex-col overflow-hidden rounded-lg bg-surface-2 shadow-surface-1 ${CARD_SURFACE_FOREGROUND}`}>
         <div className="flex flex-col gap-2 border-b px-3 py-2 sm:flex-row sm:items-center">
-          <h2 className="min-w-0 flex-1 text-sm font-semibold text-foreground">
-            Discover clubs
-          </h2>
-          <div className="flex w-full gap-2 sm:w-auto">
+          <div className="flex w-full gap-2">
             <SearchInput
               value={search}
               onValueChange={setSearch}
               placeholder={`Search from ${allClubs.length} clubs`}
               size="sm"
-              className="min-w-0 flex-1 sm:w-64"
+              className="min-w-0 flex-1"
             />
             {canCreate ? (
               <Button

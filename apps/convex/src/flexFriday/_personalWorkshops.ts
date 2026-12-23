@@ -32,7 +32,7 @@ export const workshopDetailValidator = v.union(
     sessions: v.array(sessionValidator),
     teacher: v.union(
       v.null(),
-      schema.doc("users").pick("_id", "firstName", "lastName", "preferredName"),
+      schema.doc("users").pick("_id", "firstName", "lastName", "preferredName", "avatarUrl"),
     ),
     viewer: viewerValidator,
     timeZone: v.literal(SCHOOL_TIME_ZONE),

@@ -1,74 +1,35 @@
-import { hasAnyRole, STUDENT_ROLES } from "~/apps/shared/roles";
-import { useEffect, useState } from "react";
-import { router, useLocalSearchParams } from 'expo-router';
-import { usePullToRefresh } from "@/lib/use-pull-to-refresh";
-import { View } from "react-native";
-import { AppHeader } from "@/components/app-header";
-import { Screen } from "@/components/screen";
-import { SegmentedControl } from "@/components/ui";
+import { router, useLocalSearchParams } from "expo-router";
 import { EventsView } from "@/features/calendar/EventsView";
 import { MonthView } from "@/features/calendar/MonthView";
 import { MyWeekView } from "@/features/calendar/MyWeekView";
+import { StaffDayView } from "@/features/calendar/staff-day-view";
+import { FriendsView } from "@/features/friends/friends-view";
 import { useLiveCurrentUser } from "@/lib/auth";
-import { spacing } from "@/lib/tokens";
+import { hasAnyRole, STUDENT_ROLES } from "~/apps/shared/roles";
 
-type CalendarSegment = "week" | "month" | "events";
-type NonStudentCalendarSegment = Exclude<CalendarSegment, "week">;
+const VIEWS = {
+  schedule: { value: "schedule", label: "Schedule" },
+  friends: { value: "friends", label: "Friends" },
+  month: { value: "month", label: "Calendar" },
+  events: { value: "events", label: "Events" },
+} as const;
 
+type CalendarView = keyof typeof VIEWS;
+
+const STUDENT_VIEWS = [VIEWS.schedule, VIEWS.friends, VIEWS.month, VIEWS.events];
+const STAFF_VIEWS = [VIEWS.month, VIEWS.schedule, VIEWS.events];
+
+/** One tab for everything with a time on it. The title drops down to the other views. */
 export default function CalendarScreen() {
-  const { view } = useLocalSearchParams<{ view?: string }>();
-  const user = useLiveCurrentUser();
-  const isStudent = hasAnyRole(user, STUDENT_ROLES);
-  const [studentSegment, setStudentSegment] = useState<CalendarSegment>("week");
-  const [nonStudentSegment, setNonStudentSegment] =
-    useState<NonStudentCalendarSegment>("month");
-  const refreshControl = usePullToRefresh();
-  const segment = isStudent ? studentSegment : nonStudentSegment;
-  useEffect(() => {
-    if (view === 'schedule' && isStudent) {
-      setStudentSegment('week');
-      router.setParams({ view: undefined });
-    }
-  }, [view, isStudent]);
+  // The view lives in the address, so links and the title agree.
+  const params = useLocalSearchParams<{ view?: string }>();
+  const isStudent = hasAnyRole(useLiveCurrentUser(), STUDENT_ROLES);
+  const options = isStudent ? STUDENT_VIEWS : STAFF_VIEWS;
+  const view: CalendarView = options.find(({ value }) => value === params.view)?.value ?? options[0]!.value;
+  const menu = { label: "Switch view", options, value: view, onChange: (next: CalendarView) => router.setParams({ view: next }) };
 
-  return (
-    <Screen
-      header={<AppHeader title="Calendar" />}
-      refreshControl={refreshControl}
-    >
-      <View
-        style={{
-          width: "100%",
-          maxWidth: spacing.xl * 32,
-          alignSelf: "center",
-          gap: spacing.xl,
-        }}
-      >
-        <SegmentedControl
-          value={segment}
-          onChange={(value) => {
-            if (isStudent) setStudentSegment(value as CalendarSegment);
-            else setNonStudentSegment(value as NonStudentCalendarSegment);
-          }}
-          segments={isStudent
-            ? [
-                { label: "Schedule", value: "week" },
-                { label: "Month", value: "month" },
-                { label: "Events", value: "events" },
-              ]
-            : [
-                { label: "Month", value: "month" },
-                { label: "Events", value: "events" },
-              ]}
-        />
-        {isStudent && segment === "week" ? (
-          <MyWeekView />
-        ) : segment === "month" ? (
-          <MonthView />
-        ) : (
-          <EventsView />
-        )}
-      </View>
-    </Screen>
-  );
+  if (view === "friends") return <FriendsView menu={menu} />;
+  if (view === "month") return <MonthView menu={menu} />;
+  if (view === "events") return <EventsView menu={menu} />;
+  return isStudent ? <MyWeekView menu={menu} /> : <StaffDayView menu={menu} />;
 }

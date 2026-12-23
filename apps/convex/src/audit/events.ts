@@ -93,7 +93,7 @@ async function resolveEntityPreview(ctx: QueryCtx, row: Doc<"auditEvents">) {
 // person beyond the first roster scan can still be suggested.
 export const suggestActors = query({
   args: { search: v.string(), limit: v.number() },
-  returns: v.array(schema.doc("users").pick("_id", "firstName", "lastName", "preferredName", "uniqueId")),
+  returns: v.array(schema.doc("users").pick("_id", "firstName", "lastName", "preferredName", "avatarUrl", "uniqueId")),
   handler: async (ctx, args) => {
     if (!await viewerWithRoles(ctx, STAFF_ROLES)) return [];
     const text = args.search.trim().toLowerCase();

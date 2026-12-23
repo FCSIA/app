@@ -1,4 +1,4 @@
-import { Children, Fragment, createContext, use, type ReactNode } from "react";
+import { Children, Fragment, createContext, use, useState, type ReactNode } from "react";
 import {
   Pressable,
   View,
@@ -151,6 +151,8 @@ export function CompactListItem({
   detailNumberOfLines = 1,
   onPress,
   onLongPress,
+  onPressIn,
+  onPressOut,
   accessibilityRole,
   accessibilityState,
   hitSlop,
@@ -158,6 +160,8 @@ export function CompactListItem({
   ...props
 }: CompactListItemProps) {
   const { color, name } = useTheme();
+  // NativeWind drops function styles, so the pressed look is tracked here.
+  const [pressed, setPressed] = useState(false);
   const inheritedDensity = use(CompactListDensityContext);
   const resolvedDensity = density ?? inheritedDensity;
   const metrics = densityMetrics[resolvedDensity];
@@ -176,7 +180,7 @@ export function CompactListItem({
       ? color("mutedForeground")
       : isSelected || isUnread
         ? color("foreground")
-        : color("mutedForeground");
+        : color("foreground");
   const selectedBackground = isSelected ? color("accent") : "transparent";
   const resolvedAccessibilityState = {
     ...accessibilityState,
@@ -196,7 +200,7 @@ export function CompactListItem({
         <Icon
           size={metrics.iconSize}
           color={foregroundColor}
-          strokeWidth={isUnread ? 2.4 : 2}
+          strokeWidth={isUnread ? 2.25 : 1.75}
         />
       ) : (
         leading
@@ -207,7 +211,7 @@ export function CompactListItem({
           numberOfLines={titleNumberOfLines}
           style={{
             color: foregroundColor,
-            fontWeight: isSelected || isUnread ? "700" : "600",
+            fontWeight: isSelected || isUnread ? "600" : "500",
             lineHeight: resolvedDensity === "comfortable" ? 22 : 20,
           }}
         >
@@ -215,10 +219,9 @@ export function CompactListItem({
         </Txt>
         {detail ? (
           <Txt
-            variant="caption"
-            tone="muted"
+            variant="label"
             numberOfLines={detailNumberOfLines}
-            style={{ lineHeight: 16 }}
+            style={{ fontWeight: "400" }}
           >
             {detail}
           </Txt>
@@ -272,7 +275,15 @@ export function CompactListItem({
       onLongPress={onLongPress}
       onPress={onPress}
       className={joinClassNames("relative flex-row items-center", className)}
-      style={({ pressed }) => [
+      onPressIn={(event) => {
+        setPressed(true);
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        setPressed(false);
+        onPressOut?.(event);
+      }}
+      style={[
         baseStyle,
         pressed && !isDisabled
           ? { backgroundColor: color("accent"), opacity: 0.74 }

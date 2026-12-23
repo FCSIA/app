@@ -8,7 +8,7 @@ type IconButtonProps = {
   icon: LucideIcon;
   label: string;
   onPress: (event?: GestureResponderEvent) => void;
-  size?: "xs" | "sm" | "md";
+  size?: "xs" | "sm" | "md" | "lg";
   variant?: "default" | "primary" | "ghost" | "destructive";
   disabled?: boolean;
 };
@@ -22,7 +22,7 @@ export function IconButton({
   disabled,
 }: IconButtonProps) {
   const { color } = useTheme();
-  const dimension = size === "xs" ? 36 : size === "sm" ? 44 : 46;
+  const dimension = { xs: 32, sm: 36, md: 40, lg: 44 }[size];
   const backgroundColor =
     variant === "primary"
       ? color("primary")
@@ -40,7 +40,7 @@ export function IconButton({
     <PressableScale
       accessibilityLabel={label}
       disabled={disabled}
-      hitSlop={size === "xs" ? 4 : undefined}
+      hitSlop={(44 - dimension) / 2}
       onPress={onPress}
       style={{
         width: dimension,
@@ -54,9 +54,9 @@ export function IconButton({
       }}
     >
       <Icon
-        size={size === "xs" ? 17 : size === "sm" ? 18 : 20}
+        size={size === "md" || size === "lg" ? 20 : 18}
         color={iconColor}
-        strokeWidth={2}
+        strokeWidth={1.75}
       />
     </PressableScale>
   );

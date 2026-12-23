@@ -1,37 +1,35 @@
-export const DEFAULT_HOME_WIDGETS = [
-  "schedule",
-  "announcements",
-  "calendar",
-  "flex",
-  "clubs",
-  "funFact",
-] as const;
+import { normalizeDashboardLayout, type dashboardWidgetIds } from "~/apps/shared/dashboard-layout";
 
-export type HomeWidgetId = (typeof DEFAULT_HOME_WIDGETS)[number];
+/** Home's sections by the website's own names, so one saved layout works on both. What is new comes first. */
+export const HOME_WIDGETS = ["my-clubs", "announcements", "flex-friday", "calendar", "fun-fact"] as const satisfies readonly (typeof dashboardWidgetIds)[number][];
+
+export type HomeWidgetId = (typeof HOME_WIDGETS)[number];
+
+export const DEFAULT_HOME_WIDGETS: readonly HomeWidgetId[] = HOME_WIDGETS;
 
 export const HOME_WIDGET_LABELS: Record<HomeWidgetId, string> = {
-  schedule: "Schedule",
+  "my-clubs": "Clubs",
   announcements: "Announcements",
+  "flex-friday": "Flex Friday",
   calendar: "Coming up",
-  flex: "Flex Friday",
-  clubs: "Clubs",
-  funFact: "Fun fact",
+  "fun-fact": "Fun fact",
 };
 
-const HOME_WIDGET_IDS = new Set<string>(DEFAULT_HOME_WIDGETS);
+const HOME_WIDGET_IDS = new Set<string>(HOME_WIDGETS);
 
-export function normalizeHomeLayout(layout: readonly string[]) {
-  const migrated = layout.map((id) => (id === "events" ? "calendar" : id));
-  return [...new Set(migrated.filter((id): id is HomeWidgetId => HOME_WIDGET_IDS.has(id)))];
+function isHomeWidget(id: string): id is HomeWidgetId {
+  return HOME_WIDGET_IDS.has(id);
 }
 
-export function resolveHomeLayout(layout?: readonly string[] | null) {
-  const normalized = normalizeHomeLayout(layout ?? []);
-  return normalized.length ? normalized : [...DEFAULT_HOME_WIDGETS];
+/** The sections to show: the saved ones the phone has, or the usual ones when none are saved. */
+export function resolveHomeLayout(saved?: readonly string[] | null): HomeWidgetId[] {
+  const known = normalizeDashboardLayout(saved ?? []).filter(isHomeWidget);
+  return known.length ? known : [...DEFAULT_HOME_WIDGETS];
 }
 
-export function homeLayoutsEqual(left: readonly string[], right: readonly string[]) {
-  return left.length === right.length && left.every((item, index) => item === right[index]);
+/** What to save: the phone's order, keeping the sections and notes only the website shows. */
+export function mergeHomeLayout(next: readonly HomeWidgetId[], saved?: readonly string[] | null) {
+  return [...(saved ?? []).filter((id) => !isHomeWidget(id)), ...next];
 }
 
 export function moveHomeWidget(layout: readonly HomeWidgetId[], from: number, to: number) {
@@ -40,6 +38,6 @@ export function moveHomeWidget(layout: readonly HomeWidgetId[], from: number, to
   }
   const next = [...layout];
   const [widget] = next.splice(from, 1);
-  next.splice(to, 0, widget);
+  next.splice(to, 0, widget!);
   return next;
 }

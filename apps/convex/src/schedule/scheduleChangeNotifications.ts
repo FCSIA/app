@@ -136,7 +136,7 @@ export const fanout = internalMutation({
         userId: friendId,
         category: "FRIEND_SCHEDULE_CHANGE",
         title: `${greetingName(user)} updated their schedule`,
-        body: "A friend updated their shared schedule.",
+        body: "See which classes you share now.",
         href: scheduleFriendHref(user._id),
         subject: { kind: "friendSchedule", friendUserId: user._id },
       });

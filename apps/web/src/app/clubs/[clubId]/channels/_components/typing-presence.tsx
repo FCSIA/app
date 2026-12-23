@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@/lib/convex-react';
 import { api } from '~/apps/convex/src/_generated/api';
 import type { Id } from '~/apps/convex/src/_generated/dataModel';
+import { typingLabel } from '~/apps/shared/channel-notifications';
 import { CHANNEL_TYPING_TTL_MS } from '~/apps/shared/chat/protocol';
 
 export function TypingPresence({
@@ -43,19 +44,11 @@ export function TypingPresence({
       if (token) void disconnect({ sessionToken: token }).catch(() => {});
     };
   }, [active, clubId, channelId, heartbeat, disconnect]);
-  if (!people?.length) return null;
+  const label = typingLabel((people ?? []).map((person) => person.name));
+  if (!label) return null;
   return (
     <p className="px-3 pb-1 text-xs text-muted-foreground" aria-live="polite">
-      {people
-        .slice(0, 2)
-        .map((person) => person.name)
-        .join(' and ')}
-      {people.length > 2
-        ? ' and others are'
-        : people.length === 1
-          ? ' is'
-          : ' are'}{' '}
-      typing…
+      {label}
     </p>
   );
 }

@@ -54,6 +54,20 @@ describe("schedule lunch invariants", () => {
     expect(result.lunchNeedsResolution).toBe(true);
     expect(result.blocks.filter((block) => block.kind === "LUNCH")).toHaveLength(0);
   });
+
+  test("keeps a block without a period under its own name when no lunch is picked", () => {
+    const result = resolveSchoolDay({
+      dateKey: "2026-11-02",
+      lunchPeriod: null,
+      entries: [],
+      regularBlocks: [
+        ...regularBlocks,
+        { label: "Flex", periodNumber: null, startTime: "16:00", endTime: "16:10" },
+      ],
+    });
+    expect(result.blocks.map((block) => block.displayLabel)).not.toContain("Lunch");
+    expect(result.blocks[result.blocks.length - 1]).toMatchObject({ kind: "CUSTOM", displayLabel: "Flex" });
+  });
 });
 
 describe("day plan validation", () => {

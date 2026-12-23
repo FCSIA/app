@@ -124,3 +124,34 @@ test("an older moderation decision is refused even after the report leaves its o
   expect(await admin.query(reports.getReport, { reportId })).toMatchObject({ status: "RESOLVED", reviewNote: "First review" });
   expect(await admin.query(reports.pendingCount, {})).toBe(0);
 });
+
+test("staff who decide on reports see the reported message, and nobody else does", async () => {
+  const { t, admin, student } = await fixture();
+  const { reportId, messageId, teacher } = await t.run(async (ctx) => {
+    const teacher = await insertUser(ctx, { uniqueId: "teacher", roles: ["TEACHER"] });
+    const clubId = await ctx.db.insert("clubs", {
+      name: "Robotics", joinPolicy: "REQUEST", isActive: true, createdAt: 1, updatedAt: 1,
+    });
+    const channelId = await ctx.db.insert("clubChannels", {
+      clubId, name: "officers", visibility: "PRIVATE", createdById: student, createdAt: 1, updatedAt: 1,
+    });
+    const messageId = await ctx.db.insert("clubChannelMessages", {
+      channelId, authorId: student, body: "The reported words", isPinned: false, createdAt: 1, updatedAt: 1,
+    });
+    const reportId = await ctx.db.insert("moderationReports", {
+      queue: "MODERATION", contentType: "CLUB_CHANNEL_MESSAGE", contentId: messageId, clubId, createdAt: 1,
+      submitterId: student, reportedUserId: student, status: "PENDING", reason: "Rude", isEscalated: false,
+    });
+    return { reportId, messageId, teacher };
+  });
+  expect(await admin.query(reports.getReportedContent, { reportId })).toMatchObject({
+    text: "The reported words", place: "#officers in Robotics", isDeleted: false, deletableMessageId: messageId,
+  });
+  for (const viewer of [t, t.withIdentity({ subject: student }), t.withIdentity({ subject: teacher })]) {
+    expect(await viewer.query(reports.getReportedContent, { reportId })).toBeNull();
+  }
+  await t.run((ctx) => ctx.db.patch(messageId, { deletedAt: 2 }));
+  expect(await admin.query(reports.getReportedContent, { reportId })).toMatchObject({
+    text: "", isDeleted: true, deletableMessageId: null,
+  });
+});

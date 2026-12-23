@@ -82,10 +82,10 @@ export function PushNotificationAnnouncement() {
   const open = Boolean(announcement && dismissed === false && configuredKey);
   const blocked = announcement === 'blocked';
   const title = blocked
-    ? 'Allow notifications in your browser’s site settings'
+    ? 'Notifications are blocked in your browser'
     : announcement === 'enable'
-      ? 'Enable desktop notifications'
-      : 'Turn notifications back on';
+      ? 'Get desktop notifications'
+      : 'Notifications are off';
   const enableLabel = announcement === 'enable'
     ? 'Enable desktop notifications'
     : 'Turn notifications back on';
@@ -124,6 +124,7 @@ export function PushNotificationAnnouncement() {
   return (
     <Banner
       variant="fixed"
+      size="compact"
       icon={BellOff}
       open={open}
       dismissible
@@ -131,11 +132,11 @@ export function PushNotificationAnnouncement() {
       onDismiss={dismiss}
       aria-busy={busy}
     >
-      <BannerTitle>{title}</BannerTitle>
+      <BannerTitle className="truncate">{title}</BannerTitle>
       {!blocked ? (
-        <BannerActions>
+        <BannerActions className="@max-sm/banner:!col-start-3 @max-sm/banner:!row-start-1 @max-sm/banner:!-my-1 @max-sm/banner:!ml-2">
           <BannerAction variant="primary" loading={busy} onClick={enable} aria-label={enableLabel}>
-            Enable
+            Turn on
           </BannerAction>
         </BannerActions>
       ) : null}

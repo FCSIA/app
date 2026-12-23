@@ -6,10 +6,10 @@
 // the route and its markers are painted on a canvas on top.
 
 import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import type { Floor, Point } from "./building-data";
-import { FLOOR_MAPS } from "./floor-maps";
-import { MapLabels, mapLabelsFor } from "./map-labels";
-import { labelForStair, type RouteResult } from "./router";
+import type { Floor, Point } from "~/apps/shared/route-finder/building-data";
+import { FLOOR_MAPS, mapLabelsFor } from "~/apps/shared/route-finder/floor-maps";
+import { MapLabels } from "./map-labels";
+import { labelForStair, type RouteResult } from "~/apps/shared/route-finder/router";
 
 const ROUTE_COLOR = "#E5484D";
 const MARKER_COLORS = ["#16a34a", "#dc2626"]; // green = start, red = end
@@ -179,7 +179,7 @@ function MapCanvas({ floor, points, labels }: { floor: Floor; points: readonly P
         aria-label={`Floor ${floor} map`}
         className="block w-full select-none"
       >
-        <use href={`${map.src}#plan`} />
+        <use href={`/route-finder/floor${floor}.svg#plan`} />
       </svg>
       <MapLabels floor={floor} />
       <canvas ref={canvasRef} className="pointer-events-none absolute left-0 top-0" />

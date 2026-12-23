@@ -7,31 +7,9 @@ import { useQuery } from "@/lib/convex-react";
 import { useCurrentUser } from "@/lib/auth";
 import { calendarDate } from "@/components/calendar/calendar-date";
 import { schoolDateKey } from "~/apps/shared/school-time";
-import { findCurrentAndNext } from "@/components/schedule/schedule-utils";
+import { classLockFor, type ClassLock } from "~/apps/shared/snake/class-lock";
 
-export type ClassLock = { label: string; endTime: string; joke: string };
-
-const studentJokes = [
-  "The snake is in class too. It's taking notes. Without hands.",
-  "The snake has been sent to the front office. It'll be back after the bell.",
-  "Cold-blooded, not rule-breaking. The snake will wait.",
-  "Even snakes have an attendance policy.",
-  "Your teacher can see your face right now. It's the face of someone looking for Snake.",
-  "Sssh. The snake is studying for the same test you are.",
-  "The snake is hibernating until the bell. Highly recommend paying attention instead.",
-];
-const staffJokes = [
-  "Shouldn't you be teaching? The snake won't tell anyone.",
-  "The students are watching. Probably for the snake.",
-  "Lead by example. The snake is.",
-];
-
-/** Stable per class block, so the joke doesn't change on every minute tick. */
-function pick(lines: string[], seed: string) {
-  let hash = 0;
-  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) | 0;
-  return lines[Math.abs(hash) % lines.length];
-}
+export type { ClassLock };
 
 /** School-zone wall clock, refreshed on each minute boundary and when the tab returns. */
 function useSchoolMinute() {
@@ -53,11 +31,7 @@ function useSchoolMinute() {
   return now;
 }
 
-/**
- * The class period happening now, if Snake should be closed for it. Students
- * with a saved schedule keep their free periods; everyone else is locked out
- * during every class period. Lunch, passing time, and days off stay open.
- */
+/** The class period Snake is closed for right now, if any. */
 export function useClassLock(): ClassLock | null {
   const user = useCurrentUser();
   const now = useSchoolMinute();
@@ -65,20 +39,5 @@ export function useClassLock(): ClassLock | null {
   const day = useQuery(api.schedule.dashboard.getDay, user ? { dateKey } : "skip");
   if (!user || !day) return null;
 
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  const hasClass = (entry: (typeof day.blocks)[number]["entry"]) => !!entry && (!!entry.courseId || !!entry.className.trim());
-  // A saved schedule with no classes in it tells us nothing about free periods.
-  const knowsFreePeriods = day.blocks.some(block => hasClass(block.entry));
-  const block = findCurrentAndNext(
-    day.blocks.filter(block => block.kind === "PERIOD" && (!knowsFreePeriods || hasClass(block.entry))),
-    minutes,
-  ).current;
-  if (!block) return null;
-
-  const staff = !isStudent(user);
-  return {
-    label: block.entry?.className.trim() || block.displayLabel,
-    endTime: block.endTime,
-    joke: pick(staff ? staffJokes : studentJokes, `${dateKey}:${block.key}`),
-  };
+  return classLockFor(day.blocks, now.getHours() * 60 + now.getMinutes(), dateKey, !isStudent(user));
 }

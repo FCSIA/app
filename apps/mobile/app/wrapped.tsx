@@ -7,7 +7,7 @@ import { Screen } from "@/components/screen";
 import { Section, Txt } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { layout, radii, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 
 export default function WrappedScreen() {
@@ -41,7 +41,7 @@ export default function WrappedScreen() {
             <View style={{ gap: spacing.xl }}>
               <WrappedHero
                 schoolYear={item.schoolYearLabel}
-                range={`${formatDate(item.rangeStart)}–${formatDate(item.rangeEnd)}`}
+                range={`${formatDate(item.rangeStart)}–${formatDate(new Date(item.rangeEnd).getTime() - 1)}`}
               />
 
               <Section title="Your year in motion">
@@ -71,7 +71,7 @@ export default function WrappedScreen() {
                 <Txt variant="title">
                   {item.pathway.label ?? item.pathway.major ?? "Pathway not assigned"}
                 </Txt>
-                <Txt tone="muted">
+                <Txt>
                   {item.pathway.peers} peer{item.pathway.peers === 1 ? "" : "s"}
                   {item.pathway.lanyardColor ? ` · ${item.pathway.lanyardColor} lanyard` : ""}
                 </Txt>
@@ -85,24 +85,27 @@ export default function WrappedScreen() {
 }
 
 function WrappedClosed({ schoolYear, opensAt }: { schoolYear: string; opensAt: string }) {
-  const { color } = useTheme();
+  const { color, cardBorder, cardShadow } = useTheme();
 
   return (
     <View
       style={{
-        minHeight: 220,
+        minHeight: 150,
         justifyContent: "flex-end",
         gap: spacing.sm,
         padding: spacing.xl,
-        borderRadius: radii.xl,
-        backgroundColor: color("secondary"),
+        borderRadius: radii.lg,
+        borderWidth: cardBorder,
+        boxShadow: cardShadow,
+        borderColor: color("border"),
+        backgroundColor: color("card"),
       }}
     >
       <Txt variant="overline" tone="primary">
         {schoolYear}
       </Txt>
       <Txt variant="display">Your year is still unfolding.</Txt>
-      <Txt tone="muted">Wrapped opens {formatDate(opensAt)}.</Txt>
+      <Txt>Wrapped opens {formatDate(opensAt)}.</Txt>
     </View>
   );
 }
@@ -113,19 +116,19 @@ function WrappedHero({ schoolYear, range }: { schoolYear: string; range: string 
   return (
     <View
       style={{
-        minHeight: 240,
+        minHeight: 160,
         justifyContent: "space-between",
-        padding: spacing.xl,
+        padding: spacing.lg,
         borderRadius: radii.xl,
         backgroundColor: color("primary"),
       }}
     >
-      <Sparkles size={26} color={color("primaryForeground")} strokeWidth={1.8} />
-      <View style={{ gap: spacing.sm }}>
+      <Sparkles size={26} color={color("primaryForeground")} strokeWidth={1.75} />
+      <View style={{ gap: spacing.md }}>
         <Txt variant="overline" style={{ color: color("primaryForeground") }}>
           {schoolYear} · {range}
         </Txt>
-        <Txt variant="display" style={{ color: color("primaryForeground"), fontSize: 36, lineHeight: 42 }}>
+        <Txt variant="display" style={{ color: color("primaryForeground"), fontSize: 26, lineHeight: 32 }}>
           This was your IA year.
         </Txt>
       </View>
@@ -151,7 +154,7 @@ function StoryBeat({
       style={{
         flexDirection: "row",
         gap: spacing.md,
-        paddingVertical: spacing.lg,
+        paddingVertical: spacing.md,
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: color("border"),
       }}
@@ -161,14 +164,14 @@ function StoryBeat({
       </Txt>
       <View style={{ flex: 1, gap: spacing.xs }}>
         <Txt variant="section">{title}</Txt>
-        <Txt tone="muted">{body}</Txt>
+        <Txt>{body}</Txt>
       </View>
     </View>
   );
 }
 
 function WrappedHighlights({ item }: { item: any }) {
-  const { color } = useTheme();
+  const { color, cardBorder, cardShadow } = useTheme();
   const highlights = [
     item.topChannel
       ? { label: "Top channel", value: `${item.topChannel.clubName} · #${item.topChannel.channelName}` }
@@ -189,7 +192,7 @@ function WrappedHighlights({ item }: { item: any }) {
   ].filter((highlight): highlight is { label: string; value: string } => highlight !== null);
 
   return (
-    <View style={{ borderRadius: radii.lg, backgroundColor: color("secondary"), paddingHorizontal: spacing.md }}>
+    <View style={{ borderRadius: radii.lg, borderWidth: cardBorder, boxShadow: cardShadow, borderColor: color("border"), backgroundColor: color("card"), paddingHorizontal: spacing.lg }}>
       {highlights.map((highlight, index) => (
         <Highlight
           key={highlight.label}
@@ -207,10 +210,10 @@ function Highlight({ label, value, last = false }: { label: string; value: strin
   return (
     <View
       style={{
-        minHeight: 62,
+        minHeight: 48,
         justifyContent: "center",
-        gap: 2,
-        paddingVertical: spacing.sm,
+        gap: layout.textGap,
+        paddingVertical: spacing.md,
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: color("border"),
       }}
@@ -223,6 +226,7 @@ function Highlight({ label, value, last = false }: { label: string; value: strin
   );
 }
 
+// The server sends Wrapped's dates as UTC days; the phone's own zone would show the day before.
 function formatDate(value: string | number) {
-  return new Date(value).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  return new Date(value).toLocaleDateString(undefined, { month: "long", day: "numeric", timeZone: "UTC" });
 }

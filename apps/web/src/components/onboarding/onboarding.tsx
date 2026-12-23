@@ -82,6 +82,7 @@ export function OnboardingBanner() {
   return (
     <Banner
       variant="fixed"
+      size="compact"
       icon={ListChecks}
       open={reminded && !hidden}
       dismissible
@@ -99,10 +100,10 @@ export function OnboardingBanner() {
           });
       }}
     >
-      <BannerTitle>
-        {started ? `Finish setting up IA App · ${progress}` : "Set up IA App"}
+      <BannerTitle className="truncate">
+        {started ? `Setup: ${progress}` : "Set up IA App"}
       </BannerTitle>
-      <BannerActions>
+      <BannerActions className="@max-sm/banner:!col-start-3 @max-sm/banner:!row-start-1 @max-sm/banner:!-my-1 @max-sm/banner:!ml-2">
         <BannerAction
           variant="primary"
           onClick={(event) => openSetup(event.currentTarget)}

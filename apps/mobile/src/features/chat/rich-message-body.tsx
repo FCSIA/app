@@ -6,6 +6,7 @@ import {
 } from "react-native-enriched-markdown";
 import { Txt, useToast } from "@/components/ui";
 import { useTheme } from "@/lib/theme";
+import { fonts } from "@/lib/tokens";
 import { classifyChatLink, sanitizeChatMarkdown } from "./chat-markdown";
 import { hideChatGifLinks } from "~/apps/shared/chat/gifs";
 
@@ -28,12 +29,13 @@ export function RichMessageBody({ body, bodyMarkdown }: RichMessageBodyProps) {
     () => ({
       paragraph: {
         color: color("foreground"),
+        fontFamily: fonts.regular,
         fontSize: 15,
-        lineHeight: 21,
+        lineHeight: 22,
         marginTop: 0,
         marginBottom: 0,
       },
-      strong: { color: color("foreground") },
+      strong: { color: color("foreground"), fontFamily: fonts.semibold, fontWeight: "normal" },
       em: { color: color("foreground") },
       underline: { color: color("foreground") },
       link: { color: color("primary"), underline: true },
@@ -84,10 +86,7 @@ export function RichMessageBody({ body, bodyMarkdown }: RichMessageBodyProps) {
 
   if (canRenderAsPlainText) {
     return body ? (
-      <Txt
-        selectable
-        style={{ fontSize: 15, fontWeight: "500", lineHeight: 21 }}
-      >
+      <Txt style={{ fontSize: 15, lineHeight: 21 }}>
         {body}
       </Txt>
     ) : null;
@@ -97,7 +96,8 @@ export function RichMessageBody({ body, bodyMarkdown }: RichMessageBodyProps) {
     <EnrichedMarkdownText
       markdown={markdown}
       flavor="github"
-      selectable
+      // Holding a message opens its menu, which has Copy; selecting would open the phone's own on top.
+      selectable={false}
       allowFontScaling
       maxFontSizeMultiplier={1.6}
       enableLinkPreview={false}

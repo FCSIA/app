@@ -1,7 +1,7 @@
 'use client';
 import { MAX_EVENT_DESCRIPTION_CHARACTERS, MAX_EVENT_TITLE_CHARACTERS } from '~/apps/shared/limits';
 
-import { EVENT_CANCEL_ANY_WEB_ROLES, hasAnyRole } from '~/apps/shared/roles';
+import { EVENT_CANCEL_ANY_ROLES, hasAnyRole } from '~/apps/shared/roles';
 import { AppShell } from '@/components/layout/AppShell';
 import { format } from 'date-fns';
 import Link from 'next/link';
@@ -36,7 +36,7 @@ function EventCard({ event, onApprove, onReject, onCancel, user, hydrated }: {
   user: AppUser | null;
   hydrated: boolean;
 }) {
-  const isAdmin = hasAnyRole(user, EVENT_CANCEL_ANY_WEB_ROLES);
+  const isAdmin = hasAnyRole(user, EVENT_CANCEL_ANY_ROLES);
   const isAuthor = event.authorId === user?._id;
 
   return (
@@ -49,11 +49,14 @@ function EventCard({ event, onApprove, onReject, onCancel, user, hydrated }: {
           <div className="flex items-start justify-between gap-3 sm:gap-4">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap mb-2.5">
-                <Badge variant="solid" size="sm" color={eventStatusColor(event.status)}>
-                  {eventStatusLabel(event.status)}
-                </Badge>
-                <Badge variant="solid" size="sm" color={event.club ? 'blue' : 'gray'}>
-                  {event.club?.name || 'General'}
+                {/* Published is the normal state, so only the exceptions are labeled. */}
+                {event.status !== 'PUBLISHED' && (
+                  <Badge variant="solid" size="sm" color={eventStatusColor(event.status)}>
+                    {eventStatusLabel(event.status)}
+                  </Badge>
+                )}
+                <Badge variant="solid" size="sm" color="gray">
+                  {event.club?.name || 'School-wide'}
                 </Badge>
               </div>
               <Link href={eventHref(event._id)} className="block">
@@ -80,7 +83,7 @@ function EventCard({ event, onApprove, onReject, onCancel, user, hydrated }: {
                   <Button size="sm" leadingIcon={Check} onClick={() => onApprove(event._id)} className="h-8 gap-1.5">
                     Approve
                   </Button>
-                  <Button size="sm" variant="primary" leadingIcon={X} onClick={() => onReject(event._id)} className="h-8 gap-1.5">
+                  <Button size="sm" variant="tertiary" leadingIcon={X} onClick={() => onReject(event._id)} className="h-8 gap-1.5">
                     Reject
                   </Button>
                 </div>
@@ -108,16 +111,12 @@ export default function EventsPage() {
 
   return (
     <AppShell>
-      <div className={cn(
-        'relative isolate mx-auto max-w-3xl space-y-6',
-        'before:pointer-events-none before:absolute before:-inset-3 before:-z-10',
-        'before:rounded-2xl before:border before:border-border before:bg-card',
-      )}>
+      <div className="mx-auto max-w-3xl space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold text-foreground">Events</h1>
           {canCreate && (
             <Button onClick={() => setShowNew(true)} leadingIcon={Plus}>
-              New Event
+              New event
             </Button>
           )}
         </div>
@@ -125,7 +124,7 @@ export default function EventsPage() {
         <SearchInput
           value={search}
           onValueChange={setSearch}
-          placeholder="Search events by title, location, or club..."
+          placeholder="Search events"
           className="bg-background border-border focus:border-primary focus:ring-primary/20"
         />
 
@@ -133,7 +132,7 @@ export default function EventsPage() {
           <CardGroup border="outlined" className={cn('overflow-hidden bg-card border-border', CARD_SURFACE_FOREGROUND)}>
             <Card className="bg-transparent">
               <CardHeader className="pb-3 border-b border-border/40 mb-4">
-                <CardTitle className="text-lg font-semibold">Create Event</CardTitle>
+                <CardTitle className="text-lg font-semibold">Create event</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <form
@@ -230,7 +229,7 @@ export default function EventsPage() {
                   ) : null}
                   <div className="flex gap-2 pt-4 border-t border-border/40 mt-4">
                     <Button type="submit" disabled={createPending} className="flex-1">
-                      Create Event
+                      Create event
                     </Button>
                     <Button type="button" variant="ghost" onClick={() => setShowNew(false)} className="flex-1">
                       Cancel
@@ -259,8 +258,8 @@ export default function EventsPage() {
           <>
             {filteredPending.length > 0 && (
               <section className="space-y-4">
-                <h2 className="flex items-center gap-2 text-sm uppercase tracking-wider font-semibold text-muted-foreground">
-                  <AlertCircle size={16} className="text-tone-caution" /> Pending Approval ({filteredPending.length})
+                <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <AlertCircle size={16} className="text-tone-caution" /> Waiting for approval ({filteredPending.length})
                 </h2>
                 <div className="space-y-4">
                   {filteredPending.map((ev) => <EventCard key={ev._id} event={ev} user={user} hydrated={hydrated} onApprove={handleApprove} onReject={handleReject} onCancel={handleCancel} />)}
@@ -269,14 +268,14 @@ export default function EventsPage() {
             )}
 
             <section className="space-y-4">
-              <h2 className="text-sm uppercase tracking-wider font-semibold text-foreground">Upcoming Events</h2>
+              <h2 className="text-base font-semibold text-foreground">Upcoming</h2>
               {isLoading ? (
                 <p className="text-muted-foreground text-sm">Loading…</p>
               ) : filteredUpcoming.length === 0 ? (
           <CardGroup border="outlined" className={cn('overflow-hidden bg-card border-border border-dashed', CARD_SURFACE_FOREGROUND)}>
                   <Card className="bg-transparent">
                     <CardContent className="text-center py-12">
-                      <p className="text-muted-foreground">{isSearching ? 'No upcoming events match search' : 'No upcoming events'}</p>
+                      <p className="text-muted-foreground">{isSearching ? 'No upcoming events match your search' : 'No upcoming events'}</p>
                     </CardContent>
                   </Card>
                 </CardGroup>
@@ -289,7 +288,7 @@ export default function EventsPage() {
 
             {filteredPast.length > 0 && (
               <section className="space-y-4">
-                <h2 className="text-sm uppercase tracking-wider font-semibold text-foreground">Past Events</h2>
+                <h2 className="text-base font-semibold text-foreground">Past</h2>
                 <div className="space-y-4">
                   {filteredPast.map((ev) => <EventCard key={ev._id} event={ev} user={user} hydrated={hydrated} onApprove={() => { }} onReject={() => { }} onCancel={() => { }} />)}
                 </div>

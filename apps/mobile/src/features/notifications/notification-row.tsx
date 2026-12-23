@@ -1,0 +1,97 @@
+import { View } from "react-native";
+import type { FunctionReturnType } from "convex/server";
+import {
+  AtSign,
+  Bell,
+  ClipboardList,
+  Hash,
+  KeyRound,
+  Megaphone,
+  MessageSquareWarning,
+  Presentation,
+  Reply,
+  Shield,
+  Ticket,
+  UserPlus,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react-native";
+import { Avatar, ClubAvatar, PressableScale, Txt } from "@/components/ui";
+import { useQuery } from "@/lib/convex-react";
+import { relativeTime, timeAgo } from "@/lib/format";
+import { clubsQueries } from "@/lib/tab-queries";
+import { useTheme } from "@/lib/theme";
+import { layout, radii, spacing } from "@/lib/tokens";
+import type { api } from "~/apps/convex/src/_generated/api";
+import { inboxCategoryLabel, inboxText, type InboxEntry } from "~/apps/shared/notification-inbox";
+import type { NotificationCategory } from "~/apps/shared/notifications";
+
+export type InboxNotification = FunctionReturnType<typeof api.notifications.inbox.list>[number];
+
+const PICTURE = 40;
+
+const CATEGORY_ICONS: Record<NotificationCategory, LucideIcon> = {
+  SCHOOL_ANNOUNCEMENT: Megaphone,
+  CLUB_ANNOUNCEMENT: Megaphone,
+  CLUB_JOIN_REQUEST: UserPlus,
+  CLUB_CHANNEL_MESSAGE: Hash,
+  CLUB_CHANNEL_MENTION: AtSign,
+  CLUB_CHANNEL_TAG_MENTION: AtSign,
+  CLUB_CHANNEL_THREAD: Reply,
+  EVENT: Ticket,
+  FLEX_FRIDAY: Presentation,
+  CONTENT_MODERATED: Shield,
+  FEEDBACK: MessageSquareWarning,
+  FRIEND_REQUEST: UsersRound,
+  FRIEND_SCHEDULE_CHANGE: ClipboardList,
+  ACCOUNT_SECURITY: KeyRound,
+};
+
+/** Where the lines between notifications start, under the text. */
+export const NOTIFICATION_INSET = PICTURE;
+
+export type NotificationClubs = ReadonlyMap<string, { name: string; logoUrl?: string | null }>;
+
+/** This person's clubs by id, so a notification can wear its club's logo. */
+export function useNotificationClubs(): NotificationClubs {
+  const mine = clubsQueries.mine();
+  const clubs = useQuery(mine.query, mine.args);
+  return new Map((clubs?.clubs ?? []).map((club) => [club._id as string, club]));
+}
+
+const DETAIL_LENGTH = 90;
+
+/** One notification, read as a sentence: who or what, what happened, and how long ago. */
+export function NotificationRow({ entry, isNew, clubs, onPress }: { entry: InboxEntry<InboxNotification>; isNew: boolean; clubs: NotificationClubs; onPress: () => void }) {
+  const { color } = useTheme();
+  const { item, count } = entry;
+  const { title, detail } = inboxText(item);
+  const club = "clubId" in item.subject && item.subject.clubId ? clubs.get(item.subject.clubId) : undefined;
+  const Icon = CATEGORY_ICONS[item.category] ?? Bell;
+
+  return (
+    <PressableScale
+      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, detail, count > 1 ? `${count} times` : null, relativeTime(Date.parse(item.createdAt))].filter(Boolean).join(", ")}
+      onPress={onPress}
+      style={{ minHeight: 68, paddingHorizontal: layout.cardPadding, paddingVertical: layout.rowPadding, flexDirection: "row", alignItems: "center", gap: spacing.md }}
+    >
+      {item.person ? (
+        <Avatar person={item.person} size={PICTURE} />
+      ) : club ? (
+        <ClubAvatar uri={club.logoUrl} name={club.name} size={PICTURE} />
+      ) : (
+        <View style={{ width: PICTURE, height: PICTURE, borderRadius: radii.pill, alignItems: "center", justifyContent: "center", backgroundColor: color("secondary") }}>
+          <Icon size={18} color={color("foreground")} strokeWidth={1.75} />
+        </View>
+      )}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt numberOfLines={4}>
+          <Txt style={{ fontWeight: "600" }}>{title}</Txt>
+          {detail ? ` ${detail.length > DETAIL_LENGTH ? `${detail.slice(0, DETAIL_LENGTH).trimEnd()}…` : detail}` : ""}
+          <Txt tone="muted">{`  ${count > 1 ? `${count}× · ` : ""}${timeAgo(Date.parse(item.createdAt))}`}</Txt>
+        </Txt>
+      </View>
+      {isNew ? <View style={{ width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : null}
+    </PressableScale>
+  );
+}

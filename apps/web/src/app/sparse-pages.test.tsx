@@ -20,8 +20,6 @@ vi.mock("@/components/layout/AppShell", () => ({ AppShell: ({ children }: { chil
 vi.mock("@/components/layout/page-frame", () => ({
   PageFrame: ({ children }: { children: ReactNode }) => children,
   Panel: ({ children }: { children: ReactNode }) => children,
-  HeroBand: () => null,
-  HeroStat: () => null,
 }));
 vi.mock("@/components/ui/select", () => ({
   Select: () => null, SelectTrigger: () => null, SelectItem: () => null, SelectContent: () => null,
@@ -38,7 +36,7 @@ test.each(["courses", "notifications"])("%s can load through a page with no matc
   page.status = "CanLoadMore";
   page.loadMore.mockClear();
   page.results = kind === "courses" ? [] : Array.from({length: 50}, (_, i) => ({
-    id: String(i), category: "EVENT", title: "Meeting", isRead: true, createdAt: 1,
+    id: String(i), category: "EVENT", title: "Meeting", body: "", isRead: true, createdAt: 1,
   }));
   try {
     await render();
@@ -48,7 +46,7 @@ test.each(["courses", "notifications"])("%s can load through a page with no matc
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Robotics");
         input.dispatchEvent(new Event("input", { bubbles: true }));
       });
-      expect(container.textContent).toContain("0 of 50 loaded");
+      expect(container.textContent).toContain("Only the latest 50 were searched");
       expect(container.textContent).not.toContain("Meeting");
     }
     expect(more()?.disabled).toBe(false);
@@ -57,7 +55,7 @@ test.each(["courses", "notifications"])("%s can load through a page with no matc
     page.status = "Exhausted";
     page.results = kind === "courses"
       ? [{ id: "41", title: "Robotics", slug: "robotics", department: "Engineering", courseNumbers: [] }]
-      : [...page.results, { id: "51", category: "EVENT", title: "Robotics", isRead: true, createdAt: 2 }];
+      : [...page.results, { id: "51", category: "EVENT", title: "Robotics", body: "", isRead: true, createdAt: 2 }];
     await render();
     expect(container.textContent).toContain("Robotics");
     expect(more()).toBeUndefined();

@@ -290,7 +290,7 @@ export function useGlobalCommandActions({
       detail: channel.club.name,
       href: `/clubs/${channel.club._id}/channels/${channel._id}`,
       Icon: Hash,
-      keywords: ['channel', 'club channel', channel.club.name, channel.description ?? ''],
+      keywords: ['channel', 'club channel', channel.club.name],
     }));
 
     return {

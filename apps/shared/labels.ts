@@ -68,3 +68,11 @@ export function titleCaseEnum(value: string) {
     .toLowerCase()
     .replace(/\b\w/g, (character) => character.toUpperCase());
 }
+
+/** What a content report is about, by its stored content type. */
+export const REPORTED_CONTENT_LABELS: Partial<Record<string, string>> = {
+  ANNOUNCEMENT: "Announcement",
+  EVENT: "Event",
+  CLUB_CHANNEL_MESSAGE: "Club message",
+  PREFERRED_NAME: "Preferred name",
+};

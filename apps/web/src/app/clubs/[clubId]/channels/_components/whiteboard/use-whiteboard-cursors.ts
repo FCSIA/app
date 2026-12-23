@@ -9,7 +9,7 @@ import type {
 import { useConvex, useMutation } from '@/lib/convex-react';
 import { api } from '~/apps/convex/src/_generated/api';
 import type { Id } from '~/apps/convex/src/_generated/dataModel';
-import { cursorActiveSince, cursorColor, stepCursor, type CursorPoint } from './whiteboard-sync';
+import { cursorActiveSince, cursorColor, stepCursor, type CursorPoint } from '~/apps/shared/chat/whiteboard-sync';
 
 /** Pointer positions are sent at most this often (about 6-7 per second). */
 const CURSOR_SEND_INTERVAL_MS = 150;

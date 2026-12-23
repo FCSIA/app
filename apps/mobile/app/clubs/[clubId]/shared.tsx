@@ -1,23 +1,22 @@
 import { displayName } from '~/apps/shared/user-name';
 import { useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import { usePaginatedQuery, useQuery } from "@/lib/convex-react";
-import { FileText, FolderOpen, ImageIcon, Search } from "lucide-react-native";
+import { FileText, FolderOpen, ImageIcon } from "lucide-react-native";
 import { DataBoundary } from "@/components/data-boundary";
-import { Screen } from "@/components/screen";
+import { AppDetailHeader, Screen } from "@/components/screen";
 import {
   Button,
   Empty,
-  FilterChip,
   PressableScale,
-  TextField,
   Txt,
 } from "@/components/ui";
 import { AttachmentViewer } from "@/features/chat/attachment-viewer";
 import { formatAttachmentSize, isImageAttachment } from "~/apps/shared/chat/attachments";
 import type { ChatAttachment } from "@/features/chat/types";
+import { MembersOnly } from "@/features/clubs/members-only";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
@@ -68,43 +67,31 @@ export default function ClubSharedScreen() {
   );
 
   return (
-    <Screen title="Shared" keyboardShouldPersistTaps="handled">
-      <DataBoundary data={club} emptyTitle="Club unavailable">
-        {(data) => (
+    <Screen
+      header={
+        <AppDetailHeader
+          title="Files"
+          menu={club?.viewer.canAccessWorkspace && club.channels.length ? {
+            label: "Choose a channel",
+            value: selectedChannelId,
+            onChange: setChannelId,
+            options: club.channels.map((channel) => ({ value: channel._id, label: `#${channel.name}` })),
+          } : undefined}
+          search={results.length ? { value: query, onChange: setQuery, placeholder: "Search files" } : undefined}
+        />
+      }
+      keyboardShouldPersistTaps="handled"
+    >
+      <DataBoundary data={club} missing="club">
+        {(data) => !data.viewer.canAccessWorkspace ? <MembersOnly clubId={clubId} what="files" /> : (
           <View style={{ width: "100%", maxWidth: 720, alignSelf: "center", gap: spacing.lg }}>
-            <Txt variant="label" tone="muted" numberOfLines={1}>
-              {data.name} · files and images
-            </Txt>
-
-            {data.channels.length ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: spacing.sm, paddingRight: spacing.lg }}
-              >
-                {data.channels.map((channel: any) => (
-                  <FilterChip
-                    key={channel._id}
-                    label={`# ${channel.name}`}
-                    selected={channel._id === selectedChannelId}
-                    onPress={() => setChannelId(channel._id)}
-                  />
-                ))}
-              </ScrollView>
-            ) : null}
-
-            {results.length ? (
-              <SearchField value={query} onChange={setQuery} />
-            ) : null}
-
             {!data.channels.length ? (
               <Empty
                 title="No channels yet"
-                body="Files and images shared in club channels will appear here."
-                icon={FolderOpen}
+                phoenix
               />
             ) : status === "LoadingFirstPage" ? (
-              <Txt tone="muted">Loading shared content…</Txt>
+              <Txt>Loading files…</Txt>
             ) : visibleAttachments.length ? (
               <View>
                 {visibleAttachments.map((item, index) => (
@@ -119,12 +106,8 @@ export default function ClubSharedScreen() {
             ) : (
               <Empty
                 title={normalizedQuery ? "No shared content matches" : "Nothing shared here yet"}
-                body={
-                  normalizedQuery
-                    ? "Try another file name, message, or person."
-                    : "Files and images posted in this channel will collect here."
-                }
                 icon={FolderOpen}
+                phoenix={!normalizedQuery}
               />
             )}
 
@@ -141,33 +124,6 @@ export default function ClubSharedScreen() {
       </DataBoundary>
       <AttachmentViewer attachment={selectedAttachment} onClose={() => setSelectedAttachment(null)} />
     </Screen>
-  );
-}
-
-function SearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const { color } = useTheme();
-  return (
-    <View
-      style={{
-        minHeight: 48,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.sm,
-        paddingHorizontal: spacing.md,
-        borderRadius: radii.lg,
-        backgroundColor: color("secondary"),
-      }}
-    >
-      <Search size={18} color={color("mutedForeground")} strokeWidth={1.9} />
-      <TextField
-        accessibilityLabel="Search shared files and images"
-        value={value}
-        onChangeText={onChange}
-        placeholder="Search shared content"
-        returnKeyType="search"
-        style={{ flex: 1, borderWidth: 0, backgroundColor: "transparent", paddingHorizontal: 0 }}
-      />
-    </View>
   );
 }
 
@@ -198,12 +154,12 @@ function SharedAttachmentRow({
       accessibilityRole="button"
       accessibilityLabel={`Open ${attachment.fileName}`}
       onPress={onPress}
-      style={{ minHeight: 72 }}
+      style={{ minHeight: 56 }}
     >
       <View
         style={{
-          minHeight: 72,
-          paddingVertical: spacing.sm,
+          minHeight: 56,
+          paddingVertical: spacing.md,
           flexDirection: "row",
           alignItems: "center",
           gap: spacing.md,
@@ -231,18 +187,15 @@ function SharedAttachmentRow({
               style={{ width: "100%", height: "100%" }}
             />
           ) : (
-            <FileText size={21} color={color("mutedForeground")} strokeWidth={1.8} />
+            <FileText size={21} color={color("mutedForeground")} strokeWidth={1.75} />
           )}
         </View>
         <View style={{ flex: 1, gap: spacing.xs }}>
-          <Txt variant="label" numberOfLines={1}>{attachment.fileName}</Txt>
+          <Txt numberOfLines={1} style={{ fontWeight: "500" }}>{attachment.fileName}</Txt>
           <Txt variant="caption" tone="muted" numberOfLines={1}>{details}</Txt>
-          {attachment.messagePreview ? (
-            <Txt variant="caption" tone="muted" numberOfLines={1}>{attachment.messagePreview}</Txt>
-          ) : null}
         </View>
         {image ? (
-          <ImageIcon size={18} color={color("mutedForeground")} strokeWidth={1.8} />
+          <ImageIcon size={18} color={color("mutedForeground")} strokeWidth={1.75} />
         ) : null}
       </View>
     </PressableScale>

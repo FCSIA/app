@@ -6,20 +6,19 @@ import { ArrowRightLeft, Star, X } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageFrame, Panel } from '@/components/layout/page-frame';
 import { Button } from '@/components/ui/button';
-import { FLOORS, ROOM_LABELS, type Floor } from '@/features/route-finder/building-data';
+import { FLOORS, ROOM_LABELS, type Floor } from '~/apps/shared/route-finder/building-data';
 import { NavigationMap } from '@/features/route-finder/navigation-map';
 import { RoomPicker, type RoomChoice } from '@/features/route-finder/room-picker';
-import { findPath, labelForStair, type RouteResult } from '@/features/route-finder/router';
+import { findPath, labelForStair, type RouteResult } from '~/apps/shared/route-finder/router';
 import {
   RECENT_ROUTES_KEY,
   SAVED_ROUTES_KEY,
-  readRouteList,
   routeEntryKey,
   withRecent,
   withSavedToggled,
-  writeRouteList,
   type RouteEntry,
-} from '@/features/route-finder/saved-routes';
+} from '~/apps/shared/route-finder/saved-routes';
+import { readRouteList, writeRouteList } from '@/features/route-finder/saved-routes';
 
 const START_COLOR = '#16a34a';
 const END_COLOR = '#dc2626';

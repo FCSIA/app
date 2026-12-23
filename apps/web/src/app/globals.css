@@ -167,6 +167,7 @@
   :root {
     color-scheme: light;
     --focus-ring: hsl(var(--ring));
+    --fluid-accent: hsl(var(--primary));
     --mention: var(--foreground);
     --mention-surface: var(--accent);
     /* Outer page backdrop — clean near-white */

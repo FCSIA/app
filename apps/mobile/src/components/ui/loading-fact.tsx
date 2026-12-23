@@ -6,20 +6,21 @@ import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
 import { iaOrbitForTheme } from "@/components/ui/ia-orbit";
 
-export function LoadingFact({ fact }: { fact: LoadingFactValue }) {
-  const { color, name } = useTheme();
+export function LoadingFact({ fact, wide = false }: { fact: LoadingFactValue; wide?: boolean }) {
+  const { color, name, cardBorder, cardShadow } = useTheme();
 
   return (
     <View
       accessibilityLiveRegion="polite"
       style={{
         width: "100%",
-        maxWidth: 360,
+        maxWidth: wide ? undefined : 360,
         flexDirection: "row",
         alignItems: "center",
         gap: spacing.sm,
         borderRadius: radii.lg,
-        borderWidth: 1,
+        borderWidth: cardBorder,
+        boxShadow: cardShadow,
         borderColor: color("border"),
         backgroundColor: color("card"),
         padding: spacing.md,
@@ -44,7 +45,7 @@ export function LoadingFact({ fact }: { fact: LoadingFactValue }) {
             resizeMode="contain"
           />
         ) : (
-          <Lightbulb size={17} color={color("primary")} strokeWidth={1.8} />
+          <Lightbulb size={17} color={color("primary")} strokeWidth={1.75} />
         )}
       </View>
       <Txt tone="muted" style={{ flex: 1, lineHeight: 20 }}>

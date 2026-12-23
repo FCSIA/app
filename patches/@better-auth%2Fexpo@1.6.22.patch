@@ -1,0 +1,29 @@
+diff --git a/dist/client.js b/dist/client.js
+index d224369..211e4a2 100644
+--- a/dist/client.js
++++ b/dist/client.js
+@@ -228,18 +228,20 @@ function storageAdapter(storage) {
+ 		},
+ 		setItem: async (name, value) => {
+ 			const key = normalizeCookieName(name);
++			// No awaits: a request finishing between two chunks would read an empty
++			// cookie jar, save over it, and sign the user out.
+ 			try {
+ 				if (value.length <= STORAGE_VALUE_LIMIT) {
+-					await storage.setItem(key, value);
++					storage.setItem(key, value);
+ 					return;
+ 				}
+-				await storage.setItem(key, "");
++				storage.setItem(key, "");
+ 				const count = Math.ceil(value.length / STORAGE_VALUE_LIMIT);
+ 				for (let i = 0; i < count; i++) {
+ 					const start = i * STORAGE_VALUE_LIMIT;
+-					await storage.setItem(`${key}.${i}`, value.slice(start, start + STORAGE_VALUE_LIMIT));
++					storage.setItem(`${key}.${i}`, value.slice(start, start + STORAGE_VALUE_LIMIT));
+ 				}
+-				await storage.setItem(key, `${CHUNK_MARKER}${count}`);
++				storage.setItem(key, `${CHUNK_MARKER}${count}`);
+ 			} catch (error) {
+ 				console.error(`[better-auth/expo] failed to persist "${key}" to storage`, error);
+ 			}

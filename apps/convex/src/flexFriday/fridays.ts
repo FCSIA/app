@@ -1,6 +1,6 @@
 import { FLEX_FRIDAY_HREF } from "../../../shared/routes";
 import { logAuditEvent } from "../audit/_lib";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import { getCurrentAppUser, getMaybeCurrentAppUser } from "../../lib/currentUser";
 import { flexFridayTypeValidator, flexSessionTypeValidator, pathwayValidator } from "../validators";
@@ -58,7 +58,7 @@ export const create = mutation({
     const user = await getCurrentAppUser(ctx);
 
     if (!canCreateFlexFriday(user.roles)) {
-      throw new Error("Unauthorized");
+      throw new ConvexError("Your account can’t do that");
     }
 
     const date = parseFridayDate(args.date);

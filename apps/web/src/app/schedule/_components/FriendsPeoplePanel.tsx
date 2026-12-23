@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  togetherSummary,
+  type Together,
+} from "~/apps/shared/schedule/friend-overlap";
 import { displayName, greetingName } from "~/apps/shared/user-name";
 
 import { useState } from "react";
@@ -68,7 +72,6 @@ import { FriendSearch } from "./FriendSearch";
 import { useScheduleWorkspace } from "./ScheduleWorkspaceProvider";
 import type { GroupId } from "./FriendsDayPanel";
 
-export type Together = { classes: number; lunch: boolean };
 type GroupDetail = FunctionReturnType<typeof api.schedule.groups.get>;
 
 /** The selected group's people ("All friends" is the default group). */
@@ -208,18 +211,9 @@ function PersonRow({
   const removeKey = `friend-remove:${friend.user._id}`;
   const groupRemoveKey = `group-remove:${friend.user._id}`;
   const shares = friend.visibility === "PUBLIC" && !!friend.schedule;
-  const summary = !shares
-    ? "Doesn't share their schedule"
-    : together && (together.classes > 0 || together.lunch)
-      ? [
-          together.classes > 0
-            ? `${together.classes} ${together.classes === 1 ? "class" : "classes"} together`
-            : null,
-          together.lunch ? "same lunch" : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : `No overlap ${dayName}`;
+  const summary = shares
+    ? togetherSummary(together, dayName)
+    : "Doesn't share their schedule";
 
   return (
     <Card
@@ -250,7 +244,7 @@ function PersonRow({
               </Button>
             }
           />
-          <DropdownContent align="end">
+          <DropdownContent align="end" className="w-56">
             <MenuItem
               index={0}
               icon={Users}
@@ -276,6 +270,7 @@ function PersonRow({
               <MenuItem
                 index={1}
                 icon={UserMinus}
+                destructive
                 label="Remove friend"
                 onSelect={onRemoveFriend}
               />

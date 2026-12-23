@@ -6,7 +6,6 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from "react";
-import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CARD_SURFACE_FOREGROUND } from "@/lib/surface-classes";
 import Link from "next/link";
@@ -31,25 +30,6 @@ export const PanelReservedHeightContext = createContext<number | undefined>(
 
 type PageFrameProps = {
   children: ReactNode;
-  className?: string;
-};
-
-type HeroBandProps = {
-  badge?: ReactNode;
-  title: ReactNode;
-  description?: ReactNode;
-  actions?: ReactNode;
-  aside?: ReactNode;
-  children?: ReactNode;
-  className?: string;
-  contentClassName?: string;
-};
-
-type HeroStatProps = {
-  label: string;
-  value: ReactNode;
-  description?: ReactNode;
-  icon?: LucideIcon;
   className?: string;
 };
 
@@ -81,79 +61,6 @@ export function PageFrame({ children, className }: PageFrameProps) {
       )}
     >
       {children}
-    </div>
-  );
-}
-
-export function HeroBand({
-  badge,
-  title,
-  description,
-  actions,
-  aside,
-  children,
-  className,
-  contentClassName,
-}: HeroBandProps) {
-  return (
-    <section className={cn("flex flex-col gap-8", className)}>
-      <div className="flex flex-col gap-8 xl:flex-row xl:items-start xl:justify-between">
-        <div className={cn("flex-1 space-y-5", contentClassName)}>
-          {badge ? (
-            <div className="flex flex-wrap items-center gap-3">{badge}</div>
-          ) : null}
-          <div className="space-y-4">
-            <h2 className="max-w-3xl text-3xl font-bold tracking-tight text-foreground sm:text-[2.5rem] sm:leading-[1.1]">
-              {title}
-            </h2>
-            {description ? (
-              <p className="max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">
-                {description}
-              </p>
-            ) : null}
-          </div>
-          {actions ? (
-            <div className="flex flex-wrap items-center gap-3">{actions}</div>
-          ) : null}
-        </div>
-        {aside ? (
-          <div className="grid w-full grid-cols-2 gap-3 xl:w-[360px] xl:grid-cols-1">
-            {aside}
-          </div>
-        ) : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-export function HeroStat({
-  label,
-  value,
-  description,
-  icon: Icon,
-  className,
-}: HeroStatProps) {
-  return (
-    <div className={cn("flex items-center justify-between gap-3", className)}>
-      <div className="space-y-1.5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-          {label}
-        </p>
-        <div className="text-2xl font-bold tracking-tight text-foreground">
-          {value}
-        </div>
-        {description ? (
-          <p className="text-xs leading-5 text-muted-foreground">
-            {description}
-          </p>
-        ) : null}
-      </div>
-      {Icon ? (
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-ink">
-          <Icon className="size-4" />
-        </div>
-      ) : null}
     </div>
   );
 }

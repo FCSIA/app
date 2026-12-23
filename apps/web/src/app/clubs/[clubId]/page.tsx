@@ -2,7 +2,6 @@
 
 import { parseClubJoinLink } from "~/apps/shared/routes";
 import { ADMIN_ROLES, hasAnyRole } from "~/apps/shared/roles";
-import { UnreadChannels } from "@/components/clubs/unread-channels";
 import {
   useDeferredValue,
   useEffect,
@@ -78,7 +77,7 @@ function getMemberLimitState(club: ClubDetail) {
 }
 
 function MemberLimitMeter({ club }: { club: ClubDetail }) {
-  const { memberCount, memberLimit, remaining, isFull, percent } =
+  const { memberCount, memberLimit, isFull, percent } =
     getMemberLimitState(club);
 
   return (
@@ -102,19 +101,13 @@ function MemberLimitMeter({ club }: { club: ClubDetail }) {
             className="h-1 bg-muted"
             indicatorClassName={isFull ? "bg-destructive" : "bg-primary"}
           />
-          <p
-            className={`text-xs leading-4 ${isFull ? "font-medium text-destructive" : "text-muted-foreground"}`}
-          >
-            {isFull
-              ? "Full. New members can join when a spot opens."
-              : `${remaining} ${remaining === 1 ? "spot" : "spots"} open.`}
-          </p>
+          {isFull ? (
+            <p className="text-xs font-medium leading-4 text-destructive">
+              Full. New members can join when a spot opens.
+            </p>
+          ) : null}
         </div>
-      ) : (
-        <p className="text-xs leading-4 text-muted-foreground">
-          No member limit.
-        </p>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -133,7 +126,7 @@ function OverviewRoster({
   return (
     <DisclosureSection
       title={title}
-      meta={onlineCount === undefined ? undefined : `${onlineCount} online`}
+      meta={onlineCount ? `${onlineCount} online` : undefined}
     >
       <CardGroup orientation="inline" separated className="gap-0">
         {people.map((person) => (
@@ -155,7 +148,7 @@ function OverviewMembers({ club }: { club: ClubDetail }) {
   return (
     <DisclosureSection
       title="Members"
-      meta={onlineCount === undefined ? undefined : `${onlineCount} online`}
+      meta={onlineCount ? `${onlineCount} online` : undefined}
     >
       <MemberLimitMeter club={club} />
     </DisclosureSection>
@@ -710,8 +703,6 @@ export default function ClubOverviewPage() {
           club={club}
           canEdit={club.viewer.permissions.manageClubSettings}
         />
-
-        <UnreadChannels clubId={clubId as Id<"clubs">} />
 
         <CardGroup
           border="outlined"

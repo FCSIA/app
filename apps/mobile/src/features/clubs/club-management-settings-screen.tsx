@@ -1,14 +1,14 @@
-import { errorMessage } from "@/lib/errors";
-import { isAdmin } from "~/apps/shared/roles";
 import { useState } from "react";
 import { Alert, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { useMutation, useQuery } from "@/lib/convex-react";
 import type { FunctionReturnType } from "convex/server";
-import { AtSign, ChevronRight, Trash2 } from "lucide-react-native";
+import { AtSign, HandHeart, Trash2 } from "lucide-react-native";
+import type { HeaderMenu } from "@/components/app-header";
 import { DataBoundary } from "@/components/data-boundary";
-import { Screen } from "@/components/screen";
-import { Button, PressableScale, Section, TextField, Txt, useToast } from "@/components/ui";
+import { AppDetailHeader, Screen } from "@/components/screen";
+import { SwipePages } from "@/components/swipe-pages";
+import { Button, RowGroup, Switch, TextField, Txt } from "@/components/ui";
+import { ClubChannelsSettings } from "@/features/clubs/club-channels-settings";
 import {
   ClubFormField,
   JoinPolicyControl,
@@ -16,106 +16,121 @@ import {
   parseMemberLimit,
   type ClubJoinPolicy,
 } from "@/features/clubs/club-management-controls";
+import { ClubRolesSettings } from "@/features/clubs/club-roles-settings";
+import { SettingsRow } from "@/components/settings-row";
+import { canOpenClubSettings } from "@/features/clubs/club-settings-access";
+import { useTask } from "@/lib/use-task";
 import { useLiveCurrentUser } from "@/lib/auth";
-import { useTheme } from "@/lib/theme";
+import { useMutation, useQuery } from "@/lib/convex-react";
 import { spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 import type { Id } from "~/apps/convex/src/_generated/dataModel";
+import { isAdmin } from "~/apps/shared/roles";
 
-type ClubDetail = NonNullable<FunctionReturnType<typeof api.clubs.detail.get>>;
+export type ClubDetail = NonNullable<FunctionReturnType<typeof api.clubs.detail.get>>;
 
 export function ClubManagementSettingsScreen() {
   const { clubId } = useLocalSearchParams<{ clubId: string }>();
-  const detail = useQuery(
-    api.clubs.detail.get,
-    clubId ? { clubId: clubId as Id<"clubs"> } : "skip",
-  );
+  const club = useQuery(api.clubs.detail.get, clubId ? { clubId: clubId as Id<"clubs"> } : "skip");
+  const header = (menu?: HeaderMenu) => <AppDetailHeader title="Club settings" menu={menu} />;
 
+  if (!club) {
+    return (
+      <Screen navigation={header()}>
+        <DataBoundary data={club} missing="club">{() => null}</DataBoundary>
+      </Screen>
+    );
+  }
+  if (!canOpenClubSettings(club.viewer)) return <Redirect href={`/clubs/${club._id}`} />;
+
+  const { permissions, canManageChannels, canManageMembership } = club.viewer;
   return (
-    <Screen title="Club settings" keyboardShouldPersistTaps="handled">
-      <DataBoundary data={detail} emptyTitle="Club unavailable">
-        {(club) =>
-          club.viewer?.canManageMembership ? (
-            <ClubSettingsForm key={club._id} club={club} />
-          ) : (
-            <Redirect href={`/clubs/${club._id}`} />
-          )
-        }
-      </DataBoundary>
-    </Screen>
+    <SwipePages
+      header={header}
+      pages={[
+        ...(permissions.manageClubSettings
+          ? [{ id: "details", title: "Details", content: <ClubDetailsForm key={club._id} club={club} /> }]
+          : []),
+        ...(canManageChannels ? [{ id: "channels", title: "Channels", content: <ClubChannelsSettings club={club} /> }] : []),
+        ...(permissions.manageRoles ? [{ id: "roles", title: "Roles", content: <ClubRolesSettings clubId={club._id} /> }] : []),
+        ...(canManageMembership || permissions.manageClubSettings
+          ? [{ id: "more", title: "More", content: <ClubMoreSettings club={club} /> }]
+          : []),
+      ]}
+    />
   );
 }
 
-function ClubSettingsForm({ club }: { club: ClubDetail }) {
+function ClubDetailsForm({ club }: { club: ClubDetail }) {
   const updateClub = useMutation(api.clubs.management.update);
-  const deactivateClub = useMutation(api.clubs.management.deactivate);
-  const user = useLiveCurrentUser();
+  const { busy, run } = useTask();
   const [name, setName] = useState(club.name);
   const [description, setDescription] = useState(club.description ?? "");
   const [overview, setOverview] = useState(club.overview ?? "");
   const [joinPolicy, setJoinPolicy] = useState<ClubJoinPolicy>(club.joinPolicy);
-  const [memberLimit, setMemberLimit] = useState(
-    club.memberLimit === undefined ? "" : String(club.memberLimit),
-  );
-  const [saving, setSaving] = useState(false);
-  const [deactivating, setDeactivating] = useState(false);
-  const { showToast } = useToast();
-  const { color } = useTheme();
-  const canDeactivate = isAdmin(user);
+  const [memberLimit, setMemberLimit] = useState(club.memberLimit === undefined ? "" : String(club.memberLimit));
   const parsedMemberLimit = memberLimit.trim() ? parseMemberLimit(memberLimit) : undefined;
   const limitIsValid = parsedMemberLimit !== null && !(club.memberLimit !== undefined && parsedMemberLimit === undefined);
-  const nextName = name.trim();
-  const nextDescription = description.trim();
-  const nextOverview = overview.trim();
   const isDirty =
-    nextName !== club.name ||
-    nextDescription !== (club.description ?? "") ||
-    nextOverview !== (club.overview ?? "") ||
+    name.trim() !== club.name ||
+    description.trim() !== (club.description ?? "") ||
+    overview.trim() !== (club.overview ?? "") ||
     joinPolicy !== club.joinPolicy ||
     (parsedMemberLimit !== undefined && parsedMemberLimit !== club.memberLimit);
-  const canSave = !!nextName && limitIsValid && isDirty && !saving && !deactivating;
 
-  async function save() {
-    if (!canSave) return;
-    setSaving(true);
-    try {
-      await updateClub({
+  function save() {
+    void run("save", "Settings weren’t saved", () =>
+      updateClub({
         clubId: club._id,
-        name: nextName,
-        description: nextDescription,
-        overview: nextOverview,
+        name: name.trim(),
+        description: description.trim(),
+        overview: overview.trim(),
         joinPolicy,
-        ...(parsedMemberLimit === undefined ? {} : { memberLimit: parsedMemberLimit }),
-      });
-      showToast({ title: "Club settings saved", tone: "success" });
-    } catch (error) {
-      showToast({
-        title: "Settings weren't saved",
-        body: errorMessage(error),
-        tone: "warning",
-      });
-    } finally {
-      setSaving(false);
-    }
+        ...(parsedMemberLimit == null ? {} : { memberLimit: parsedMemberLimit }),
+      }), "Club settings saved");
   }
 
-  async function deactivate() {
-    if (!canDeactivate || deactivating) return;
-    setDeactivating(true);
-    try {
-      await deactivateClub({ clubId: club._id });
-      showToast({ title: "Club deactivated", tone: "success" });
-      router.replace("/clubs");
-    } catch (error) {
-      showToast({
-        title: "Club wasn't deactivated",
-        body: errorMessage(error),
-        tone: "warning",
-      });
-    } finally {
-      setDeactivating(false);
-    }
-  }
+  return (
+    <View style={{ gap: spacing.lg }}>
+      <ClubFormField label="Name">
+        <TextField accessibilityLabel="Club name" autoCapitalize="words" maxLength={80} value={name} onChangeText={setName} />
+      </ClubFormField>
+      <ClubFormField label="Description" hint="Shown in the club list">
+        <TextField
+          accessibilityLabel="Club description"
+          maxLength={240}
+          multiline
+          placeholder="A quick summary for the club directory"
+          value={description}
+          onChangeText={setDescription}
+          style={{ minHeight: 66 }}
+        />
+      </ClubFormField>
+      <ClubFormField label="Overview" hint="Shown to people who haven’t joined">
+        <TextField
+          accessibilityLabel="Club overview"
+          maxLength={1200}
+          multiline
+          placeholder="What members should know"
+          value={overview}
+          onChangeText={setOverview}
+          style={{ minHeight: 84 }}
+        />
+      </ClubFormField>
+      <JoinPolicyControl value={joinPolicy} onChange={setJoinPolicy} />
+      <MemberLimitField value={memberLimit} onChange={setMemberLimit} optional />
+      {!limitIsValid ? <Txt variant="caption" tone="destructive">Use a member limit from 10 to 200.</Txt> : null}
+      <Button title="Save changes" loading={busy !== null} disabled={!name.trim() || !limitIsValid || !isDirty} onPress={save} />
+    </View>
+  );
+}
+
+function ClubMoreSettings({ club }: { club: ClubDetail }) {
+  const user = useLiveCurrentUser();
+  const navigation = useQuery(api.clubs.detail.getWorkspaceNavigation, { clubId: club._id });
+  const setVolunteerTracking = useMutation(api.clubs.management.setVolunteerTrackingEnabled);
+  const deactivateClub = useMutation(api.clubs.management.deactivate);
+  const { busy, run } = useTask();
 
   function confirmDeactivate() {
     Alert.alert(
@@ -123,135 +138,56 @@ function ClubSettingsForm({ club }: { club: ClubDetail }) {
       "It will disappear from club lists and members will lose access. This cannot be undone in the app.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Deactivate", style: "destructive", onPress: () => void deactivate() },
+        {
+          text: "Deactivate",
+          style: "destructive",
+          onPress: async () => {
+            if (await run("deactivate", "Club wasn’t deactivated", () => deactivateClub({ clubId: club._id }), "Club deactivated")) {
+              router.replace("/clubs");
+            }
+          },
+        },
       ],
     );
   }
 
   return (
-    <View style={{ width: "100%", maxWidth: 720, alignSelf: "center", gap: spacing.xl }}>
-      <Txt variant="label" tone="muted" numberOfLines={1}>{club.name}</Txt>
-
-      <Section title="Details">
-        <ClubFormField label="Name">
-          <TextField
-            accessibilityLabel="Club name"
-            autoCapitalize="words"
-            maxLength={80}
-            value={name}
-            onChangeText={setName}
-          />
-        </ClubFormField>
-        <ClubFormField label="Description" hint="Directory summary">
-          <TextField
-            accessibilityLabel="Club description"
-            maxLength={240}
-            multiline
-            numberOfLines={3}
-            placeholder="A quick summary for the club directory"
-            value={description}
-            onChangeText={setDescription}
-            style={{ minHeight: 84 }}
-          />
-        </ClubFormField>
-        <ClubFormField label="Overview" hint="Club home">
-          <TextField
-            accessibilityLabel="Club overview"
-            maxLength={1200}
-            multiline
-            numberOfLines={5}
-            placeholder="What members should know"
-            value={overview}
-            onChangeText={setOverview}
-            style={{ minHeight: 116 }}
-          />
-        </ClubFormField>
-      </Section>
-
-      <Section title="Membership">
-        <JoinPolicyControl value={joinPolicy} onChange={setJoinPolicy} />
-        <MemberLimitField value={memberLimit} onChange={setMemberLimit} optional />
-        {!limitIsValid ? (
-          <Txt variant="caption" tone="destructive">
-            Use a member limit from 10 to 200.
-          </Txt>
-        ) : null}
-      </Section>
-
-      <Section title="Workspace">
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel="Manage mention groups"
+    <RowGroup>
+      {club.viewer.canManageMembership ? (
+        <SettingsRow
+          icon={AtSign}
+          title="Mention groups"
+          detail="Reach several people with one @name"
           onPress={() => router.push(`/clubs/${club._id}/tags`)}
-          style={{
-            minHeight: 52,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.md,
-            paddingVertical: spacing.sm,
-          }}
-        >
-          <AtSign size={19} color={color("foreground")} strokeWidth={1.9} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Txt variant="label">Mention groups</Txt>
-            <Txt variant="caption" tone="muted">Organize groups for channel mentions</Txt>
-          </View>
-          <ChevronRight size={19} color={color("mutedForeground")} strokeWidth={1.8} />
-        </PressableScale>
-      </Section>
-
-      <Button
-        title="Save changes"
-        loading={saving}
-        disabled={!canSave}
-        onPress={() => void save()}
-      />
-
-      {canDeactivate ? (
-        <Section title="Danger zone">
-          <DeactivateAction
-            disabled={saving || deactivating}
-            loading={deactivating}
-            onPress={confirmDeactivate}
-          />
-        </Section>
+        />
       ) : null}
-    </View>
-  );
-}
-
-function DeactivateAction({
-  disabled,
-  loading,
-  onPress,
-}: {
-  disabled: boolean;
-  loading: boolean;
-  onPress: () => void;
-}) {
-  const { color } = useTheme();
-
-  return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel="Deactivate club"
-      accessibilityState={{ disabled, busy: loading }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        minHeight: 52,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        paddingVertical: spacing.sm,
-        opacity: disabled ? 0.55 : 1,
-      }}
-    >
-      <Trash2 size={19} color={color("destructive")} strokeWidth={1.9} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Txt variant="label" tone="destructive">{loading ? "Deactivating…" : "Deactivate club"}</Txt>
-        <Txt variant="caption" tone="muted">Remove it from active club lists</Txt>
-      </View>
-    </PressableScale>
+      {navigation?.viewer.canManageClubSettings ? (
+        <SettingsRow
+          icon={HandHeart}
+          title="Volunteer hours"
+          detail="Members log service time with a proof photo"
+          trailing={
+            <Switch
+              label="Volunteer hours"
+              value={navigation.club.volunteerTrackingEnabled}
+              disabled={busy !== null}
+              onValueChange={(enabled) =>
+                void run("volunteer", "Setting wasn’t saved", () => setVolunteerTracking({ clubId: club._id, enabled }))
+              }
+            />
+          }
+        />
+      ) : null}
+      {isAdmin(user) ? (
+        <SettingsRow
+          icon={Trash2}
+          title={busy === "deactivate" ? "Deactivating…" : "Deactivate club"}
+          detail="Remove it from active club lists"
+          destructive
+          disabled={busy !== null}
+          onPress={confirmDeactivate}
+        />
+      ) : null}
+    </RowGroup>
   );
 }

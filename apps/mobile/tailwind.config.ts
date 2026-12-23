@@ -1,5 +1,5 @@
 import type { Config } from "tailwindcss";
-import { themes } from "@ia/design-tokens";
+import { radii, themes } from "@ia/design-tokens";
 
 const light = themes.light;
 const hsl = (token: string) => `hsl(${token.replaceAll(" ", ", ")})`;
@@ -26,15 +26,15 @@ export default {
         border: hsl(light.border)
       },
       borderRadius: {
-        sm: 12,
-        md: 14,
-        lg: 16,
-        xl: 20,
-        "2xl": 22,
+        sm: radii.sm,
+        md: radii.md,
+        lg: radii.lg,
+        xl: radii.xl,
+        "2xl": radii.xl,
         full: 999
       },
       fontFamily: {
-        sans: ["WorkSans"]
+        sans: ["WorkSans-Regular"]
       }
     }
   },

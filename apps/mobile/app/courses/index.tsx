@@ -1,19 +1,19 @@
-import { COURSE_SOURCE_COMPACT_LABELS, courseGradeLabel, pathwayLabel } from "~/apps/shared/labels";
-import { useMemo, useState, type ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { courseGradeLabel } from "~/apps/shared/labels";
+import { useState } from "react";
+import { View } from "react-native";
+import { Check } from "lucide-react-native";
 import { router } from "expo-router";
-import { ChevronRight, Search } from "lucide-react-native";
 import { useQuery } from "@/lib/convex-react";
 import { DataBoundary } from "@/components/data-boundary";
-import { Screen } from "@/components/screen";
-import { FilterChip, PressableScale, TextField, Txt } from "@/components/ui";
+import { AppDetailHeader, Screen } from "@/components/screen";
+import { CompactSearchField, FilterChip, ListRow, RowGroup, Sheet } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 
 const pathways = [
-  { label: "All", value: "ALL" },
+  { label: "All pathways", value: "ALL" },
   { label: "Engineering", value: "ENGINEERING" },
   { label: "IT", value: "INFORMATION_TECHNOLOGY" },
   { label: "Health", value: "HEALTH_SCIENCE" },
@@ -21,13 +21,21 @@ const pathways = [
 
 const grades = ["ALL", "9", "10", "11", "12"] as const;
 
+type Filter = {
+  title: string;
+  value: string;
+  options: { label: string; short: string; value: string }[];
+  onChange: (value: string) => void;
+};
+
 export default function CoursesScreen() {
   const user = useCurrentUser();
-  const { color } = useTheme();
   const [query, setQuery] = useState("");
   const [pathway, setPathway] = useState<(typeof pathways)[number]["value"]>("ALL");
   const [grade, setGrade] = useState<(typeof grades)[number]>("ALL");
   const [department, setDepartment] = useState("ALL");
+  const [openFilter, setOpenFilter] = useState<string | null>(null);
+  const { color } = useTheme();
 
   const catalogMetadata = useQuery(api.courses.catalog.listDepartments, {});
   const courses = useQuery(api.courses.catalog.list, {
@@ -38,151 +46,89 @@ export default function CoursesScreen() {
     limit: 200,
   });
 
-  const departments = useMemo(
-    () => ["ALL", ...(catalogMetadata?.departments ?? [])],
-    [catalogMetadata],
-  );
+  const filters: Filter[] = [
+    {
+      title: "Pathway",
+      value: pathway,
+      options: pathways.map(({ label, value }) => ({ label, short: label, value })),
+      onChange: (value) => setPathway(value as typeof pathway),
+    },
+    {
+      title: "Grade",
+      value: grade,
+      options: grades.map((value) => ({
+        label: value === "ALL" ? "All grades" : `Grade ${value}${value === String(user?.gradeLevel) ? " (yours)" : ""}`,
+        short: `Grade ${value}`,
+        value,
+      })),
+      onChange: (value) => setGrade(value as typeof grade),
+    },
+    {
+      title: "Department",
+      value: department,
+      options: ["ALL", ...(catalogMetadata?.departments ?? [])].map((value) => ({ label: value === "ALL" ? "All departments" : value, short: value, value })),
+      onChange: setDepartment,
+    },
+  ];
+  const shown = filters.find((filter) => filter.title === openFilter);
 
   return (
     <Screen
-      title="Courses"
+      header={<AppDetailHeader title="Courses" />}
       keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ gap: spacing.lg }}
     >
-      <View
-        style={{
-          minHeight: 48,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing.sm,
-          paddingHorizontal: spacing.md,
-          borderRadius: radii.lg,
-          backgroundColor: color("secondary"),
-        }}
-      >
-        <Search size={19} color={color("mutedForeground")} />
-        <TextField
-          accessibilityLabel="Search courses"
-          style={{ flex: 1, borderWidth: 0, backgroundColor: "transparent", paddingHorizontal: 0 }}
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Title, number, or department"
-          returnKeyType="search"
-        />
+      <CompactSearchField
+        accessibilityLabel="Search courses"
+        autoCapitalize="none"
+        autoCorrect={false}
+        placeholder="Search courses"
+        returnKeyType="search"
+        value={query}
+        onChangeText={setQuery}
+        onClear={() => setQuery("")}
+      />
+      <View style={{ flexDirection: "row", gap: 6 }}>
+        {filters.map((filter) => (
+          <FilterChip
+            quiet
+            key={filter.title}
+            label={filter.value === "ALL" ? filter.title : filter.options.find((option) => option.value === filter.value)?.short ?? filter.value}
+            selected={filter.value !== "ALL"}
+            menu
+            onPress={() => setOpenFilter(filter.title)}
+          />
+        ))}
       </View>
-
-      <FilterRail label="Pathway">
-        {pathways.map((item) => (
-          <FilterChip
-            key={item.value}
-            label={item.label}
-            selected={pathway === item.value}
-            onPress={() => setPathway(item.value)}
-          />
-        ))}
-      </FilterRail>
-
-      <FilterRail label="Grade">
-        {grades.map((item) => (
-          <FilterChip
-            key={item}
-            label={item === "ALL" ? "All" : item === String(user?.gradeLevel) ? `${item} · mine` : item}
-            selected={grade === item}
-            onPress={() => setGrade(item)}
-          />
-        ))}
-      </FilterRail>
-
-      <FilterRail label="Department">
-        {departments.map((item) => (
-          <FilterChip
-            key={item}
-            label={item === "ALL" ? "All" : item}
-            selected={department === item}
-            onPress={() => setDepartment(item)}
-          />
-        ))}
-      </FilterRail>
 
       <DataBoundary data={courses} emptyTitle="No courses match these filters">
         {(items) => (
-          <View
-            style={{
-              overflow: "hidden",
-              borderRadius: radii.lg,
-              backgroundColor: color("card"),
-            }}
-          >
-            {items.map((course: any, index) => (
-              <CourseRow key={course.id} course={course} showDivider={index < items.length - 1} />
-            ))}
-          </View>
+          <RowGroup inset={spacing.lg}>
+            {items.map((course: any) => <CourseRow key={course.id} course={course} />)}
+          </RowGroup>
         )}
       </DataBoundary>
+
+      <Sheet open={!!shown} onClose={() => setOpenFilter(null)} title={shown?.title} scrollable={(shown?.options.length ?? 0) > 6}>
+        <RowGroup inset={spacing.lg}>
+          {(shown?.options ?? []).map((option) => (
+            <ListRow
+              key={option.value}
+              title={option.label}
+              trailing={option.value === shown?.value ? <Check size={18} color={color("primary")} strokeWidth={1.75} /> : null}
+              onPress={() => {
+                shown?.onChange(option.value);
+                setOpenFilter(null);
+              }}
+            />
+          ))}
+        </RowGroup>
+      </Sheet>
     </Screen>
   );
 }
 
-function FilterRail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={{ gap: spacing.xs }}>
-      <Txt variant="overline" tone="muted">
-        {label}
-      </Txt>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: spacing.sm, paddingRight: spacing.lg }}
-      >
-        {children}
-      </ScrollView>
-    </View>
-  );
-}
-
-function CourseRow({ course, showDivider }: { course: any; showDivider: boolean }) {
-  const { color } = useTheme();
-  const pathway = course.pathway ? pathwayLabel(course.pathway) ?? null : null;
-  const source = COURSE_SOURCE_COMPACT_LABELS[course.catalogSource as keyof typeof COURSE_SOURCE_COMPACT_LABELS] ?? null;
-  const secondary = [pathway, source].filter(Boolean).join(" · ");
-  const metadata = [courseGradeLabel(course), course.courseNumbers?.join(", ")].filter(Boolean).join(" · ");
-
-  return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={`Open ${course.title}`}
-      onPress={() => router.push(`/courses/${course.slug}`)}
-      style={{ minHeight: 92, paddingHorizontal: spacing.md }}
-    >
-      <View
-        style={{
-          flex: 1,
-          minHeight: 92,
-          paddingVertical: spacing.md,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing.md,
-          borderBottomWidth: showDivider ? 1 : 0,
-          borderBottomColor: color("border"),
-        }}
-      >
-        <View style={{ flex: 1, gap: 3 }}>
-          <Txt variant="overline" tone="primary" numberOfLines={1}>
-            {course.department}
-          </Txt>
-          <Txt variant="section" numberOfLines={2}>
-            {course.title}
-          </Txt>
-          {secondary ? (
-            <Txt variant="caption" tone="muted" numberOfLines={1}>
-              {secondary}
-            </Txt>
-          ) : null}
-          <Txt variant="caption" tone="muted" numberOfLines={1}>
-            {metadata}
-          </Txt>
-        </View>
-        <ChevronRight size={20} color={color("mutedForeground")} />
-      </View>
-    </PressableScale>
-  );
+function CourseRow({ course }: { course: any }) {
+  const grades = courseGradeLabel(course);
+  return <ListRow title={course.title} titleLines={2} value={grades ? `Gr ${grades.replace("-", "–")}` : undefined} accessibilityLabel={[course.title, course.department, grades ? `grade ${grades}` : null].filter(Boolean).join(", ")} onPress={() => router.push(`/courses/${course.slug}`)} />;
 }

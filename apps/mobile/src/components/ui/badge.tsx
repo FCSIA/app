@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
 import { badgeColors, parseHex, type BadgeColor } from "@ia/design-tokens";
 import { useTheme } from "@/lib/theme";
+import { fonts } from "@/lib/tokens";
 
 type BadgeProps = {
   label: string;
@@ -9,12 +10,10 @@ type BadgeProps = {
 };
 
 export function Badge({ label, color = "gray", variant = "solid" }: BadgeProps) {
-  const { color: themeColor, name } = useTheme();
+  const { color: themeColor, cardBorder } = useTheme();
   const badgeColor = badgeColors[color];
-  const backgroundColor = color === "gray" ? themeColor("muted") : hexToRgba(badgeColor, 0.13);
-  const borderColor = color === "gray" ? themeColor("border") : hexToRgba(badgeColor, 0.4);
-  const textColor = color === "gray" ? themeColor("foreground") : badgeColor;
-
+  const backgroundColor = color === "gray" ? themeColor("muted") : hexToRgba(badgeColor, 0.18);
+  
   return (
     <View
       style={{
@@ -24,8 +23,8 @@ export function Badge({ label, color = "gray", variant = "solid" }: BadgeProps) 
         alignItems: "center",
         gap: 6,
         borderRadius: 999,
-        borderWidth: name === "high-contrast" ? 1 : 0,
-        borderColor,
+        borderWidth: cardBorder,
+        borderColor: themeColor("border"),
         backgroundColor,
         paddingHorizontal: 10
       }}
@@ -33,7 +32,7 @@ export function Badge({ label, color = "gray", variant = "solid" }: BadgeProps) 
       {variant === "dot" ? (
         <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: badgeColor }} />
       ) : null}
-      <Text style={{ color: textColor, fontSize: 11, fontWeight: "700" }} numberOfLines={1}>
+      <Text style={{ color: themeColor("foreground"), fontFamily: fonts.medium, fontSize: 12 }} numberOfLines={1}>
         {label}
       </Text>
     </View>

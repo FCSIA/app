@@ -48,7 +48,7 @@ export function nativePushUnavailableReason() {
     return PUSH_NOT_CONFIGURED_MESSAGE;
   }
   if (isExpoGo()) return EXPO_GO_PUSH_MESSAGE;
-  if (!Device.isDevice) return "Physical device required.";
+  if (!Device.isDevice) return "Alerts only work on a real iPhone.";
   return null;
 }
 

@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 
 type Props = {
@@ -29,7 +28,6 @@ export function ChannelDialog({ clubId, open, onOpenChange }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
   const createChannel = useMutation(api.clubs.channels.create);
 
@@ -39,11 +37,9 @@ export function ChannelDialog({ clubId, open, onOpenChange }: Props) {
       const channelId = await createChannel({
         clubId,
         name: name.trim(),
-        description: description.trim() || undefined,
       });
       onOpenChange(false);
       setName('');
-      setDescription('');
       router.push(`/clubs/${clubId}/settings/channels/${channelId}`);
     } catch (error) {
       toast({
@@ -72,16 +68,6 @@ export function ChannelDialog({ clubId, open, onOpenChange }: Props) {
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="announcements, build-team, officers"
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="channel-description">Description</FieldLabel>
-            <Textarea
-              id="channel-description"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="What is this channel for?"
-              rows={3}
             />
           </Field>
         </FieldGroup>

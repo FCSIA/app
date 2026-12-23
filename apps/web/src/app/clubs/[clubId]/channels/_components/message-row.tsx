@@ -602,11 +602,11 @@ export function MessageRow({
                       />
                       {message.author.clubRole &&
                       !message.author.clubRole.isDefault ? (
-                        <span className="text-xs text-muted-foreground">
-                          · {message.author.clubRole.name}
+                        <span className="min-w-0 max-w-[40%] shrink truncate text-xs text-muted-foreground">
+                          {message.author.clubRole.name}
                         </span>
                       ) : null}
-                      <span className="text-xs text-muted-foreground">
+                      <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                         {isSending
                           ? 'Sending…'
                           : formatMessageTime(message.createdAt)}

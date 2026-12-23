@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announcementAudience, filterAnnouncements } from "./model";
+import { announcementAudience, filterAnnouncements, announcementSections } from "./model";
 
 const announcements = [
   {
@@ -75,5 +75,27 @@ describe("announcementAudience", () => {
         targetGrades: [9, 10],
       }),
     ).toBe("Grades 10, 9");
+  });
+});
+
+describe("announcementSections", () => {
+  const post = (id: string, createdAt: number, flags = {}) => ({ id, createdAt, ...flags });
+
+  it("lists a pinned post once, above important and latest posts", () => {
+    const sections = announcementSections([
+      post("old", 1),
+      post("new", 4),
+      post("important", 2, { isPromoted: true }),
+      post("both", 3, { isPromoted: true, isPinned: true }),
+    ]);
+    expect(sections.map(({ title, items }) => [title, items.map((item) => item.id)])).toEqual([
+      ["Pinned for you", ["both"]],
+      ["Important", ["important"]],
+      ["Latest", ["new", "old"]],
+    ]);
+  });
+
+  it("leaves out empty sections", () => {
+    expect(announcementSections([post("only", 1)]).map((section) => section.title)).toEqual(["Latest"]);
   });
 });

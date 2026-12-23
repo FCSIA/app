@@ -3,6 +3,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AUDIT_CATEGORIES, auditActionInfo, auditActionLabel, auditRecordLabel, parseAuditSearch, type AuditCategory } from '~/apps/shared/audit';
+import { auditRuns } from '~/apps/shared/audit-runs';
 import { useQuery, useTransientQuery, useStreamPaginatedQuery } from '@/lib/convex-react';
 import { useCurrentUser } from '@/lib/auth';
 import { api } from '~/apps/convex/src/_generated/api';
@@ -115,6 +116,21 @@ export function useAdminAudit() {
     auditActorScope !== 'ALL' ? { column: 'Actor', field: 'Source', label: auditActorScope === 'SYSTEM' ? 'System' : 'People', clear: () => update({ source: '' }) } : null,
     auditStartDate || auditEndDate ? { column: "When", field: "When", label: `${auditStartDate || 'Any date'} – ${auditEndDate || 'Now'}`, clear: () => update({ from: '', to: '' }) } : null,
   ].filter((chip): chip is AuditFilterChip => !!chip);
+  const [openAuditRuns, setOpenAuditRuns] = useState<ReadonlySet<string>>(new Set());
+  const toggleAuditRun = (leadId: string) =>
+    setOpenAuditRuns((current) => {
+      const next = new Set(current);
+      if (!next.delete(leadId)) next.add(leadId);
+      return next;
+    });
+  const { displayedAuditEvents, auditRunCounts } = useMemo(() => {
+    const runs = auditRuns(auditEvents);
+    return {
+      displayedAuditEvents: runs.flatMap((run) => openAuditRuns.has(run.lead.id) ? run.events : [run.lead]),
+      auditRunCounts: new Map(runs.filter((run) => run.events.length > 1).map((run) => [run.lead.id as string, run.events.length])),
+    };
+  }, [auditEvents, openAuditRuns]);
+
   return {
     auditSearch, setAuditSearch, advancedError: parsed.error,
     auditActor, setAuditActor: (value: string) => update({ person: value, actor: '', actor_name: '' }),
@@ -130,7 +146,7 @@ export function useAdminAudit() {
     setAuditDateRange: (from: string, to: string) => update({ from, to }),
     setAuditEndDateWithBounds: (value: string) => update({ to: value, ...(value && auditStartDate && value < auditStartDate ? { from: value } : {}) }),
     auditCategoryFilters, setAuditCategoryFilters: (values: AuditCategory[]) => update({ category: values.join(','), action: auditActionFilters.filter((action) => !values.length || values.includes(auditActionInfo(action)?.category as AuditCategory)).join(',') }),
-    selectedAuditEventId, setSelectedAuditEventId, auditEvents, displayedAuditEvents: auditEvents,
+    selectedAuditEventId, setSelectedAuditEventId, auditEvents, displayedAuditEvents, auditRunCounts, openAuditRuns, toggleAuditRun,
     isAuditLoading: auditStatus === 'LoadingFirstPage' && !isStale, isStale,
     auditStatus, loadMoreAuditEvents, auditCounts, filterKey,
     isAuditUpdating: isStale || query.trim() !== deferredQuery.trim(),

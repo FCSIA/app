@@ -59,7 +59,7 @@ export function CreateClubSheet({ open, onClose }: CreateClubSheetProps) {
       router.push(`/clubs/${clubId}`);
     } catch (error) {
       showToast({
-        title: "Club wasn't created",
+        title: "Club wasn’t created",
         body: errorMessage(error),
         tone: "warning",
       });

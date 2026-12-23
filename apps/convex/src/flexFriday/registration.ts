@@ -1,4 +1,5 @@
 import { isStudent } from "../../../shared/roles";
+import { schoolDateKey } from "../../../shared/school-time";
 import { logAuditEvent } from "../audit/_lib";
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
@@ -118,11 +119,11 @@ export const register = mutation({
     const user = await getCurrentAppUser(ctx);
 
     if (!isStudent(user)) {
-      throw new Error("Only students can register for workshops");
+      throw new ConvexError("Only students can register for workshops");
     }
 
     const workshop = await ctx.db.get(args.workshopId);
-    if (!workshop) throw new Error("Workshop not found");
+    if (!workshop) throw new ConvexError("Workshop not found");
 
     const existingRegistration = await ctx.db
       .query("flexRegistrations")
@@ -132,7 +133,7 @@ export const register = mutation({
       .first();
 
     if (existingRegistration) {
-      throw new Error("Already registered for this workshop");
+      throw new ConvexError("Already registered for this workshop");
     }
 
     const workshopLinks = await ctx.db
@@ -141,7 +142,19 @@ export const register = mutation({
       .collect();
     const sessionIds = workshopLinks.map((l) => l.sessionId);
     if (sessionIds.length === 0) {
-      throw new Error("Workshop is not attached to any sessions");
+      throw new ConvexError("Workshop is not attached to any sessions");
+    }
+
+    const sessions = await Promise.all(sessionIds.map((id) => ctx.db.get(id)));
+    if (sessions.some((session) => session?.sessionType === "TEACHER_ASSIGNED")) {
+      throw new ConvexError("Teachers choose who is in this workshop");
+    }
+    // A workshop's sessions all belong to one Friday.
+    const flexFridayId = sessions.find((session) => session !== null)?.flexFridayId;
+    const friday = flexFridayId ? await ctx.db.get(flexFridayId) : null;
+    if (!friday) throw new ConvexError("Workshop not found");
+    if (schoolDateKey(friday.date) < schoolDateKey()) {
+      throw new ConvexError("This Flex Friday is over");
     }
 
     const myRegs = await ctx.db
@@ -159,13 +172,13 @@ export const register = mutation({
         .withIndex("by_workshopId_and_sessionId", (q) => q.eq("workshopId", row.workshopId))
         .collect();
       if (otherLinks.some((l) => sessionIds.includes(l.sessionId))) {
-        throw new Error("Already registered for a workshop in one of these sessions");
+        throw new ConvexError("Already registered for a workshop in one of these sessions");
       }
     }
 
     if (workshop.capacity !== undefined) {
       if (workshop.capacity < 1) {
-        throw new Error("Workshop is at full capacity");
+        throw new ConvexError("Workshop is at full capacity");
       }
       const capacityCheckLimit = workshop.capacity + 1;
       const currentRegistrations = await ctx.db
@@ -181,7 +194,7 @@ export const register = mutation({
         currentRegistrations.length + currentAssignments.length >=
         workshop.capacity
       ) {
-        throw new Error("Workshop is at full capacity");
+        throw new ConvexError("Workshop is at full capacity");
       }
     }
 
@@ -216,7 +229,7 @@ export const unregister = mutation({
       )
       .first();
 
-    if (!registration) throw new Error("Registration not found");
+    if (!registration) throw new ConvexError("Registration not found");
 
     const workshop = await ctx.db.get(registration.workshopId);
     await ctx.db.delete(registration._id);

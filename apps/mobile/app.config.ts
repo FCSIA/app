@@ -30,6 +30,22 @@ const withoutPaidAppleCapabilities: ConfigPlugin = (config) =>
     return entitlementsConfig;
   });
 
+/** What Apple's privacy report lists. Keep it in step with the App Privacy answers in App Store Connect. */
+const collectedData = [
+  "Name",
+  "EmailAddress",
+  "UserID",
+  "DeviceID",
+  "PhotosorVideos",
+  "OtherUserContent",
+  "CustomerSupport",
+].map((type) => ({
+  NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
+  NSPrivacyCollectedDataTypeLinked: true,
+  NSPrivacyCollectedDataTypeTracking: false,
+  NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+}));
+
 const config: ExpoConfig = {
   name: "Innovation Academy",
   slug: "innovation-academy",
@@ -43,14 +59,10 @@ const config: ExpoConfig = {
   description:
     "Native Innovation Academy app for school announcements, clubs, schedules, events, Flex Friday, and notifications.",
   primaryColor: "#f95b01",
-  splash: {
-    image: "./assets/ia-orbit-splash.png",
-    resizeMode: "contain",
-    backgroundColor: "#ffffff",
-  },
   ios: {
     icon: "./assets/ia-orbit.icon",
-    supportsTablet: true,
+    // Designed for phones. An iPad runs it at phone size.
+    supportsTablet: false,
     bundleIdentifier: process.env.IOS_BUNDLE_IDENTIFIER ?? "org.fcsia.app",
     buildNumber: process.env.IOS_BUILD_NUMBER ?? "1",
     appleTeamId: personalTeamBuild
@@ -60,15 +72,18 @@ const config: ExpoConfig = {
       ? undefined
       : [`applinks:${universalLinkHost}`],
     infoPlist: {
+      // Short enough to fit under the icon. iOS cuts off anything past about 11 letters.
+      CFBundleDisplayName: "IA App",
       ITSAppUsesNonExemptEncryption: false,
-      NSFaceIDUsageDescription:
-        "Innovation Academy may use Face ID to unlock your saved school session in a future release.",
-      NSCameraUsageDescription:
-        "Innovation Academy uses the camera when you choose a new profile image.",
-      NSPhotoLibraryUsageDescription:
-        "Innovation Academy uses your photo library when you choose a new profile image.",
-      NSUserNotificationsUsageDescription:
-        "Innovation Academy sends school announcements, club updates, Flex Friday reminders, and event notifications.",
+      // A test build talks to a backend on the same Wi-Fi, and iOS shows this when it asks.
+      ...(personalTeamBuild
+        ? { NSLocalNetworkUsageDescription: "IA App connects to the test server on your Wi-Fi." }
+        : {}),
+    },
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyCollectedDataTypes: collectedData,
     },
   },
   android: {
@@ -78,7 +93,7 @@ const config: ExpoConfig = {
       foregroundImage: "./assets/ia-orbit-adaptive.png",
       backgroundColor: "#f95b01",
     },
-    permissions: ["POST_NOTIFICATIONS", "READ_MEDIA_IMAGES", "CAMERA"],
+    permissions: ["POST_NOTIFICATIONS", "READ_MEDIA_IMAGES"],
     intentFilters: [
       {
         action: "VIEW",
@@ -95,12 +110,25 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-router",
-    "expo-secure-store",
+    // Sessions are saved without Face ID, and photos come from the library, so the app asks for neither Face ID, camera nor microphone.
+    ["expo-secure-store", { faceIDPermission: false }],
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "IA App opens your photos when you add one to your profile, a club, an announcement or feedback.",
+        cameraPermission: false,
+        microphonePermission: false,
+      },
+    ],
     "@react-native-community/datetimepicker",
     "expo-font",
     "expo-image",
     "expo-sharing",
-    "expo-splash-screen",
+    [
+      "expo-splash-screen",
+      // Plain dark, because the icon flies in from below in src/components/launch-animation.tsx.
+      { image: "./assets/launch-blank.png", imageWidth: 120, backgroundColor: "#0d1015" },
+    ],
     "expo-status-bar",
     ["react-native-enriched-markdown", { enableMath: false }],
     [

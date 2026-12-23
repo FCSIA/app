@@ -35,7 +35,7 @@ export async function prepareAvatarImage(sourceUri: string): Promise<PreparedAva
     image = await context.renderAsync();
 
     if (!isValidDimension(image.width) || !isValidDimension(image.height)) {
-      throw new AvatarPreparationError("This photo couldn't be read. Try a different image.");
+      throw new AvatarPreparationError("This photo couldn’t be read. Try a different image.");
     }
 
     if (Math.max(image.width, image.height) > AVATAR_MAX_DIMENSION) {
@@ -60,7 +60,7 @@ export async function prepareAvatarImage(sourceUri: string): Promise<PreparedAva
 
       if (typeof size !== "number" || !Number.isFinite(size) || size <= 0) {
         deleteFile(file);
-        throw new AvatarPreparationError("The compressed photo couldn't be read. Try a different image.");
+        throw new AvatarPreparationError("The compressed photo couldn’t be read. Try a different image.");
       }
 
       if (size <= AVATAR_COMPRESSION_TARGET_BYTES) {
@@ -82,7 +82,7 @@ export async function prepareAvatarImage(sourceUri: string): Promise<PreparedAva
   } catch (error) {
     if (error instanceof AvatarPreparationError) throw error;
     throw new AvatarPreparationError(
-      "This photo couldn't be prepared. Try a different JPG, PNG, or HEIC image.",
+      "This photo couldn’t be prepared. Try a different JPG, PNG, or HEIC image.",
     );
   } finally {
     releaseSharedRef(image);

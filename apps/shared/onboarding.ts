@@ -49,7 +49,7 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
     action: "Open schedule",
     web: "/schedule",
     native: "/calendar?view=schedule",
-    confirmation: "Check schedule",
+    confirmation: "I’ve added them",
     roles: STUDENT_ROLES,
   },
   {

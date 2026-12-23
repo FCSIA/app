@@ -1,13 +1,6 @@
-import { useRef, type ReactNode } from "react";
-import {
-  Animated,
-  Easing,
-  Pressable,
-  type PressableProps,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { tapLight } from "@/lib/haptics";
 
 type PressableScaleProps = Omit<PressableProps, "style"> & {
@@ -18,7 +11,10 @@ type PressableScaleProps = Omit<PressableProps, "style"> & {
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const PRESS_IN = { duration: 70, easing: Easing.out(Easing.cubic) };
+const PRESS_OUT = { duration: 110, easing: Easing.out(Easing.cubic) };
 
+/** A button that dips while it's held. */
 export function PressableScale({
   children,
   haptic = true,
@@ -30,44 +26,34 @@ export function PressableScale({
   ...props
 }: PressableScaleProps) {
   const reduceMotion = useReducedMotion();
-  const scale = useRef(new Animated.Value(1)).current;
-  const opacity = useRef(new Animated.Value(1)).current;
-
-  const animatePress = (pressed: boolean) => {
-    const nextScale = pressed && !reduceMotion ? scaleTo : 1;
-    const nextOpacity = pressed ? 0.76 : 1;
-    Animated.parallel([
-      Animated.timing(scale, {
-        toValue: nextScale,
-        duration: reduceMotion ? 0 : pressed ? 70 : 110,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: nextOpacity,
-        duration: pressed ? 55 : 100,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
+  const held = useSharedValue(0);
+  // The animated style wins over the button's own, so a faded button has to stay faded in here.
+  const { opacity = 1 } = StyleSheet.flatten(style) ?? {};
+  const rest = typeof opacity === "number" ? opacity : 1;
+  const dip = useAnimatedStyle(() => ({
+    opacity: rest * (1 - 0.24 * held.value),
+    transform: [{ scale: reduceMotion ? 1 : 1 - (1 - scaleTo) * held.value }],
+  }), [reduceMotion, rest, scaleTo]);
 
   return (
     <AnimatedPressable
       accessibilityRole={props.accessibilityRole ?? "button"}
       onPressIn={(event) => {
-        animatePress(true);
+        held.value = withTiming(1, PRESS_IN);
         onPressIn?.(event);
       }}
       onPressOut={(event) => {
-        animatePress(false);
+        held.value = withTiming(0, PRESS_OUT);
         onPressOut?.(event);
       }}
       onPress={(event) => {
+        // The phone reports the release late, after a tap that opens a page has
+        // started drawing it, which would leave the button dimmed until then.
+        held.value = withTiming(0, PRESS_OUT);
         if (haptic) void tapLight();
         onPress?.(event);
       }}
-      style={[{ opacity, transform: [{ scale }] }, style]}
+      style={[style, dip]}
       {...props}
     >
       {children}

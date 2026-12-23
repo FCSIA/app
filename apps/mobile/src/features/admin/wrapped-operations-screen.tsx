@@ -6,10 +6,9 @@ import { Redirect } from "expo-router";
 import { useMutation, usePaginatedQuery } from "@/lib/convex-react";
 import { ChevronLeft, ChevronRight, RefreshCw, Sparkles } from "lucide-react-native";
 import { Screen } from "@/components/screen";
-import { Badge, Button, IconButton, Section, SkeletonList, Txt, useToast } from "@/components/ui";
+import { Badge, Button, IconButton, RowGroup, SkeletonList, Txt, useToast } from "@/components/ui";
 import { useLiveCurrentUser } from "@/lib/auth";
-import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { layout, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 import { useCompleteWrappedSnapshotStatus, WRAPPED_STATUS_PAGE_SIZE } from "~/apps/shared/use-wrapped-snapshot-status";
 import type { summarizeWrappedStatus } from "~/apps/shared/wrapped-status";
@@ -44,13 +43,13 @@ export function WrappedOperationsScreen() {
         refresh: kind === "refresh",
       });
       showToast({
-        title: result.queued ? "Wrapped snapshot run queued" : "Wrapped snapshot run finished",
-        body: `Processing eligible students for ${schoolYearEnDashLabel(result.schoolYear)}.`,
+        title: result.queued ? "Making recaps" : "Recaps made",
+        body: result.queued ? "This page updates as they finish." : undefined,
         tone: "success",
       });
     } catch (error) {
       showToast({
-        title: "Snapshot run failed",
+        title: "Recaps not made",
         body: errorMessage(error),
         tone: "warning",
       });
@@ -61,17 +60,17 @@ export function WrappedOperationsScreen() {
 
   function confirmRefresh() {
     Alert.alert(
-      "Refresh all snapshots?",
-      `This rebuilds snapshots for all eligible students for ${schoolYearEnDashLabel(schoolYear)}.`,
+      `Remake every ${schoolYearEnDashLabel(schoolYear)} recap?`,
+      "Each student’s recap is replaced with a new one.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Refresh", style: "destructive", onPress: () => void runGeneration("refresh") },
+        { text: "Remake all", style: "destructive", onPress: () => void runGeneration("refresh") },
       ],
     );
   }
 
   return (
-    <Screen title="Wrapped snapshots">
+    <Screen title="Wrapped">
       <YearPicker
         year={schoolYear}
         earliest={earliestSchoolYear}
@@ -85,30 +84,25 @@ export function WrappedOperationsScreen() {
         <>
           <ReadinessSummary status={status} />
 
-          <Section title="Generation">
-            <Txt tone="muted">
-              Generate missing processes eligible students who need a current snapshot.
-            </Txt>
+          <View style={{ gap: spacing.md }}>
+            {status.missing > 0 ? (
+              <Button
+                title={`Make ${status.missing} missing recap${status.missing === 1 ? "" : "s"}`}
+                icon={Sparkles}
+                loading={running === "missing"}
+                disabled={!!running}
+                onPress={() => void runGeneration("missing")}
+              />
+            ) : null}
             <Button
-              title="Generate missing"
-              icon={Sparkles}
-              loading={running === "missing"}
-              disabled={!!running || status.missing === 0}
-              onPress={() => void runGeneration("missing")}
-            />
-
-            <Txt variant="caption" tone="muted">
-              Refresh rebuilds snapshots for every eligible student.
-            </Txt>
-            <Button
-              title="Refresh all"
+              title="Remake every recap"
               icon={RefreshCw}
-              variant="tertiary"
+              variant="secondary"
               loading={running === "refresh"}
               disabled={!!running || status.eligibleUsers === 0}
               onPress={confirmRefresh}
             />
-          </Section>
+          </View>
         </>
       )}
     </Screen>
@@ -135,7 +129,7 @@ function YearPicker({
         disabled={year <= earliest}
         onPress={() => onChange(year - 1)}
       />
-      <View style={{ flex: 1, alignItems: "center", gap: 2 }}>
+      <View style={{ flex: 1, alignItems: "center", gap: layout.textGap }}>
         <Txt variant="overline" tone="muted">School year</Txt>
         <Txt variant="section">{schoolYearEnDashLabel(year)}</Txt>
       </View>
@@ -151,61 +145,30 @@ function YearPicker({
 }
 
 function ReadinessSummary({ status }: { status: SnapshotStatus }) {
-  const { color } = useTheme();
   const complete = status.missing === 0 && status.stale === 0;
-  const coverage = status.eligibleUsers
-    ? Math.round((status.generated / status.eligibleUsers) * 100)
-    : 0;
   const rows = [
-    { label: "Coverage", value: `${status.generated} of ${status.eligibleUsers} · ${coverage}%` },
-    { label: "Need a current snapshot", value: String(status.missing) },
-    { label: "Need a schema refresh", value: String(status.stale) },
-    { label: "Schema", value: `v${status.schemaVersion}` },
-    { label: "Latest run", value: formatDateTime(status.latestGeneratedAt) },
+    { label: "Recaps ready", value: `${status.generated} of ${status.eligibleUsers}` },
+    ...(status.stale ? [{ label: "Out of date", value: String(status.stale) }] : []),
+    { label: "Last made", value: formatDateTime(status.latestGeneratedAt) },
   ];
 
   return (
-    <Section title="Readiness">
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: spacing.md,
-          padding: spacing.md,
-          borderRadius: radii.lg,
-          backgroundColor: color("secondary"),
-        }}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
-          <Txt variant="label">{schoolYearEnDashLabel(status.schoolYear)}</Txt>
-          <Txt variant="caption" tone="muted">
-            {complete ? "Every eligible student has a current snapshot." : "Generation work remains."}
-          </Txt>
+    <RowGroup
+      title="Student recaps"
+      inset={spacing.lg}
+      action={<Badge label={complete ? "Up to date" : "Not finished"} color={complete ? "green" : "amber"} variant="dot" />}
+    >
+      {rows.map((row) => (
+        <View
+          key={row.label}
+          accessible
+          style={{ minHeight: layout.rowMinHeight, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md, paddingHorizontal: spacing.lg }}
+        >
+          <Txt>{row.label}</Txt>
+          <Txt tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>{row.value}</Txt>
         </View>
-        <Badge label={complete ? "Current" : "Needs work"} color={complete ? "green" : "amber"} variant="dot" />
-      </View>
-
-      <View style={{ paddingHorizontal: spacing.xs }}>
-        {rows.map((row, index) => (
-          <View
-            key={row.label}
-            style={{
-              minHeight: 48,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: spacing.md,
-              borderBottomWidth: index === rows.length - 1 ? 0 : 1,
-              borderBottomColor: color("border"),
-            }}
-          >
-            <Txt variant="caption" tone="muted">{row.label}</Txt>
-            <Txt variant="label" numberOfLines={1}>{row.value}</Txt>
-          </View>
-        ))}
-      </View>
-    </Section>
+      ))}
+    </RowGroup>
   );
 }
 

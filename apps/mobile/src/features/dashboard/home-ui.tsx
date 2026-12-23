@@ -3,85 +3,102 @@ import { StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
 import type { FunctionReturnType } from "convex/server";
-import { Card, IaLoadingMark, PressableScale, Section, Txt } from "@/components/ui";
-import { shortDate, timeRange } from "@/lib/format";
+import { Avatar, Card, ClubAvatar, IaLoadingMark, PressableScale, Section, Txt } from "@/components/ui";
+import { useCourseTitle } from "@/features/calendar/use-course-title";
+import { useClock } from "@/lib/clock";
+import { shortDate, timeAgo } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { layout, radii, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 import { calendarDisplayDate } from "~/apps/shared/calendar-date";
 
+/** Every section's link reads the same on screen; `label` tells VoiceOver which one it is. */
 export function SectionLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <PressableScale
       accessibilityRole="link"
       accessibilityLabel={label}
       onPress={onPress}
-      style={{ minHeight: 44, justifyContent: "center", paddingLeft: spacing.sm }}
+      hitSlop={12}
+      style={{ minHeight: 20, justifyContent: "center", paddingLeft: spacing.sm }}
     >
-      <Txt variant="label" tone="primary">
-        {label}
-      </Txt>
+      <Txt variant="label" tone="primary">See all</Txt>
     </PressableScale>
   );
 }
 
 export function HomeSurface({ children }: { children: ReactNode }) {
   return (
-    <Card style={{ padding: 0, paddingHorizontal: spacing.md, overflow: "hidden" }}>
+    <Card style={{ padding: 0, paddingHorizontal: layout.cardPadding, overflow: "hidden" }}>
       {children}
     </Card>
   );
 }
 
+/** The width of a row's picture or date, so the text beside it lines up from row to row. */
+const PICTURE = 40;
+
 export function HomeRow({
   title,
   subtitle,
-  meta,
+  ago,
+  value,
   leading,
+  leadingWidth = PICTURE,
   divider = false,
+  dimmed = false,
+  titleLines = 1,
+  lines = 1,
+  trailing,
   onPress,
   accessibilityLabel,
 }: {
   title: string;
+  /** A second line, for something the title does not say. */
   subtitle?: string;
-  meta?: string;
+  /** How long ago, right after the title. */
+  ago?: string;
+  /** What the row is about in a few characters, across from the title, such as a class time. */
+  value?: string;
   leading?: ReactNode;
+  leadingWidth?: number;
   divider?: boolean;
+  /** Fades a row that is over, such as a finished class. */
+  dimmed?: boolean;
+  titleLines?: number;
+  /** How many lines the text under the title may use. */
+  lines?: number;
+  /** Replaces the arrow. `null` leaves it out. */
+  trailing?: ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
 }) {
   const { color } = useTheme();
+  const opacity = dimmed ? 0.5 : 1;
   const content = (
     <View
       style={{
-        minHeight: 52,
+        minHeight: layout.rowMinHeight,
         flexDirection: "row",
-        alignItems: "center",
+        // A picture sits beside the first line of a message, and in the middle of anything shorter.
+        alignItems: leading && subtitle && lines > 1 ? "flex-start" : "center",
         gap: spacing.md,
-        paddingVertical: spacing.sm,
-        borderTopWidth: divider ? StyleSheet.hairlineWidth : 0,
-        borderTopColor: color("border"),
+        paddingVertical: layout.rowPadding,
       }}
     >
-      {leading}
-      <View style={{ flex: 1, gap: spacing.xs }}>
-        <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing.sm }}>
-          <Txt variant="body" numberOfLines={1} style={{ flex: 1, fontWeight: "700" }}>
-            {title}
-          </Txt>
-          {meta ? (
-            <Txt variant="caption" tone="muted" numberOfLines={1} style={{ maxWidth: "38%" }}>
-              {meta}
-            </Txt>
-          ) : null}
-        </View>
-        {subtitle ? (
-          <Txt variant="caption" tone="muted" numberOfLines={1}>
-            {subtitle}
-          </Txt>
-        ) : null}
+      {divider ? (
+        <View style={{ position: "absolute", top: 0, right: -layout.cardPadding, left: leading ? leadingWidth + spacing.md : 0, height: StyleSheet.hairlineWidth, backgroundColor: color("border") }} />
+      ) : null}
+      {leading ? <View style={{ opacity }}>{leading}</View> : null}
+      <View style={{ flex: 1, gap: layout.textGap, opacity }}>
+        <Txt numberOfLines={titleLines} style={{ fontWeight: subtitle ? "600" : "500" }}>
+          {title}
+          {ago ? <Txt tone="muted">{`  ${ago}`}</Txt> : null}
+        </Txt>
+        {subtitle ? <Txt variant="label" numberOfLines={lines} style={{ fontWeight: "400" }}>{subtitle}</Txt> : null}
       </View>
-      {onPress ? <ChevronRight size={18} color={color("mutedForeground")} /> : null}
+      {value ? <Txt variant="label" style={{ opacity, fontWeight: "400", fontVariant: ["tabular-nums"] }}>{value}</Txt> : null}
+      {trailing !== undefined ? trailing : (onPress ? <ChevronRight size={16} color={color("mutedForeground")} strokeWidth={1.75} /> : null)}
     </View>
   );
 
@@ -97,17 +114,33 @@ export function HomeRow({
   );
 }
 
+/** The day something happens, as a small calendar page, so the row does not have to spell it out. */
+export function DateMark({ date }: { date: number }) {
+  const { color } = useTheme();
+  const [month, day] = shortDate(date).split(" ");
+  return (
+    <View
+      accessible
+      accessibilityLabel={shortDate(date)}
+      style={{ width: PICTURE, height: PICTURE, borderRadius: radii.pill, alignItems: "center", justifyContent: "center", backgroundColor: color("secondary") }}
+    >
+      <Txt maxFontSizeMultiplier={1} style={{ fontSize: 10, lineHeight: 12, fontWeight: "600" }}>{month}</Txt>
+      <Txt maxFontSizeMultiplier={1} style={{ fontSize: 15, lineHeight: 17, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{day}</Txt>
+    </View>
+  );
+}
+
 export function HomeEmpty({ text }: { text: string }) {
   return (
-    <View style={{ minHeight: 52, justifyContent: "center", paddingVertical: spacing.sm }}>
-      <Txt tone="muted">{text}</Txt>
+    <View style={{ minHeight: layout.rowMinHeight, justifyContent: "center", paddingVertical: spacing.md }}>
+      <Txt>{text}</Txt>
     </View>
   );
 }
 
 export function HomeSkeleton() {
   return (
-    <View style={{ paddingVertical: 48, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ paddingVertical: spacing.lg, alignItems: "center", justifyContent: "center" }}>
       <IaLoadingMark size="sm" />
     </View>
   );
@@ -116,68 +149,62 @@ export function HomeSkeleton() {
 type AnnouncementCards = FunctionReturnType<typeof api.announcements.feed.list>;
 type UpcomingEntries = FunctionReturnType<typeof api.events.calendar.list>;
 
+/** Unread and pinned announcements with who they are from. Left out once everything is read. */
 export function AnnouncementsWidget({ cards }: { cards: AnnouncementCards | undefined }) {
-  const { color } = useTheme();
+  if (!cards?.length) return null;
   return (
     <Section
       title="Announcements"
-      action={<SectionLink label="Open feed" onPress={() => router.push("/announcements")} />}
+      action={<SectionLink label="See all announcements" onPress={() => router.push("/announcements")} />}
     >
-      {cards === undefined ? (
-        <HomeSkeleton />
-      ) : (
-        <HomeSurface>
-          {cards.length ? cards.slice(0, 3).map((item, index) => (
-            <HomeRow
-              key={item._id}
-              divider={index > 0}
-              leading={
-                <View
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: radii.pill,
-                    backgroundColor: color("primary"),
-                  }}
-                />
-              }
-              title={item.title}
-              subtitle={item.body}
-              onPress={() => router.push(`/announcements/${item._id}`)}
-            />
-          )) : <HomeEmpty text="You’re caught up." />}
-        </HomeSurface>
-      )}
+      <HomeSurface>
+        {cards.slice(0, 3).map((item, index) => (
+          <HomeRow
+            key={item._id}
+            divider={index > 0}
+            leading={item.club ? <ClubAvatar name={item.club.name} size={PICTURE} /> : <Avatar person={item.author} size={PICTURE} />}
+            title={item.title}
+            titleLines={3}
+            ago={timeAgo(item.createdAt)}
+            subtitle={item.body}
+            lines={2}
+            trailing={null}
+            onPress={() => router.push(`/announcements/${item._id}`)}
+          />
+        ))}
+      </HomeSurface>
     </Section>
   );
 }
 
 export function ComingUpWidget({ entries }: { entries: UpcomingEntries | undefined }) {
+  const clock = useClock();
+  const courseTitle = useCourseTitle();
+  if (!entries?.length) return null;
   return (
     <Section
       title="Coming up"
-      action={<SectionLink label="Open calendar" onPress={() => router.push("/calendar")} />}
+      action={<SectionLink label="See all events" onPress={() => router.push("/calendar?view=events")} />}
     >
-      {entries === undefined ? (
-        <HomeSkeleton />
-      ) : (
-        <HomeSurface>
-          {entries.length ? entries.slice(0, 4).map((entry, index) => (
+      <HomeSurface>
+        {entries.slice(0, 3).map((entry, index) => {
+          const { title, course } = courseTitle(entry);
+          return (
             <HomeRow
               key={entry._id}
               divider={index > 0}
-              title={entry.title}
-              subtitle={entry.location}
-              meta={entry.source === "EXTERNAL" && entry.allDay
-                ? `${shortDate(calendarDisplayDate(entry.startAt, true).getTime())} · All day`
-                : `${shortDate(entry.startAt)} · ${timeRange(entry.startAt)}`}
+              leading={<DateMark date={entry.allDay ? calendarDisplayDate(entry.startAt, entry.source === "EXTERNAL").getTime() : entry.startAt} />}
+              title={title}
+              titleLines={2}
+              subtitle={[entry.allDay ? null : clock.time(entry.startAt), course ?? entry.location].filter(Boolean).join(" · ")}
+              trailing={null}
               onPress={() => "eventId" in entry && entry.eventId
                 ? router.push(`/events/${entry.eventId}`)
-                : router.push("/calendar")}
+                : router.push(entry.source === "FLEX_FRIDAY" ? "/flex-friday" : "/calendar?view=month")}
             />
-          )) : <HomeEmpty text="Nothing coming up." />}
-        </HomeSurface>
-      )}
+          );
+        })}
+      </HomeSurface>
     </Section>
   );
 }

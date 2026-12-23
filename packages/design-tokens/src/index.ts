@@ -265,12 +265,15 @@ export const themes: Record<ThemeName, ThemeTokens> = {
 };
 
 export const radii = {
-  sm: 12,
+  /** Pictures and small blocks inside a card. */
+  sm: 10,
   md: 14,
-  lg: 16,
-  xl: 20,
+  /** Cards and other containers. */
+  lg: 20,
+  xl: 24,
+  card: 20,
+  /** Buttons, chips, search, tabs, and the circles behind icons. */
   pill: 999,
-  card: 22,
 } as const;
 
 export const spacing = {

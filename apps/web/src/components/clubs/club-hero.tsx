@@ -252,9 +252,9 @@ export function ClubHero({
             alt={club.name}
             canEdit={canEdit && !editing}
             containerClassName="absolute -top-8 left-4 size-16"
-            className="size-full rounded-xl border-4 border-background bg-muted"
+            className="size-full rounded-lg border-4 border-background bg-muted"
             fallback={clubInitial}
-            fallbackClassName="rounded-xl bg-primary/10 text-lg text-foreground"
+            fallbackClassName="rounded-md bg-primary/10 text-lg text-foreground"
             fallbackStyle={
               accent
                 ? {

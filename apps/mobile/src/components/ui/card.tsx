@@ -1,7 +1,7 @@
 import { View, type ViewProps } from "react-native";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { useTheme } from "@/lib/theme";
-import { elevation, radii, spacing } from "@/lib/tokens";
+import { elevation, layout, radii } from "@/lib/tokens";
 
 type CardProps = ViewProps & {
   variant?: "default" | "flat";
@@ -9,16 +9,17 @@ type CardProps = ViewProps & {
 };
 
 export function Card({ style, variant = "default", onPress, ...props }: CardProps) {
-  const { color, name } = useTheme();
+  const { color, cardBorder, cardShadow } = useTheme();
   const content = (
     <View
       style={[
         {
           borderRadius: radii.lg,
-          borderWidth: name === "high-contrast" ? 1 : 0,
+          borderWidth: cardBorder,
+          boxShadow: cardShadow,
           borderColor: color("border"),
           backgroundColor: variant === "flat" ? color("secondary") : color("card"),
-          padding: spacing.md,
+          padding: layout.cardPadding,
           ...elevation.none,
         },
         style

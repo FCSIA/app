@@ -383,7 +383,7 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
         ? `${users.length} ${users.length === 1 ? 'match' : 'matches'}`
         : `${users.length} shown`
       : typeof totalCount === 'number'
-        ? `${users.length.toLocaleString()}/${totalCount.toLocaleString()} ${totalCount === 1 ? 'user' : 'users'}`
+        ? `${totalCount.toLocaleString()} ${totalCount === 1 ? 'user' : 'users'}`
         : `${users.length} ${users.length === 1 ? 'user' : 'users'}`;
   const emptyMessage = status === 'CanLoadMore'
     ? 'No matches on this page. More users are available.'
@@ -447,9 +447,9 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
     {
       ...rosterColumn('status', 'Status', (user) => (user.isActive ? 'Active' : 'Inactive')),
       cell: ({ row }) => (
-        <Badge variant="solid" color={row.original.isActive ? 'emerald' : 'red'} size="sm">
-          {row.original.isActive ? 'Active' : 'Inactive'}
-        </Badge>
+        row.original.isActive
+          ? <span className="text-muted-foreground">Active</span>
+          : <Badge variant="solid" color="red" size="sm">Inactive</Badge>
       ),
       meta: { label: 'Status', shrink: false },
     },
@@ -565,9 +565,7 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
                         <span className="truncate">{displayName(user)}</span>
                         <DeveloperBadge user={user} size={13} />
                       </span>
-                      <Badge variant="solid" color={user.isActive ? 'emerald' : 'red'} size="sm">
-                        {user.isActive ? 'Active' : 'Inactive'}
-                      </Badge>
+                      {user.isActive ? null : <Badge variant="solid" color="red" size="sm">Inactive</Badge>}
                     </span>
                   </CardTitle>
                   <CardDescription className="truncate">

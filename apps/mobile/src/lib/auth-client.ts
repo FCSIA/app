@@ -4,10 +4,17 @@ import { createAuthClient } from "better-auth/react";
 import { usernameClient } from "better-auth/client/plugins";
 import * as SecureStore from "expo-secure-store";
 import { APP_SCHEME, convexSiteUrl } from "./env";
+import { createSessionFetch } from "./session-fetch";
 
-export const authClient = createAuthClient({
+export const authClient: any = createAuthClient({
   baseURL: convexSiteUrl,
   basePath: "/api/auth",
+  fetchOptions: {
+    customFetchImpl: createSessionFetch({
+      request: (input, init) => fetch(input, init),
+      hasSession: () => String(authClient.getCookie()).includes("session_token"),
+    }),
+  },
   plugins: [
     usernameClient(),
     expoClient({
@@ -17,4 +24,4 @@ export const authClient = createAuthClient({
     }) as any,
     convexClient()
   ]
-}) as any;
+});

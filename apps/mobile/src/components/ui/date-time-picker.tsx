@@ -6,26 +6,30 @@ import DateTimePickerNative, {
 import { format } from "date-fns";
 import { Calendar as CalendarIcon, Clock } from "lucide-react-native";
 import { Button } from "@/components/ui/button";
-import { useTheme } from "@/lib/theme";
+import { Txt } from "@/components/ui/typography";
 import { spacing } from "@/lib/tokens";
 
 type DateTimePickerProps = {
+  /** Stays beside the picked date, so two dates in one form can be told apart. */
+  label?: string;
   value?: Date;
   onChange: (date: Date) => void;
   mode?: "date" | "time" | "datetime";
   placeholder?: string;
   minimumDate?: Date;
+  maximumDate?: Date;
 };
 
 export function DateTimePicker({
+  label,
   value,
   onChange,
   mode = "date",
   placeholder = "Select date",
   minimumDate,
+  maximumDate,
 }: DateTimePickerProps) {
   const [show, setShow] = useState(false);
-  const { color } = useTheme();
 
   const onChangeNative = (event: DateTimePickerEvent, selectedDate?: Date) => {
     if (Platform.OS === "android") setShow(false);
@@ -63,12 +67,15 @@ export function DateTimePicker({
             style={{ alignSelf: "flex-start" }}
           />
         )}
+        {label && value !== undefined ? <Txt variant="label">{label}</Txt> : null}
         {(value !== undefined || show) && (
           <DateTimePickerNative
+            accessibilityLabel={label}
             value={value || new Date()}
             mode={mode}
             display="compact"
             minimumDate={minimumDate}
+            maximumDate={maximumDate}
             onChange={onChangeNative}
             style={{ flex: 1 }}
           />
@@ -78,7 +85,8 @@ export function DateTimePicker({
   }
 
   return (
-    <View>
+    <View style={{ gap: spacing.xs }}>
+      {label && value !== undefined ? <Txt variant="label">{label}</Txt> : null}
       <Button
         title={formattedValue || placeholder}
         variant="tertiary"
@@ -92,6 +100,7 @@ export function DateTimePicker({
           mode={mode}
           display="default"
           minimumDate={minimumDate}
+          maximumDate={maximumDate}
           onChange={onChangeNative}
         />
       )}

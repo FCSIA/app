@@ -2,10 +2,15 @@ import { errorMessage } from "@/lib/errors";
 import { GLOBAL_SCOPE_KEY, NOTIFICATION_CATEGORY_DETAILS } from "~/apps/shared/notifications";
 import { useState } from "react";
 import { useAction, useConvex, useMutation, useQuery } from "@/lib/convex-react";
-import { Smartphone } from "lucide-react-native";
+import { BellRing, Smartphone } from "lucide-react-native";
 import { Screen } from "@/components/screen";
-import { Button, ListRow, Section, Switch, Txt, useToast } from "@/components/ui";
-import { relativeTime } from "@/lib/format";
+import {
+  ListRow,
+  RowGroup,
+  Switch,
+  useToast,
+} from "@/components/ui";
+import { spacing } from "@/lib/tokens";
 import { nativePushUnavailableReason, registerNativePushToken } from "@/lib/push";
 import { api } from "~/apps/convex/src/_generated/api";
 
@@ -36,8 +41,8 @@ export default function NotificationSettingsScreen() {
     try {
       const result = await registerNativePushToken(convex);
       showToast({
-        title: result.ok ? "Push enabled" : "Push not enabled",
-        body: result.ok ? "This device is registered." : result.reason,
+        title: result.ok ? "Alerts are on" : "Alerts are still off",
+        body: result.ok ? undefined : result.reason,
         tone: result.ok ? "success" : "default",
       });
     } finally {
@@ -48,33 +53,18 @@ export default function NotificationSettingsScreen() {
   async function sendTest() {
     setTestLoading(true);
     try {
-      const result = await sendTestPush({ title: "Innovation Academy", body: "Push notifications are connected." });
-      showToast({ title: "Test sent", body: `${result.sent} device${result.sent === 1 ? "" : "s"} targeted.`, tone: "success" });
+      await sendTestPush({ title: "Innovation Academy", body: "Push notifications are connected." });
+      showToast({ title: "Test sent", body: "It should arrive in a few seconds.", tone: "success" });
     } catch (error) {
-      showToast({ title: "Test failed", body: errorMessage(error, "Try again on a physical device."), tone: "warning" });
+      showToast({ title: "Test not sent", body: errorMessage(error), tone: "warning" });
     } finally {
       setTestLoading(false);
     }
   }
 
   return (
-    <Screen title="Notifications">
-      <Section title="This device">
-        {pushUnavailableReason ? <Txt tone="muted">{pushUnavailableReason}</Txt> : null}
-        {nativeTokens === undefined ? <Txt variant="caption" tone="muted">Checking registration…</Txt> : null}
-        {nativeTokens?.map((token) => (
-          <ListRow
-            key={token.token}
-            icon={Smartphone}
-            title={token.deviceName ?? "This device"}
-            subtitle={`${token.platform.toUpperCase()} · Updated ${relativeTime(token.updatedAt)}`}
-          />
-        ))}
-        <Button title="Enable on this device" onPress={() => void enablePush()} loading={pushLoading} disabled={!!pushUnavailableReason} />
-        <Button title="Send test" variant="secondary" onPress={() => void sendTest()} loading={testLoading} disabled={!!pushUnavailableReason || !nativeTokens?.length} />
-      </Section>
-
-      <Section title="Topics">
+    <Screen title="Notifications" contentContainerStyle={{ gap: spacing.xl }}>
+      <RowGroup title="Topics" inset={spacing.lg}>
         {categories.map(([category, label]) => {
           const pref = preferences?.find((item: any) => item.category === category && item.scopeKey === GLOBAL_SCOPE_KEY);
           const enabled = pref ? pref.enabled : NOTIFICATION_CATEGORY_DETAILS[category].defaultEnabled;
@@ -92,14 +82,38 @@ export default function NotificationSettingsScreen() {
                       enabled: next,
                       scopeKey: GLOBAL_SCOPE_KEY,
                       level: next ? "PUSH" : "OFF",
-                    }).catch(() => showToast({ title: "Preference didn't update", body: "Try again.", tone: "warning" }))
+                    }).catch(() => showToast({ title: "Setting not saved", body: "Try again.", tone: "warning" }))
                   }
                 />
               }
             />
           );
         })}
-      </Section>
+      </RowGroup>
+
+      <RowGroup
+        title="This iPhone"
+        note={pushUnavailableReason ?? undefined}
+      >
+        {nativeTokens?.map((token) => (
+          <ListRow
+            key={token.token}
+            icon={Smartphone}
+            title={token.deviceName ?? "This iPhone"}
+            value="On"
+          />
+        ))}
+        {nativeTokens?.length ? (
+          <ListRow icon={BellRing} title={testLoading ? "Sending…" : "Send a test alert"} trailing={null} onPress={testLoading ? undefined : () => void sendTest()} />
+        ) : (
+          <ListRow
+            icon={BellRing}
+            title={pushLoading ? "Turning on…" : "Turn on alerts"}
+            trailing={null}
+            onPress={pushLoading || pushUnavailableReason ? undefined : () => void enablePush()}
+          />
+        )}
+      </RowGroup>
     </Screen>
   );
 }

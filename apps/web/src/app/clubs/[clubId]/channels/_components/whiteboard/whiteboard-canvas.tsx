@@ -19,9 +19,9 @@ import { useToast } from '@/hooks/use-toast';
 import { api } from '~/apps/convex/src/_generated/api';
 import type { Id } from '~/apps/convex/src/_generated/dataModel';
 import { WHITEBOARD_ELEMENT_TYPES } from '~/apps/shared/chat/whiteboard-limits';
-import { chunkWhiteboardElements, pendingWhiteboardElements } from './whiteboard-sync';
+import { chunkWhiteboardElements, pendingWhiteboardElements } from '~/apps/shared/chat/whiteboard-sync';
 import { useWhiteboardCursors } from './use-whiteboard-cursors';
-import { useWhiteboardRemoteChanges } from './use-whiteboard-remote-changes';
+import { useWhiteboardRemoteChanges } from '~/apps/shared/chat/use-whiteboard-remote-changes';
 import { useWhiteboardThumbnail } from './use-whiteboard-thumbnail';
 
 declare global {

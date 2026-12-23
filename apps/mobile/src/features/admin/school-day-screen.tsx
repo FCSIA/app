@@ -1,417 +1,351 @@
-import { errorMessage } from "@/lib/errors";
-import { useMemo, useState } from "react";
-import { Alert, View } from "react-native";
-import { useMutation, useQuery } from "@/lib/convex-react";
+import { useState } from "react";
+import { Alert } from "react-native";
 import type { FunctionReturnType } from "convex/server";
-import { Clock3, Pencil, Plus, Trash2 } from "lucide-react-native";
-import { Screen } from "@/components/screen";
-import {
-  Button,
-  ChipGroup,
-  Empty,
-  IconButton,
-  Section,
-  SegmentedControl,
-  Sheet,
-  SkeletonList,
-  TextField,
-  Txt,
-  useToast,
-} from "@/components/ui";
-import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { addMonths, format } from "date-fns";
+import { CalendarOff, Clock3, Plus, X } from "lucide-react-native";
+import { DataBoundary } from "@/components/data-boundary";
+import { NameSheet } from "@/components/name-sheet";
+import { AppDetailHeader } from "@/components/screen";
+import { SettingsRow } from "@/components/settings-row";
+import { SwipePages } from "@/components/swipe-pages";
+import { Button, ChipGroup, DateTimePicker, Empty, IconButton, ListRow, RowGroup, Section, SegmentedControl, Sheet, TextField, Txt } from "@/components/ui";
+import { nextSchoolDateKey } from "@/features/dashboard/schedule-day";
+import { useClock } from "@/lib/clock";
+import { clockToDate, dateToClock } from "@/lib/clock-time";
+import { useMutation, useQuery } from "@/lib/convex-react";
+import { useTask } from "@/lib/use-task";
+import { spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
-import {
-  clockMinutes,
-  currentSchoolWeekday,
-  formatClockTime,
-  SCHOOL_WEEKDAYS,
-  SCHOOL_WEEKDAY_LABELS,
-  type SchoolWeekday,
-} from "~/apps/shared/school-time";
+import type { Id } from "~/apps/convex/src/_generated/dataModel";
+import { clockMinutes, formatClockTime, SCHOOL_WEEKDAYS, schoolDateKey } from "~/apps/shared/school-time";
 
-const weekdayShortLabels: Record<SchoolWeekday, string> = {
-  MONDAY: "Mon",
-  TUESDAY: "Tue",
-  WEDNESDAY: "Wed",
-  THURSDAY: "Thu",
-  FRIDAY: "Fri",
-};
 const periods = ["1", "2", "3", "4", "5", "6", "7", "8"] as const;
 const blockKinds = [
   { label: "Period", value: "PERIOD" },
-  { label: "Custom", value: "CUSTOM" },
+  { label: "Other", value: "CUSTOM" },
 ] as const;
 
-type BlockKind = (typeof blockKinds)[number]["value"];
-type ScheduleDashboard = FunctionReturnType<typeof api.schedule.dashboard.get>;
-type SchoolDayBlock = ScheduleDashboard["blocks"][number];
-type BlockForm = {
-  kind: BlockKind;
-  periodNumber: string;
-  label: string;
-  startTime: string;
-  endTime: string;
-};
+type Workspace = FunctionReturnType<typeof api.schedule.dayPlans.getAdminWorkspace>;
+type Template = Workspace["templates"][number];
+type Block = { label: string; periodNumber: number | null; startTime: string; endTime: string };
+type BlockForm = { kind: (typeof blockKinds)[number]["value"]; periodNumber: string; label: string; startTime: string; endTime: string };
+type TemplateId = Id<"schoolDayTemplates">;
 
+const byStart = (left: Block, right: Block) => clockMinutes(left.startTime) - clockMinutes(right.startTime);
+const plain = ({ label, periodNumber, startTime, endTime }: Block): Block => ({ label, periodNumber, startTime, endTime });
+const sameBlock = (left: Block, right: Block) =>
+  left.periodNumber === null ? right.periodNumber === null && left.label === right.label : left.periodNumber === right.periodNumber;
+
+/** The regular bell schedule, the special ones, and which dates use them. */
 export function SchoolDayScreen() {
-  const data = useQuery(api.schedule.dashboard.get, {});
+  const today = schoolDateKey();
+  const workspace = useQuery(api.schedule.dayPlans.getAdminWorkspace, { dateKey: today });
+  const nextMonth = useQuery(api.schedule.dayPlans.getAdminWorkspace, {
+    dateKey: format(addMonths(new Date(`${today.slice(0, 8)}01T12:00:00`), 1), "yyyy-MM-dd"),
+  });
+
+  return (
+    <DataBoundary data={workspace} missing="page">
+      {(data) => (
+        <SwipePages
+          header={(menu) => <AppDetailHeader title="School day" menu={menu} />}
+          pages={[
+            { id: "times", title: "Bell times", content: <BellTimes workspace={data} /> },
+            {
+              id: "dates",
+              title: "Special days",
+              content: (
+                <SpecialDays
+                  templates={data.templates.filter((template) => template.id !== data.regularTemplateId)}
+                  assignments={[...data.monthAssignments, ...(nextMonth?.monthAssignments ?? [])]
+                    .filter((assignment) => assignment.dateKey >= today)
+                    .sort((left, right) => left.dateKey.localeCompare(right.dateKey))}
+                />
+              ),
+            },
+          ]}
+        />
+      )}
+    </DataBoundary>
+  );
+}
+
+function BellTimes({ workspace }: { workspace: Workspace }) {
+  const { use24HourTime } = useClock();
+  const saveTemplate = useMutation(api.schedule.dayPlans.saveTemplate);
   const createBlock = useMutation(api.schedule.blocks.createBlock);
   const updateBlock = useMutation(api.schedule.blocks.updateBlock);
   const deleteBlock = useMutation(api.schedule.blocks.deleteBlock);
-  const [weekday, setWeekday] = useState<SchoolWeekday>(currentSchoolWeekday);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [editingBlock, setEditingBlock] = useState<SchoolDayBlock | null>(null);
-  const [form, setForm] = useState<BlockForm>(() => defaultForm([]));
-  const [pendingKey, setPendingKey] = useState<string | null>(null);
-  const { showToast } = useToast();
+  const weekly = useQuery(api.schedule.dashboard.get, {});
+  const { busy, run } = useTask();
+  const templates = workspace.templates
+    .filter((template) => template.kind !== "NO_SCHOOL")
+    .sort((left, right) => Number(right.id === workspace.regularTemplateId) - Number(left.id === workspace.regularTemplateId));
+  const [selectedId, setSelectedId] = useState<TemplateId | null>(workspace.regularTemplateId);
+  const [naming, setNaming] = useState(false);
+  const [editing, setEditing] = useState<Block | "new" | null>(null);
+  const selected = templates.find((template) => template.id === selectedId) ?? templates[0];
+  const blocks = (selected?.blocks ?? []).map(plain);
 
-  const blocks = useMemo(
-    () => (data?.blocks ?? [])
-      .filter((block) => block.weekday === weekday)
-      .sort((left, right) => left.startTime.localeCompare(right.startTime)),
-    [data?.blocks, weekday],
+  /** Class lists read the regular day from the weekly blocks, so both change together. */
+  async function mirrorRegularDay(before: Block | null, after: Block | null) {
+    if (selected?.id !== workspace.regularTemplateId) return;
+    for (const weekday of SCHOOL_WEEKDAYS) {
+      const existing = before && weekly?.blocks.find((block) => block.weekday === weekday && sameBlock(before, { ...block, periodNumber: block.periodNumber ?? null }));
+      const payload = after && {
+        weekday,
+        kind: after.periodNumber === null ? ("CUSTOM" as const) : ("PERIOD" as const),
+        periodNumber: after.periodNumber ?? undefined,
+        label: after.periodNumber === null ? after.label : undefined,
+        startTime: after.startTime,
+        endTime: after.endTime,
+      };
+      if (existing && payload) await updateBlock({ blockId: existing.id, ...payload });
+      else if (existing) await deleteBlock({ blockId: existing.id });
+      else if (payload) await createBlock(payload);
+    }
+  }
+
+  async function change(before: Block | null, after: Block | null) {
+    if (!selected) return false;
+    const kept = before ? blocks.filter((block) => !sameBlock(block, before)) : blocks;
+    const saved = await run("save", "Bell times not saved", async () => {
+      await saveTemplate({
+        templateId: selected.id,
+        name: selected.name,
+        kind: selected.kind,
+        blocks: (after ? [...kept, after] : kept).sort(byStart),
+      });
+      await mirrorRegularDay(before, after);
+    }, "Bell times saved");
+    if (saved) setEditing(null);
+    return saved;
+  }
+
+  function confirmRemove(block: Block) {
+    Alert.alert(`Remove ${block.label}?`, `It leaves ${selected?.name ?? "this schedule"} for everyone.`, [
+      { text: "Keep", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: () => void change(block, null) },
+    ]);
+  }
+
+  return (
+    <>
+      <ChipGroup
+        values={templates.map((template) => template.id)}
+        labels={Object.fromEntries(templates.map((template) => [template.id, template.name])) as Record<TemplateId, string>}
+        selected={selected ? [selected.id] : []}
+        onToggle={setSelectedId}
+      />
+      <Section
+        title={selected?.name ?? "Bell times"}
+        action={selected ? <Button title="Add" icon={Plus} size="sm" variant="ghost" onPress={() => setEditing("new")} /> : undefined}
+      >
+        {blocks.length ? <RowGroup inset={spacing.lg}>{blocks.map((block) => (
+          <ListRow
+            key={`${block.periodNumber}-${block.label}`}
+            title={block.label}
+            value={`${formatClockTime(block.startTime, use24HourTime)} – ${formatClockTime(block.endTime, use24HourTime)}`}
+            onPress={() => setEditing(block)}
+          />
+        ))}</RowGroup> : <Txt>No times yet.</Txt>}
+      </Section>
+      <Button title="New schedule" icon={Plus} variant="secondary" onPress={() => setNaming(true)} />
+
+      <BlockSheet
+        key={editing === null ? "closed" : editing === "new" ? "new" : `${editing.periodNumber}-${editing.label}`}
+        block={editing}
+        blocks={blocks}
+        busy={busy !== null}
+        onClose={() => setEditing(null)}
+        onSave={(block) => void change(editing === "new" ? null : editing, block)}
+        onDelete={editing && editing !== "new" && blocks.length > 1 ? () => confirmRemove(editing) : undefined}
+      />
+      <NameSheet
+        open={naming}
+        title="New schedule"
+        label="Name"
+        placeholder="Early release, pep rally…"
+        submitLabel="Create"
+        onClose={() => setNaming(false)}
+        onSubmit={(name) =>
+          run("create", "Schedule not created", async () => {
+            const regular = workspace.templates.find((template) => template.id === workspace.regularTemplateId);
+            const created = await saveTemplate({ name, kind: "SPECIAL", blocks: (regular?.blocks ?? []).map(plain) });
+            setSelectedId(created.id);
+          }, "Schedule created")
+        }
+      />
+    </>
   );
+}
 
-  function selectWeekday(nextWeekday: SchoolWeekday) {
-    if (pendingKey) return;
-    setWeekday(nextWeekday);
-    setSheetOpen(false);
-    setEditingBlock(null);
+function BlockSheet({ block, blocks, busy, onClose, onSave, onDelete }: {
+  block: Block | "new" | null;
+  blocks: Block[];
+  busy: boolean;
+  onClose: () => void;
+  onSave: (block: Block) => void;
+  onDelete?: () => void;
+}) {
+  const [form, setForm] = useState<BlockForm>(() => blockForm(block, blocks));
+  const problem = formProblem(form);
+  const set = (changes: Partial<BlockForm>) => setForm((current) => ({ ...current, ...changes }));
+
+  return (
+    <Sheet open={block !== null} onClose={onClose} title={block === "new" ? "Add a time" : "Edit time"}>
+      <SegmentedControl segments={blockKinds} value={form.kind} onChange={(kind) => set({ kind })} />
+      {form.kind === "PERIOD" ? (
+        <ChipGroup values={periods} selected={[form.periodNumber as (typeof periods)[number]]} onToggle={(periodNumber) => set({ periodNumber })} />
+      ) : (
+        <TextField accessibilityLabel="Name" placeholder="Testing, assembly…" maxLength={48} value={form.label} onChangeText={(label) => set({ label })} />
+      )}
+      <DateTimePicker label="Starts" mode="time" value={clockToDate(form.startTime)} onChange={(date) => set({ startTime: dateToClock(date) })} />
+      <DateTimePicker label="Ends" mode="time" value={clockToDate(form.endTime)} onChange={(date) => set({ endTime: dateToClock(date) })} />
+      <Txt variant="caption" tone={problem ? "destructive" : "muted"}>
+        {problem ?? `${durationMinutes(form.startTime, form.endTime)} minutes`}
+      </Txt>
+      <Button
+        title="Save"
+        loading={busy}
+        disabled={!!problem}
+        onPress={() => {
+          const periodNumber = form.kind === "PERIOD" ? Number(form.periodNumber) : null;
+          onSave({
+            periodNumber,
+            label: periodNumber === null ? form.label.trim() : `Period ${periodNumber}`,
+            startTime: form.startTime,
+            endTime: form.endTime,
+          });
+        }}
+      />
+      {onDelete ? <Button title="Remove" variant="ghost" disabled={busy} onPress={onDelete} /> : null}
+    </Sheet>
+  );
+}
+
+function SpecialDays({ templates, assignments }: { templates: Template[]; assignments: Workspace["monthAssignments"] }) {
+  const applyTemplate = useMutation(api.schedule.dayPlans.applyTemplateToDate);
+  const resetDate = useMutation(api.schedule.dayPlans.resetDateOverride);
+  const { busy, run } = useTask();
+  const [templateId, setTemplateId] = useState<TemplateId | null>(templates[0]?.id ?? null);
+  const [date, setDate] = useState(() => new Date());
+
+  function confirmRemove({ name, dateKeys }: DayRun) {
+    const many = dateKeys.length > 1;
+    Alert.alert(`Remove ${name}?`, `${runName(dateKeys)} ${many ? "go" : "goes"} back to the usual schedule.`, [
+      { text: "Keep", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () =>
+          void run("remove", "Day not changed", async () => {
+            for (const dateKey of dateKeys) await resetDate({ dateKey });
+          }),
+      },
+    ]);
   }
 
-  function openCreate() {
-    setEditingBlock(null);
-    setForm(defaultForm(blocks));
-    setSheetOpen(true);
-  }
+  return (
+    <>
+      <Section title="Set a day">
+        <ChipGroup
+          values={templates.map((template) => template.id)}
+          labels={Object.fromEntries(templates.map((template) => [template.id, template.name])) as Record<TemplateId, string>}
+          selected={templateId ? [templateId] : []}
+          onToggle={setTemplateId}
+        />
+        <DateTimePicker label="Date" value={date} onChange={setDate} />
+        <Button
+          title="Set day"
+          loading={busy === "apply"}
+          disabled={!templateId}
+          onPress={() => {
+            if (!templateId) return;
+            void run("apply", "Day not set", () => applyTemplate({ dateKey: format(date, "yyyy-MM-dd"), templateId }), "Day set");
+          }}
+        />
+      </Section>
+      <Section title="Coming up">
+        {assignments.length ? <RowGroup>{dayRuns(assignments).map((days) => (
+          <SettingsRow
+            key={days.dateKeys[0]}
+            icon={days.noSchool ? CalendarOff : Clock3}
+            title={runName(days.dateKeys)}
+            detail={days.name}
+            trailing={
+              <IconButton
+                icon={X}
+                label={`Remove ${days.name}, ${runName(days.dateKeys)}`}
+                size="sm"
+                variant="ghost"
+                disabled={busy !== null}
+                onPress={() => confirmRemove(days)}
+              />
+            }
+          />
+        ))}</RowGroup> : <Empty icon={Clock3} title="No special days" body="Every school day uses the regular bell times." />}
+      </Section>
+    </>
+  );
+}
 
-  function openEdit(block: SchoolDayBlock) {
-    setEditingBlock(block);
-    setForm({
-      kind: block.periodNumber ? "PERIOD" : "CUSTOM",
+type DayRun = { name: string; noSchool: boolean; dateKeys: string[] };
+
+/** Back-to-back school days with the same plan, such as a break, become one row. */
+function dayRuns(assignments: Workspace["monthAssignments"]) {
+  const runs: DayRun[] = [];
+  for (const { name, kind, dateKey } of assignments) {
+    const last = runs[runs.length - 1];
+    if (last?.name === name && nextSchoolDateKey(last.dateKeys[last.dateKeys.length - 1]!) === dateKey) last.dateKeys.push(dateKey);
+    else runs.push({ name, noSchool: kind === "NO_SCHOOL", dateKeys: [dateKey] });
+  }
+  return runs;
+}
+
+function runName(dateKeys: string[]) {
+  const first = dayName(dateKeys[0]!);
+  return dateKeys.length > 1 ? `${first} – ${dayName(dateKeys[dateKeys.length - 1]!)}` : first;
+}
+
+function dayName(dateKey: string) {
+  return format(new Date(`${dateKey}T12:00:00`), "EEE, MMM d");
+}
+
+function blockForm(block: Block | "new" | null, blocks: Block[]): BlockForm {
+  if (block && block !== "new") {
+    return {
+      kind: block.periodNumber === null ? "CUSTOM" : "PERIOD",
       periodNumber: String(block.periodNumber ?? 1),
-      label: block.periodNumber ? "" : block.label,
+      label: block.periodNumber === null ? block.label : "",
       startTime: block.startTime,
       endTime: block.endTime,
-    });
-    setSheetOpen(true);
+    };
   }
-
-  function closeSheet() {
-    if (pendingKey) return;
-    setSheetOpen(false);
-    setEditingBlock(null);
-  }
-
-  async function submit() {
-    if (pendingKey) return;
-    const error = validateForm(form);
-    if (error) {
-      showToast({ title: error, tone: "warning" });
-      return;
-    }
-
-    const key = editingBlock ? `update:${editingBlock.id}` : "create";
-    setPendingKey(key);
-    try {
-      const payload = {
-        weekday,
-        kind: form.kind,
-        periodNumber: form.kind === "PERIOD" ? Number(form.periodNumber) : undefined,
-        label: form.kind === "CUSTOM" ? form.label.trim() : undefined,
-        startTime: form.startTime.trim(),
-        endTime: form.endTime.trim(),
-      };
-
-      if (editingBlock) {
-        await updateBlock({ blockId: editingBlock.id, ...payload });
-      } else {
-        await createBlock(payload);
-      }
-
-      showToast({
-        title: editingBlock ? "Block updated" : "Block added",
-        tone: "success",
-      });
-      setSheetOpen(false);
-      setEditingBlock(null);
-    } catch (error) {
-      showToast({
-        title: editingBlock ? "Block wasn't updated" : "Block wasn't added",
-        body: errorMessage(error),
-        tone: "warning",
-      });
-    } finally {
-      setPendingKey(null);
-    }
-  }
-
-  function confirmDelete(block: SchoolDayBlock) {
-    if (pendingKey) return;
-    Alert.alert(
-      `Delete ${block.label}?`,
-      `${SCHOOL_WEEKDAY_LABELS[block.weekday]} schedules will no longer include this block.`,
-      [
-        { text: "Keep block", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => void remove(block),
-        },
-      ],
-    );
-  }
-
-  async function remove(block: SchoolDayBlock) {
-    const key = `delete:${block.id}`;
-    setPendingKey(key);
-    try {
-      await deleteBlock({ blockId: block.id });
-      showToast({ title: "Block deleted", tone: "success" });
-      if (editingBlock?.id === block.id) closeSheet();
-    } catch (error) {
-      showToast({
-        title: "Block wasn't deleted",
-        body: errorMessage(error),
-        tone: "warning",
-      });
-    } finally {
-      setPendingKey(null);
-    }
-  }
-
-  const duration = durationMinutes(form.startTime, form.endTime);
-
-  return (
-    <Screen title="School day">
-      <ChipGroup
-        values={SCHOOL_WEEKDAYS}
-        selected={[weekday]}
-        labels={weekdayShortLabels}
-        onToggle={selectWeekday}
-      />
-
-      <Section
-        title={SCHOOL_WEEKDAY_LABELS[weekday]}
-        action={
-          <Button
-            title="Add block"
-            size="sm"
-            variant="tertiary"
-            icon={Plus}
-            disabled={!!pendingKey}
-            onPress={openCreate}
-          />
-        }
-      >
-        {data === undefined ? (
-          <SkeletonList count={6} />
-        ) : blocks.length ? (
-          <BlockList
-            blocks={blocks}
-            pendingKey={pendingKey}
-            onEdit={openEdit}
-            onDelete={confirmDelete}
-          />
-        ) : (
-          <Empty
-            icon={Clock3}
-            title={`No ${SCHOOL_WEEKDAY_LABELS[weekday]} blocks`}
-            body="Add the first block for this day."
-          />
-        )}
-      </Section>
-
-      <Sheet
-        open={sheetOpen}
-        onClose={closeSheet}
-        title={editingBlock ? "Edit block" : "New block"}
-        snapPoints={["72%", "90%"]}
-      >
-        <View style={{ gap: spacing.sm }}>
-          <Txt variant="label">Block type</Txt>
-          <SegmentedControl
-            segments={blockKinds}
-            value={form.kind}
-            onChange={(kind) => setForm((current) => ({ ...current, kind }))}
-          />
-        </View>
-
-        {form.kind === "PERIOD" ? (
-          <View style={{ gap: spacing.sm }}>
-            <Txt variant="label">Period number</Txt>
-            <ChipGroup
-              values={periods}
-              selected={[form.periodNumber as (typeof periods)[number]]}
-              onToggle={(periodNumber) => setForm((current) => ({ ...current, periodNumber }))}
-            />
-          </View>
-        ) : (
-          <View style={{ gap: spacing.sm }}>
-            <Txt variant="label">Label</Txt>
-            <TextField
-              value={form.label}
-              onChangeText={(label) => setForm((current) => ({ ...current, label }))}
-              placeholder="Lunch, advisory, assembly…"
-              maxLength={48}
-            />
-          </View>
-        )}
-
-        <View style={{ flexDirection: "row", gap: spacing.sm }}>
-          <View style={{ flex: 1, gap: spacing.sm }}>
-            <Txt variant="label">Starts</Txt>
-            <TextField
-              value={form.startTime}
-              onChangeText={(startTime) => setForm((current) => ({ ...current, startTime }))}
-              placeholder="08:10"
-              keyboardType="numbers-and-punctuation"
-              autoCapitalize="none"
-              maxLength={5}
-            />
-          </View>
-          <View style={{ flex: 1, gap: spacing.sm }}>
-            <Txt variant="label">Ends</Txt>
-            <TextField
-              value={form.endTime}
-              onChangeText={(endTime) => setForm((current) => ({ ...current, endTime }))}
-              placeholder="08:55"
-              keyboardType="numbers-and-punctuation"
-              autoCapitalize="none"
-              maxLength={5}
-            />
-          </View>
-        </View>
-
-        <Txt variant="caption" tone={duration > 0 ? "muted" : "destructive"}>
-          {duration > 0 ? `${duration} minutes` : "End time must be after start time."}
-        </Txt>
-
-        <View style={{ flexDirection: "row", gap: spacing.sm }}>
-          <Button
-            title="Cancel"
-            variant="tertiary"
-            disabled={!!pendingKey}
-            onPress={closeSheet}
-            style={{ flex: 1 }}
-          />
-          <Button
-            title={editingBlock ? "Save" : "Add"}
-            loading={pendingKey === (editingBlock ? `update:${editingBlock.id}` : "create")}
-            disabled={!!pendingKey}
-            onPress={() => void submit()}
-            style={{ flex: 1 }}
-          />
-        </View>
-      </Sheet>
-    </Screen>
-  );
-}
-
-function BlockList({
-  blocks,
-  pendingKey,
-  onEdit,
-  onDelete,
-}: {
-  blocks: SchoolDayBlock[];
-  pendingKey: string | null;
-  onEdit: (block: SchoolDayBlock) => void;
-  onDelete: (block: SchoolDayBlock) => void;
-}) {
-  const { color } = useTheme();
-
-  return (
-    <View
-      style={{
-        overflow: "hidden",
-        borderRadius: radii.lg,
-        backgroundColor: color("secondary"),
-        paddingHorizontal: spacing.md,
-      }}
-    >
-      {blocks.map((block, index) => (
-        <View
-          key={block.id}
-          style={{
-            minHeight: 68,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.sm,
-            paddingVertical: spacing.sm,
-            borderTopWidth: index ? 1 : 0,
-            borderTopColor: color("border"),
-          }}
-        >
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Txt variant="section" numberOfLines={1}>
-              {block.label}
-            </Txt>
-            <Txt variant="caption" tone="muted" numberOfLines={1}>
-              {formatClockTime(block.startTime)}–{formatClockTime(block.endTime)} · {block.durationMinutes} min
-            </Txt>
-          </View>
-          <IconButton
-            icon={Pencil}
-            label={`Edit ${block.label}`}
-            size="sm"
-            variant="ghost"
-            disabled={!!pendingKey}
-            onPress={() => onEdit(block)}
-          />
-          <IconButton
-            icon={Trash2}
-            label={`Delete ${block.label}`}
-            size="sm"
-            variant="destructive"
-            disabled={!!pendingKey}
-            onPress={() => onDelete(block)}
-          />
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function defaultForm(blocks: SchoolDayBlock[]): BlockForm {
-  const ordered = [...blocks].sort((left, right) => left.startTime.localeCompare(right.startTime));
-  const last = ordered[ordered.length - 1];
-  const usedPeriods = new Set(ordered.flatMap((block) => block.periodNumber ? [block.periodNumber] : []));
-  const nextPeriod = periods.find((period) => !usedPeriods.has(Number(period))) ?? "1";
-  const startTime = last?.endTime ?? "08:10";
-
+  const used = new Set(blocks.map((item) => item.periodNumber));
+  const lastEnd = blocks[blocks.length - 1]?.endTime;
+  const startTime = lastEnd ? addMinutes(lastEnd, 4) : "08:55";
   return {
     kind: "PERIOD",
-    periodNumber: nextPeriod,
+    periodNumber: periods.find((period) => !used.has(Number(period))) ?? "1",
     label: "",
     startTime,
-    endTime: addMinutes(startTime, 45),
+    endTime: addMinutes(startTime, 50),
   };
 }
 
-function validateForm(form: BlockForm) {
-  if (form.kind === "CUSTOM" && !form.label.trim()) return "Add a label for this block";
-  if (!isTime(form.startTime) || !isTime(form.endTime)) return "Use 24-hour times like 08:10";
-  if (durationMinutes(form.startTime, form.endTime) <= 0) return "End time must be after start time";
+function formProblem(form: BlockForm) {
+  if (durationMinutes(form.startTime, form.endTime) <= 0) return "The end must be after the start.";
+  if (form.kind === "CUSTOM" && !form.label.trim()) return "Give it a name.";
   return null;
 }
 
-function isTime(value: string) {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value.trim());
-}
-
-function timeToMinutes(value: string) {
-  return isTime(value) ? clockMinutes(value) : Number.NaN;
-}
-
 function durationMinutes(startTime: string, endTime: string) {
-  const duration = timeToMinutes(endTime) - timeToMinutes(startTime);
-  return Number.isFinite(duration) ? duration : 0;
+  return clockMinutes(endTime) - clockMinutes(startTime);
 }
 
 function addMinutes(value: string, minutes: number) {
-  const total = Math.min(timeToMinutes(value) + minutes, 23 * 60 + 59);
+  const total = Math.min(clockMinutes(value) + minutes, 23 * 60 + 59);
   const hour = Math.floor(total / 60);
   const minute = total % 60;
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;

@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { DeviceEventEmitter, Keyboard, View } from "react-native";
-import { router, usePathname } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { DeviceEventEmitter, StyleSheet, View } from "react-native";
+import { router, usePathname, type Href } from "expo-router";
 import { useMutation, useQuery } from "@/lib/convex-react";
 import { useLiveCurrentUser } from "@/lib/auth";
-import { ChevronDown, ChevronUp } from "lucide-react-native";
+import { ChevronDown, ChevronRight, Circle, CircleCheck, CircleMinus, ListChecks } from "lucide-react-native";
 import {
   Button,
+  Card,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  ListRow,
   Progress,
   Sheet,
   Txt,
 } from "@/components/ui";
 import { useTheme } from "@/lib/theme";
-import { spacing } from "@/lib/tokens";
+import { radii, spacing } from "@/lib/tokens";
+import { badgeColors } from "@ia/design-tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 import {
   onboardingSteps,
@@ -27,46 +29,58 @@ import {
 const OPEN_SETUP = "ia:open-setup";
 export function OnboardingEntry() {
   return (
-    <Button
+    <ListRow
+      icon={ListChecks}
       title="Set up IA App"
-      variant="tertiary"
       onPress={() => DeviceEventEmitter.emit(OPEN_SETUP)}
     />
+  );
+}
+
+/** The way back into unfinished setup, on Home where it covers nothing. */
+export function OnboardingCard() {
+  const user = useLiveCurrentUser();
+  const { color } = useTheme();
+  const status = useQuery(
+    api.onboarding.setup.get,
+    user && !user.mustResetPassword ? {} : "skip",
+  );
+  if (!status || (status.phase !== "invited" && status.phase !== "active")) return null;
+
+  return (
+    <Card onPress={() => DeviceEventEmitter.emit(OPEN_SETUP)} style={{ gap: spacing.sm }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+        <Txt variant="label" style={{ flex: 1 }}>Finish setting up your app</Txt>
+        <Txt variant="caption" tone="muted">{status.resolved} of {status.total}</Txt>
+        <ChevronRight size={16} color={color("mutedForeground")} strokeWidth={1.75} />
+      </View>
+      <Progress value={(status.resolved / status.total) * 100} />
+    </Card>
   );
 }
 
 export function Onboarding() {
   const user = useLiveCurrentUser();
   const pathname = usePathname();
-  const insets = useSafeAreaInsets();
   const status = useQuery(
     api.onboarding.setup.get,
     user && !user.mustResetPassword ? {} : "skip",
   );
   const start = useMutation(api.onboarding.setup.start);
   const later = useMutation(api.onboarding.setup.later);
-  const { color } = useTheme();
+  const { color, cardBorder, cardShadow } = useTheme();
   const [expanded, setExpanded] = useState("");
   const decide = useMutation(api.onboarding.setup.decide);
   const finish = useMutation(api.onboarding.setup.finish);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [keyboard, setKeyboard] = useState(false);
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener(OPEN_SETUP, () =>
       openRef.current(),
     );
-    const show = Keyboard.addListener("keyboardDidShow", () =>
-      setKeyboard(true),
-    );
-    const hide = Keyboard.addListener("keyboardDidHide", () =>
-      setKeyboard(false),
-    );
     return () => {
       subscription.remove();
-      show.remove();
-      hide.remove();
     };
   }, []);
 
@@ -117,37 +131,8 @@ export function Onboarding() {
     pathname === "/change-password"
   )
     return null;
-  const visible = status.phase === "invited" || status.phase === "active";
   return (
     <>
-      {visible && !keyboard && !pathname.includes("/channels/") ? (
-        <View
-          style={{
-            position: "absolute",
-            bottom: insets.bottom + 84,
-            right: spacing.lg,
-            width: 192,
-            gap: spacing.sm,
-          }}
-        >
-          <Button
-            title={`Setup · ${status.resolved} / ${status.total} steps`}
-            accessibilityLabel={`Set up IA App, ${status.resolved} of ${status.total} steps`}
-            onPress={openSetup}
-          />
-          <View
-            accessibilityRole="progressbar"
-            accessibilityLabel="Setup progress"
-            accessibilityValue={{
-              min: 0,
-              max: status.total,
-              now: status.resolved,
-            }}
-          >
-            <Progress value={(status.resolved / status.total) * 100} />
-          </View>
-        </View>
-      ) : null}
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
@@ -156,77 +141,71 @@ export function Onboarding() {
         snapPoints={["90%"]}
       >
         <View style={{ gap: spacing.lg }}>
-          <Txt tone="muted">
-            {status.phase === "completed"
-              ? status.resolved === status.total
-                ? "You’re all set. Your choices are saved."
-                : "Setup is done. Review the new steps for your role when you’re ready."
-              : "Skip anything you don’t need."}
-          </Txt>
-          <Txt accessibilityLiveRegion="polite">
-            {status.resolved} of {status.total} done
-          </Txt>
-          <Progress
-            value={status.total ? (status.resolved / status.total) * 100 : 100}
-          />
-          <View>
-            {onboardingSteps(user.roles).map((step) => {
-              const state =
-                status.steps.find((item) => item.id === step.id)?.state ??
-                "pending";
+          <View style={{ gap: spacing.md }}>
+            <Progress value={status.total ? (status.resolved / status.total) * 100 : 100} />
+            <Txt variant="caption" tone="muted" accessibilityLiveRegion="polite">
+              {status.phase !== "completed"
+                ? `${status.resolved} of ${status.total} done`
+                : status.resolved === status.total
+                  ? "You’re all set"
+                  : "New steps for your role"}
+            </Txt>
+          </View>
+          <View style={{ borderRadius: radii.lg, borderWidth: cardBorder, boxShadow: cardShadow, borderColor: color("border"), backgroundColor: color("card"), paddingHorizontal: spacing.lg }}>
+            {onboardingSteps(user.roles).map((step, index) => {
+              const state = status.steps.find((item) => item.id === step.id)?.state ?? "pending";
               const isOpen = expanded === step.id;
-              const editable =
-                status.phase === "active" || status.phase === "completed";
+              const editable = status.phase === "active" || status.phase === "completed";
+              const StateIcon = state === "done" ? CircleCheck : state === "skipped" ? CircleMinus : Circle;
               return (
                 <Collapsible
                   key={step.id}
                   open={isOpen}
                   onOpenChange={(next) => setExpanded(next ? step.id : "")}
+                  style={{ borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderTopColor: color("border") }}
                 >
-                  <CollapsibleTrigger style={{ gap: spacing.sm }}>
-                    <Txt variant="label" style={{ flex: 1 }}>
-                      {step.title}
-                      {state !== "pending" ? (
-                        <Txt variant="label" tone="muted">
-                          {state === "done" ? " · Done" : " · Skipped"}
-                        </Txt>
-                      ) : null}
-                    </Txt>
-                    {isOpen ? (
-                      <ChevronUp size={16} color={color("mutedForeground")} />
-                    ) : (
-                      <ChevronDown size={16} color={color("mutedForeground")} />
-                    )}
-                  </CollapsibleTrigger>
-                  <CollapsibleContent
-                    style={{ gap: spacing.sm, paddingBottom: spacing.md }}
+                  <CollapsibleTrigger
+                    accessibilityLabel={`${step.title}, ${state === "pending" ? "to do" : state}`}
+                    style={{ minHeight: 52, gap: spacing.md }}
                   >
-                    <Txt tone="muted">{step.description}</Txt>
-                    <Button
-                      title={step.action}
-                      variant="tertiary"
-                      onPress={() => {
-                        setOpen(false);
-                        router.push(step.native);
-                      }}
-                    />
-                    {state === "pending" ? (
-                      <>
-                        <Button
-                          title={step.confirmation}
-                          variant="secondary"
-                          disabled={busy || !editable}
-                          onPress={() => resolve(step.id, "done")}
-                        />
-                        <Button
-                          title="Skip"
-                          accessibilityLabel={`Skip ${step.title.toLowerCase()}`}
-                          variant="ghost"
-                          disabled={busy || !editable}
-                          onPress={() => resolve(step.id, "skipped")}
-                        />
-                      </>
-                    ) : null}
+                    <StateIcon size={21} color={state === "done" ? badgeColors.green : color("mutedForeground")} strokeWidth={1.75} />
+                    <Txt tone={state === "pending" ? undefined : "muted"} style={{ flex: 1, fontWeight: isOpen ? "600" : "400" }}>
+                      {step.title}
+                    </Txt>
+                    {isOpen ? null : <ChevronDown size={16} color={color("mutedForeground")} strokeWidth={1.75} />}
+                  </CollapsibleTrigger>
+                  <CollapsibleContent style={{ gap: spacing.md, paddingLeft: 21 + spacing.md, paddingBottom: spacing.lg }}>
+                    <Txt variant="caption" tone="muted">{step.description}</Txt>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm }}>
+                      <Button
+                        title={step.action}
+                        size="sm"
+                        variant={state === "pending" ? "primary" : "tertiary"}
+                        onPress={() => {
+                          setOpen(false);
+                          router.push(step.native as Href);
+                        }}
+                      />
+                      {state === "pending" ? (
+                        <>
+                          <Button
+                            title={step.confirmation}
+                            size="sm"
+                            variant="tertiary"
+                            disabled={busy || !editable}
+                            onPress={() => resolve(step.id, "done")}
+                          />
+                          <Button
+                            title="Skip"
+                            accessibilityLabel={`Skip ${step.title.toLowerCase()}`}
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy || !editable}
+                            onPress={() => resolve(step.id, "skipped")}
+                          />
+                        </>
+                      ) : null}
+                    </View>
                   </CollapsibleContent>
                 </Collapsible>
               );
@@ -238,12 +217,9 @@ export function Onboarding() {
             </Txt>
           ) : null}
           {status.phase === "active" ? (
-            <Button
-              title="Finish setup"
-              loading={busy}
-              disabled={busy || status.resolved !== status.total}
-              onPress={() => save(() => finish(), true)}
-            />
+            status.resolved === status.total ? (
+              <Button title="Finish setup" loading={busy} onPress={() => save(() => finish(), true)} />
+            ) : null
           ) : status.phase === "completed" ? (
             <Button title="Done" onPress={() => setOpen(false)} />
           ) : (

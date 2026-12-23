@@ -101,9 +101,9 @@ export function ChatComposer({
           width: "100%",
           maxWidth: 760,
           alignSelf: "center",
-          paddingHorizontal: spacing.sm,
-          paddingTop: spacing.xs,
-          paddingBottom: 6,
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.sm,
+          paddingBottom: spacing.sm,
           gap: spacing.xs,
         }}
       >
@@ -130,6 +130,7 @@ export function ChatComposer({
               onChange={composer.setRichDraft}
               editable={!isPending}
               nativeID={inputNativeID}
+              focusOn={composer.mode.target._id}
               suggestions={suggestions}
               onMentionIntent={onMentionIntent}
             />
@@ -149,12 +150,12 @@ export function ChatComposer({
           <>
             <ComposerModeHeader
               icon={ShieldAlert}
-              label="Report message"
+              label={`Report ${chatAuthorName(composer.mode.target)}’s message`}
+              detail={composer.mode.target.body}
               onClose={onReset}
             />
             <Txt variant="caption" tone="muted">
-              Tell school moderators what needs review. The message author will
-              not see your report.
+              School staff will read this. {chatAuthorName(composer.mode.target)} won’t.
             </Txt>
             <PlainChatInput
               accessibilityLabel="Reason for report"
@@ -257,6 +258,7 @@ export function ChatComposer({
               onChange={composer.setRichDraft}
               editable={!isPending}
               nativeID={inputNativeID}
+              focusOn={composer.mode.kind === "reply" ? composer.mode.target._id : undefined}
               suggestions={suggestions}
               onMentionIntent={onMentionIntent}
               toolbarActions={
@@ -346,7 +348,7 @@ function ComposerLengthStatus({
   return (
     <Txt variant="caption" tone={error ? "destructive" : "muted"}>
       {error ??
-        `${markdownLength.toLocaleString()} / ${MAX_CHANNEL_MESSAGE_MARKDOWN_CHARACTERS.toLocaleString()} Markdown characters`}
+        `${markdownLength.toLocaleString()} / ${MAX_CHANNEL_MESSAGE_MARKDOWN_CHARACTERS.toLocaleString()} characters`}
     </Txt>
   );
 }
@@ -382,9 +384,9 @@ function ComposerModeHeader({
         gap: spacing.sm,
       }}
     >
-      <Icon size={17} color={color("primary")} strokeWidth={2} />
+      <Icon size={17} color={color("primary")} strokeWidth={1.75} />
       <View style={{ minWidth: 0, flex: 1 }}>
-        <Txt variant="label" numberOfLines={1} style={{ fontWeight: "800" }}>
+        <Txt variant="label" numberOfLines={1} style={{ fontWeight: "600" }}>
           {label}
         </Txt>
         {detail ? (

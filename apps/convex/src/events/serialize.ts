@@ -7,7 +7,7 @@ import { schema } from "../schema";
 
 const personValidator = schema
   .doc("users")
-  .pick("_id", "firstName", "lastName", "preferredName", "isDeveloper");
+  .pick("_id", "firstName", "lastName", "preferredName", "avatarUrl", "isDeveloper");
 export const serializedEventValidator = schema.doc("events").extend({
   author: v.union(personValidator, v.null()),
   club: v.union(schema.doc("clubs").pick("_id", "name"), v.null()),

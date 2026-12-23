@@ -15,13 +15,9 @@ import {
   ChartBlock,
   DailyTrendChart,
   HeatmapChart,
-  formatCount,
-  formatDay,
-  formatLongDay,
-  formatPercent,
-  formatRatio,
   useStableValue,
 } from './analytics-charts';
+import { formatAverage, formatCount, formatDay, formatLongDay, formatPercent, formatRatio } from '~/apps/shared/analytics-format';
 import { analyticsPresets as rangeOptions, analyticsRanges } from '~/apps/shared/analytics-range';
 import { schoolDateKey } from '~/apps/shared/school-time';
 
@@ -180,7 +176,6 @@ function EngagementSection({ range }: { range: Range }) {
     { label: platformLabels.android, value: platforms.android },
     { label: platformLabels.desktop, value: platforms.desktop },
   ];
-  const formatAverage = (value: number) => (value >= 10 ? formatCount(Math.round(value)) : value.toFixed(1));
 
   return (
     <>

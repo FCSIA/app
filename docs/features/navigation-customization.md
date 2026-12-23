@@ -17,6 +17,9 @@ account and sync through the self-profile query.
   saved preferences. Desktop edits retain temporarily unavailable destinations.
   Preferences do not grant access to routes or data.
 
+These settings cover the website only. The iPhone app has a fixed tab bar and a
+grouped More page (see `apps/mobile/README.md`).
+
 The editor reuses the existing Fluid Dialog/CheckboxGroup/Button composition
 and ReUI Sortable. Sidebar overflow uses the existing Fluid SidebarGroup API;
 shared primitive APIs and geometry are unchanged. Current documentation and

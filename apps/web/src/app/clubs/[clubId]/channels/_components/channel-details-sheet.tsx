@@ -55,7 +55,6 @@ type ChannelDetailsSheetProps = {
   channelId: Id<'clubChannels'>;
   channel: {
     name: string;
-    description?: string | null;
     visibility: ChannelVisibility;
   };
   pinnedMessages: ClubChannelMessage[];
@@ -107,7 +106,7 @@ export function ChannelDetailsSheet({
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] max-h-none overflow-hidden">
         {/* One header row: back, the channel it describes, and its two
-            actions. The description hangs directly under the title. */}
+            actions. */}
         <div className="flex items-start gap-1 px-2 pt-1">
           <DrawerClose asChild>
             <Button variant="ghost" size="icon-sm" aria-label="Back to conversation">
@@ -123,10 +122,9 @@ export function ChannelDetailsSheet({
               <span className="truncate">{channel.name}</span>
             </DrawerTitle>
             <DrawerDescription className="line-clamp-2 text-[11px] leading-4 text-muted-foreground">
-              {channel.description ||
-                (members
-                  ? `${members.length} ${members.length === 1 ? 'member' : 'members'}`
-                  : 'Channel details')}
+              {members
+                ? `${members.length} ${members.length === 1 ? 'member' : 'members'}`
+                : 'Channel details'}
             </DrawerDescription>
           </div>
           {whiteboard ? (

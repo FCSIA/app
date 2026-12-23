@@ -3,10 +3,10 @@
 import { use } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@/lib/convex-react';
-import { ArrowLeft, BookOpen, GraduationCap, LibraryBig } from 'lucide-react';
+import { ArrowLeft, BookOpen } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
-import { HeroBand, HeroStat, PageFrame, Panel } from '@/components/layout/page-frame';
-import { CourseMeta, formatCourseNumbers } from '@/components/courses/course-meta';
+import { PageFrame } from '@/components/layout/page-frame';
+import { CourseMeta } from '@/components/courses/course-meta';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { api } from '~/apps/convex/src/_generated/api';
@@ -17,133 +17,55 @@ export default function CourseDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const courseQuery = useQuery(api.courses.catalog.get, { slug });
-  const course = courseQuery;
-  const isLoading = courseQuery === undefined;
+  const course = useQuery(api.courses.catalog.get, { slug });
 
-  if (!isLoading && !course) {
-    return (
-      <AppShell>
-        <PageFrame>
-          <Empty frame="dashed">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <BookOpen />
-              </EmptyMedia>
-              <EmptyTitle>Course not found</EmptyTitle>
-              <EmptyDescription>
-                This class was not found in the seeded course catalog.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </PageFrame>
-      </AppShell>
-    );
-  }
+  // Only what the catalog has: a heading over "Not listed" tells nobody anything.
+  const sections = course
+    ? [
+        { title: 'Overview', body: course.summary },
+        { title: 'Prerequisites', body: course.prerequisitesText },
+        { title: 'Topics', body: course.majorTopics },
+        { title: 'Skills you’ll build', body: course.essentialSkills },
+        { title: 'Student workload', body: course.studentWorkload },
+        { title: 'Teacher workload', body: course.teacherWorkload },
+      ].filter((section) => section.body)
+    : [];
 
   return (
     <AppShell>
       <PageFrame>
-        <div>
-          <Link href="/courses">
-            <Button variant="ghost" leadingIcon={ArrowLeft} className="-ml-3 rounded-2xl">
-              Back to catalog
-            </Button>
-          </Link>
+        <div className="mx-auto w-full max-w-3xl space-y-6">
+          <Button asChild variant="ghost" leadingIcon={ArrowLeft} className="-ml-3">
+            <Link href="/courses">All courses</Link>
+          </Button>
+
+          {course ? (
+            <>
+              <header className="space-y-3">
+                <h1 className="text-2xl font-bold text-foreground">{course.title}</h1>
+                <CourseMeta course={course} />
+              </header>
+              {sections.map((section) => (
+                <section key={section.title} className="space-y-1.5">
+                  <h2 className="text-base font-semibold text-foreground">{section.title}</h2>
+                  <p className="max-w-prose text-sm leading-6 text-foreground">{section.body}</p>
+                </section>
+              ))}
+            </>
+          ) : course === undefined ? (
+            <p className="text-sm text-muted-foreground">Loading…</p>
+          ) : (
+            <Empty frame="dashed">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <BookOpen />
+                </EmptyMedia>
+                <EmptyTitle>This course isn’t in the catalog</EmptyTitle>
+                <EmptyDescription>It may have been renamed. Search all courses to find it.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
         </div>
-
-        {course ? (
-          <>
-            <HeroBand
-              badge={<CourseMeta course={course} />}
-              title={course.title}
-              description={
-                course.summary ||
-                'This class is available in the seeded IA catalog and can be selected directly from schedule editing.'
-              }
-              aside={
-                <>
-                  <HeroStat
-                    label="Course Numbers"
-                    value={formatCourseNumbers(course) || 'Catalog listing'}
-                    icon={LibraryBig}
-                  />
-                  <HeroStat
-                    label="Grade Band"
-                    value={course.gradeText || 'See counselor'}
-                    icon={GraduationCap}
-                  />
-                </>
-              }
-            />
-
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
-              <Panel
-                title="Class meta"
-              >
-                <div className="space-y-5">
-                  <section className="space-y-2">
-                    <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                      Summary
-                    </h3>
-                    <p className="text-sm leading-7 text-foreground">
-                      {course.summary || 'No summary is currently available for this class.'}
-                    </p>
-                  </section>
-                  <section className="space-y-2">
-                    <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                      Major topics
-                    </h3>
-                    <p className="text-sm leading-7 text-foreground">
-                      {course.majorTopics || 'No major-topics summary is currently available.'}
-                    </p>
-                  </section>
-                  <section className="space-y-2">
-                    <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                      Prerequisites
-                    </h3>
-                    <p className="text-sm leading-7 text-foreground">
-                      {course.prerequisitesText || 'No prerequisite text is listed for this class.'}
-                    </p>
-                  </section>
-                </div>
-              </Panel>
-
-              <div className="space-y-6">
-                <Panel title="Essential skills">
-                  <p className="text-sm leading-7 text-foreground">
-                    {course.essentialSkills ||
-                      'This catalog entry does not list a separate essential-skills section.'}
-                  </p>
-                </Panel>
-                <Panel title="Workload">
-                  <div className="space-y-3 text-sm text-foreground">
-                    <p>
-                      <span className="font-medium text-foreground">Student reported:</span>{' '}
-                      {course.studentWorkload || 'Not listed'}
-                    </p>
-                    <p>
-                      <span className="font-medium text-foreground">Teacher reported:</span>{' '}
-                      {course.teacherWorkload || 'Not listed'}
-                    </p>
-                  </div>
-                </Panel>
-              </div>
-            </div>
-          </>
-        ) : (
-          <Empty frame="dashed">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <BookOpen />
-              </EmptyMedia>
-              <EmptyTitle>Loading class details</EmptyTitle>
-              <EmptyDescription>
-                Pulling the catalog record for this course.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        )}
       </PageFrame>
     </AppShell>
   );

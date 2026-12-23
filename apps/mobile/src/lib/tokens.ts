@@ -1,22 +1,67 @@
+import type { TextStyle } from "react-native";
 import { radii, spacing } from "@ia/design-tokens";
 
 export { radii, spacing };
 
-export const text = {
-  display: { fontSize: 30, fontWeight: "800", lineHeight: 36 },
-  title: { fontSize: 22, fontWeight: "800", lineHeight: 28 },
-  section: { fontSize: 18, fontWeight: "700", lineHeight: 24 },
-  body: { fontSize: 15, fontWeight: "500", lineHeight: 22 },
-  label: { fontSize: 13, fontWeight: "600", lineHeight: 18 },
-  caption: { fontSize: 12, fontWeight: "500", lineHeight: 16 },
-  overline: {
-    fontSize: 11,
-    fontWeight: "800",
-    lineHeight: 16,
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-  },
+/**
+ * The website's font. Each weight is its own file, so text names the file for
+ * its weight instead of setting `fontWeight`, which would thicken it again.
+ */
+export const fonts = {
+  regular: "WorkSans-Regular",
+  medium: "WorkSans-Medium",
+  semibold: "WorkSans-SemiBold",
+  bold: "WorkSans-Bold",
 } as const;
+
+export function fontForWeight(weight: TextStyle["fontWeight"]) {
+  const value = weight === "bold" ? 700 : Number(weight) || 400;
+  return value >= 700 ? fonts.bold : value >= 600 ? fonts.semibold : value >= 500 ? fonts.medium : fonts.regular;
+}
+
+/** The website's type sizes, one step larger where its text is meant for a mouse and a big screen. */
+export const text = {
+  /** The name of a tab, at the top of its page. */
+  largeTitle: { fontSize: 28, fontWeight: "700", lineHeight: 34 },
+  display: { fontSize: 26, fontWeight: "700", lineHeight: 32 },
+  title: { fontSize: 20, fontWeight: "600", lineHeight: 26 },
+  section: { fontSize: 16, fontWeight: "600", lineHeight: 24 },
+  body: { fontSize: 15, fontWeight: "400", lineHeight: 22 },
+  label: { fontSize: 14, fontWeight: "500", lineHeight: 20 },
+  caption: { fontSize: 13, fontWeight: "400", lineHeight: 18 },
+  overline: { fontSize: 12, fontWeight: "500", lineHeight: 16 },
+} as const;
+
+/**
+ * The gaps every page shares. The space between two groups is twice the space
+ * inside one, which is what makes a page read as groups instead of a wall.
+ */
+export const layout = {
+  /** Between the groups on a page. */
+  pageGap: spacing.xl,
+  /** From a group's title to its content, and between cards in one group. */
+  groupGap: spacing.md,
+  /** Inside a card, and at the sides of its rows. */
+  cardPadding: spacing.lg,
+  /** Above and below the text in a row. */
+  rowPadding: spacing.md,
+  rowMinHeight: 56,
+  /** Between a row's title and the line under it. */
+  textGap: 4,
+  /** The circle behind a row's icon. */
+  iconTile: 36,
+} as const;
+
+/** Where the line between two rows starts when they lead with something `width` wide. */
+export function rowInset(width: number = layout.iconTile) {
+  return layout.cardPadding + width + spacing.md;
+}
+
+/**
+ * How far the phone's own text-size setting may enlarge text. Rows and buttons
+ * still fit at this size; beyond it titles start to truncate.
+ */
+export const MAX_FONT_SCALE = 1.3;
 
 export const elevation = {
   none: {
@@ -49,23 +94,23 @@ export const duration = { fast: 150, base: 220, slow: 320 } as const;
 export const densityMetrics = {
   compact: {
     visualControlHeight: 40,
-    rowMinHeight: 44,
+    rowMinHeight: 48,
     touchTarget: 44,
     sectionHeaderHeight: 36,
-    horizontalInset: spacing.sm,
-    contentGap: spacing.sm,
-    verticalGap: spacing.xs,
+    horizontalInset: spacing.md,
+    contentGap: spacing.md,
+    verticalGap: spacing.sm,
     iconSize: 20,
     radius: 8,
   },
   default: {
     visualControlHeight: 44,
-    rowMinHeight: 48,
+    rowMinHeight: 52,
     touchTarget: 44,
     sectionHeaderHeight: 36,
-    horizontalInset: spacing.md,
-    contentGap: 10,
-    verticalGap: spacing.sm,
+    horizontalInset: spacing.lg,
+    contentGap: spacing.md,
+    verticalGap: 10,
     iconSize: 20,
     radius: radii.sm,
   },

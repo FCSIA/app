@@ -1,5 +1,5 @@
 import { logAuditEvent } from "../audit/_lib";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import { getCurrentAppUser, getMaybeCurrentAppUser } from "../../lib/currentUser";
 import { flexSessionTypeValidator } from "../validators";
@@ -32,10 +32,10 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const user = await getCurrentAppUser(ctx);
-    if (!canCreateFlexSession(user.roles)) throw new Error("Unauthorized");
+    if (!canCreateFlexSession(user.roles)) throw new ConvexError("Your account can’t do that");
 
     const friday = await ctx.db.get(args.flexFridayId);
-    if (!friday) throw new Error("Flex Friday not found");
+    if (!friday) throw new ConvexError("Flex Friday not found");
 
     await adjustFlexSessionCount(ctx, args.flexFridayId, 1);
     const sessionId = await ctx.db.insert("flexSessions", {
@@ -70,10 +70,10 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const user = await getCurrentAppUser(ctx);
-    if (!canManageExistingFlexSessions(user.roles)) throw new Error("Unauthorized");
+    if (!canManageExistingFlexSessions(user.roles)) throw new ConvexError("Your account can’t do that");
 
     const session = await ctx.db.get(args.sessionId);
-    if (!session) throw new Error("Session not found");
+    if (!session) throw new ConvexError("Session not found");
 
     await ctx.db.patch(args.sessionId, {
       ...(args.title !== undefined ? { title: args.title.trim() } : {}),
@@ -98,10 +98,10 @@ export const remove = mutation({
   args: { sessionId: v.id("flexSessions") },
   handler: async (ctx, args) => {
     const user = await getCurrentAppUser(ctx);
-    if (!canManageExistingFlexSessions(user.roles)) throw new Error("Unauthorized");
+    if (!canManageExistingFlexSessions(user.roles)) throw new ConvexError("Your account can’t do that");
 
     const session = await ctx.db.get(args.sessionId);
-    if (!session) throw new Error("Session not found");
+    if (!session) throw new ConvexError("Session not found");
 
     const links = await ctx.db
       .query("flexWorkshopSessions")
@@ -109,7 +109,7 @@ export const remove = mutation({
       .collect();
 
     if (links.length > 0) {
-      throw new Error("Remove workshops from this session before deleting it");
+      throw new ConvexError("Remove workshops from this session before deleting it");
     }
 
     await adjustFlexSessionCount(ctx, session.flexFridayId, -1);

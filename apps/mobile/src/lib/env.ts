@@ -17,3 +17,6 @@ export const convexSiteUrl = requiredEnv(
     process.env.EXPO_PUBLIC_SITE_URL ??
     (!process.env.CI ? "http://127.0.0.1:3211" : undefined),
 );
+
+/** The website, for links people share outside the app. */
+export const webOrigin = `https://${process.env.EXPO_PUBLIC_UNIVERSAL_LINK_HOST ?? "app.innovationacademy.fcsia.org"}`;

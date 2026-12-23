@@ -54,7 +54,7 @@ export function ChannelSwitcherSheet({
           {[0, 1, 2].map((key) => (
             <Skeleton
               key={key}
-              style={{ height: 44, width: "100%", borderRadius: radii.sm }}
+              style={{ height: 44, width: "100%", borderRadius: radii.pill }}
             />
           ))}
         </View>
@@ -106,7 +106,7 @@ function ChannelRow({
       onPress={onPress}
       style={{
         minHeight: 44,
-        borderRadius: radii.sm,
+        borderRadius: radii.pill,
         paddingHorizontal: spacing.sm,
         flexDirection: "row",
         alignItems: "center",
@@ -117,7 +117,7 @@ function ChannelRow({
       <Icon
         size={20}
         color={current ? color("primary") : color("mutedForeground")}
-        strokeWidth={2}
+        strokeWidth={1.75}
       />
       <Txt
         tone={current ? "default" : "muted"}
@@ -127,7 +127,7 @@ function ChannelRow({
         {channel.name}
       </Txt>
       {current ? (
-        <Check size={18} color={color("primary")} strokeWidth={2.2} />
+        <Check size={18} color={color("primary")} strokeWidth={1.75} />
       ) : null}
     </PressableScale>
   );

@@ -117,6 +117,7 @@ export const searchInviteCandidates = query({
       firstName: v.string(),
       lastName: v.string(),
       preferredName: v.optional(v.string()),
+      avatarUrl: v.optional(v.string()),
     }),
   ),
   handler: async (ctx, args) => {
@@ -155,6 +156,7 @@ export const searchInviteCandidates = query({
         firstName: candidate.firstName,
         lastName: candidate.lastName,
         preferredName: candidate.preferredName,
+        avatarUrl: candidate.avatarUrl,
       });
       if (results.length >= limit) break;
     }

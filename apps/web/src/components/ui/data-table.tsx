@@ -3386,6 +3386,7 @@ function DataTable<TData>({
         // isolate: its own stacking context, so the selection's fade bands
         // (placeFadeBands) can sit behind the rows without leaving the box.
         data-ff-table=""
+        data-pinned={pinnedLeft || pinnedRight ? "" : undefined}
         data-no-row-hover={rowHoverOn ? undefined : ""}
         data-carry-box={boxPinned || undefined}
         data-carry-grip={gripPinned || undefined}

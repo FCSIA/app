@@ -11,14 +11,17 @@ import { useKeepAliveQueries, useMutation, useQuery } from "@/lib/convex-react";
 import { api } from "~/apps/convex/src/_generated/api";
 import type { Id } from "~/apps/convex/src/_generated/dataModel";
 import {
-  clockMinutes,
   formatClockTime,
-  lunchPeriodNumber,
-  resolveLunchPeriod,
   schoolDateKey,
   weekdayForDateKey,
 } from "~/apps/shared/school-time";
-import type { ScheduleWeekday } from "~/apps/convex/src/validators";
+import {
+  countTogether,
+  friendDayRows,
+  schoolDayIsOver,
+  upcomingSchoolDays,
+  type FriendSlot,
+} from "~/apps/shared/schedule/friend-overlap";
 import { findCurrentAndNext } from "@/components/schedule/schedule-utils";
 import { Panel } from "@/components/layout/page-frame";
 import { AvatarStack } from "@/components/ui/avatar-stack";
@@ -62,13 +65,12 @@ import { calendarDate } from "@/components/calendar/calendar-date";
 import { useCurrentUser } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { FriendSearch } from "./FriendSearch";
-import { FriendsPeoplePanel, type Together } from "./FriendsPeoplePanel";
+import { FriendsPeoplePanel } from "./FriendsPeoplePanel";
 import { useScheduleWorkspace } from "./ScheduleWorkspaceProvider";
 
 type Day = FunctionReturnType<typeof api.schedule.dashboard.getDay>;
 type Block = Day["blocks"][number];
-type Slot =
-  { kind: "LUNCH" } | { kind: "CLASS"; entry: StudentScheduleEntry } | null;
+type Slot = FriendSlot<StudentScheduleEntry>;
 export type GroupId = Id<"studentScheduleGroups">;
 
 /**
@@ -85,7 +87,10 @@ export function FriendsDayPanel() {
 
   const days = useMemo(() => upcomingSchoolDays(5), []);
   const [dayIndex, setDayIndex] = useState(() =>
-    data?.resolvedDay && dayIsOver(data.resolvedDay, days[0]) ? 1 : 0,
+    data?.resolvedDay?.dateKey === days[0] &&
+    schoolDayIsOver(data.resolvedDay.blocks)
+      ? 1
+      : 0,
   );
   const dateKey = days[dayIndex] ?? days[0]!;
   const weekday = weekdayForDateKey(dateKey);
@@ -130,36 +135,10 @@ export function FriendsDayPanel() {
   );
 
   const rows = useMemo(
-    () =>
-      (day?.blocks ?? []).map((block) => {
-        const mine = mySlot(block);
-        const slots = sharing.map((friend) => ({
-          friend,
-          slot: friendSlot(friend, block, weekday),
-        }));
-        return {
-          block,
-          together: slots.filter(({ slot }) => sameSlot(mine, slot)),
-          elsewhere: slots.filter(({ slot }) => !sameSlot(mine, slot)),
-        };
-      }),
+    () => friendDayRows(day?.blocks ?? [], sharing, weekday),
     [day?.blocks, sharing, weekday],
   );
-  const together = useMemo(() => {
-    const counts = new Map<string, Together>();
-    for (const row of rows) {
-      for (const { friend } of row.together) {
-        const current = counts.get(friend.user._id) ?? {
-          classes: 0,
-          lunch: false,
-        };
-        if (row.block.kind === "LUNCH") current.lunch = true;
-        else current.classes += 1;
-        counts.set(friend.user._id, current);
-      }
-    }
-    return counts;
-  }, [rows]);
+  const together = useMemo(() => countTogether(rows), [rows]);
 
   const isToday = dateKey === schoolDateKey(calendarDate());
   const now = calendarDate();
@@ -547,77 +526,6 @@ function blockTitle(block: Block) {
   return block.entry
     ? (block.entry.course?.title ?? block.entry.className)
     : block.displayLabel;
-}
-
-function mySlot(block: Block): Slot {
-  if (block.kind === "LUNCH") return { kind: "LUNCH" };
-  return block.entry
-    ? { kind: "CLASS", entry: block.entry as StudentScheduleEntry }
-    : null;
-}
-
-/** Mirrors `resolveSchoolDay` for one friend against your day's blocks. */
-function friendSlot(
-  friend: ScheduleFriend,
-  block: Block,
-  weekday: ScheduleWeekday | null,
-): Slot {
-  const schedule = friend.schedule;
-  if (!schedule || block.periodNumber === null) return null;
-  const lunch = resolveLunchPeriod(
-    schedule.lunchPeriod ?? undefined,
-    schedule.entries,
-  );
-  if (lunch && lunchPeriodNumber(lunch) === block.periodNumber) {
-    return { kind: "LUNCH" };
-  }
-  const entry =
-    schedule.entries.find(
-      (candidate) =>
-        candidate.weekday === weekday &&
-        candidate.periodNumber === block.periodNumber,
-    ) ??
-    schedule.entries.find(
-      (candidate) => candidate.periodNumber === block.periodNumber,
-    );
-  return entry ? { kind: "CLASS", entry } : null;
-}
-
-function sameSlot(mine: Slot, theirs: Slot) {
-  if (!mine || !theirs) return false;
-  if (mine.kind === "LUNCH" || theirs.kind === "LUNCH") {
-    return mine.kind === theirs.kind;
-  }
-  const left = mine.entry;
-  const right = theirs.entry;
-  if (left.courseId || right.courseId) return left.courseId === right.courseId;
-  return (
-    left.className.trim().toLocaleLowerCase() ===
-    right.className.trim().toLocaleLowerCase()
-  );
-}
-
-function dayIsOver(
-  today: { dateKey: string; blocks: Array<{ endTime: string }> },
-  firstDay: string | undefined,
-) {
-  if (today.dateKey !== firstDay) return false;
-  const now = calendarDate();
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  return today.blocks.every(
-    (block) => minutes >= clockMinutes(block.endTime),
-  );
-}
-
-function upcomingSchoolDays(count: number) {
-  const keys: string[] = [];
-  let date = calendarDate();
-  for (let guard = 0; keys.length < count && guard < 14; guard += 1) {
-    const key = schoolDateKey(date);
-    if (weekdayForDateKey(key)) keys.push(key);
-    date = addDays(date, 1);
-  }
-  return keys;
 }
 
 function dayLabel(key: string) {

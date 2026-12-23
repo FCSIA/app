@@ -79,6 +79,18 @@ export function filterAnnouncements<T extends SearchableAnnouncement>(
   });
 }
 
+/** The feed's order: what the person pinned, then important posts, then the newest. */
+export function announcementSections<
+  T extends { isPinned?: boolean; isPromoted?: boolean; createdAt: number },
+>(announcements: readonly T[]) {
+  const newestFirst = [...announcements].sort((left, right) => right.createdAt - left.createdAt);
+  return [
+    { title: "Pinned for you", items: newestFirst.filter((item) => item.isPinned) },
+    { title: "Important", items: newestFirst.filter((item) => !item.isPinned && item.isPromoted) },
+    { title: "Latest", items: newestFirst.filter((item) => !item.isPinned && !item.isPromoted) },
+  ].filter((section) => section.items.length > 0);
+}
+
 function normalizeSearchText(value: string) {
   return value
     .normalize("NFKD")

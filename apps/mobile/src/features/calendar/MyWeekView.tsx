@@ -4,61 +4,64 @@ import {
   SCHOOL_WEEKDAYS,
   currentSchoolWeekday,
   lunchPeriodNumber,
+  weekdayForDateKey,
   type SchoolLunchPeriod,
   type SchoolWeekday,
 } from '~/apps/shared/school-time';
-import { displayName, greetingName } from '~/apps/shared/user-name';
 import { useMemo, useRef, useState } from "react";
-import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
-import { ChevronDown, ChevronRight, UserMinus } from "lucide-react-native";
+import { MapPinned, Pencil } from "lucide-react-native";
+import { Alert, StyleSheet, View } from "react-native";
 import { useMutation, useQuery } from "@/lib/convex-react";
+import { AppHeader, type HeaderMenu } from "@/components/app-header";
 import { DataBoundary } from "@/components/data-boundary";
-import { OfflineBanner } from "@/components/offline-banner";
+import { Screen } from "@/components/screen";
 import {
-  Avatar,
   Button,
   IconButton,
   ListRow,
   PressableScale,
-  Section,
-  SegmentedControl,
   Switch,
   TextField,
   Txt,
   useToast,
 } from "@/components/ui";
-import { PeriodBadge } from "@/features/schedule/period-badge";
+import { ClassList, SchoolDayCard } from "@/features/dashboard/school-day-card";
+import { useSchoolDays } from "@/features/dashboard/use-school-days";
+import { ScheduleTable } from "@/features/schedule/schedule-table";
 import { useLiveCurrentUser } from "@/lib/auth";
 import { useOfflineValue } from "@/lib/offline-cache";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 import { calendarQueries } from "@/lib/tab-queries";
+import { useMinute } from "@/lib/use-minute";
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh";
 
-const fallbackPeriods = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 const lunchPeriodOptions = [
   { value: "PERIOD_4", label: "Period 4" },
   { value: "PERIOD_5", label: "Period 5" },
 ] as const;
 
-export function MyWeekView() {
+/** What is on now, the student's own week, and the form that fills it in. */
+export function MyWeekView({ menu }: { menu: HeaderMenu }) {
   const viewer = useLiveCurrentUser();
-  return <ViewerWeek key={viewer?._id ?? "signed-out"} />;
+  return <ViewerWeek key={viewer?._id ?? "signed-out"} menu={menu} />;
 }
 
-function ViewerWeek() {
+function ViewerWeek({ menu }: { menu: HeaderMenu }) {
+  const user = useLiveCurrentUser();
+  const now = useMinute();
+  const days = useSchoolDays(now);
+  const refreshControl = usePullToRefresh();
   const scheduleQuery = calendarQueries.mySchedule();
   const liveData = useQuery(scheduleQuery.query, scheduleQuery.args);
   const data = useOfflineValue("schedule", liveData);
   const courseCatalogQuery = calendarQueries.courseCatalog();
   const courses = useQuery(courseCatalogQuery.query, courseCatalogQuery.args) ?? [];
   const saveSchedule = useMutation(api.schedule.dashboard.save);
-  const sendFriendRequest = useMutation(api.schedule.friends.sendRequest);
-  const acceptFriendRequest = useMutation(api.schedule.friends.acceptRequest);
-  const removeFriend = useMutation(api.schedule.friends.remove);
   const { showToast } = useToast();
-  const { color } = useTheme();
+  const { color, cardBorder } = useTheme();
   const [editing, setEditing] = useState(false);
   const [isPublic, setIsPublic] = useState(false);
   const [base, setBase] = useState<string | null>(null);
@@ -66,17 +69,12 @@ function ViewerWeek() {
   const submitting = useRef(false);
   const [lunchPeriod, setLunchPeriod] = useState<SchoolLunchPeriod | null>(null);
   const [draftEntries, setDraftEntries] = useState<any[]>([]);
-  const [selectedDay, setSelectedDay] = useState<SchoolWeekday>(currentSchoolWeekday);
+  const [pickedDay, setSelectedDay] = useState<SchoolWeekday | null>(null);
+  // Opens on the day being lived: today, or the next school day once today is over.
+  const liveDay = days.finished ? days.upcoming : days.today;
+  const selectedDay = pickedDay ?? (liveDay ? weekdayForDateKey(liveDay.dateKey) : null) ?? currentSchoolWeekday();
   const [selectedPeriod, setSelectedPeriod] = useState(1);
   const [courseSearch, setCourseSearch] = useState("");
-  const [friendSearch, setFriendSearch] = useState("");
-  const [expandedFriendIds, setExpandedFriendIds] = useState<Set<string>>(
-    () => new Set(),
-  );
-  const searchResults = useQuery(
-    api.schedule.friends.search,
-    friendSearch.trim().length >= 2 ? { query: friendSearch, limit: 10 } : "skip",
-  );
 
   const courseMatches = useMemo(() => {
     const search = courseSearch.trim().toLowerCase();
@@ -205,9 +203,30 @@ function ViewerWeek() {
     }
   }
 
+  // That day as it really runs, with its own bell times. Other days show the regular week.
+  const dated = !editing && liveDay?.blocks.length && weekdayForDateKey(liveDay.dateKey) === selectedDay ? liveDay : null;
+
   return (
-    <View style={{ gap: spacing.xl }}>
-      {data.isOffline || data.isStale ? <OfflineBanner stale={data.isStale} /> : null}
+    <Screen
+      header={
+        <AppHeader
+          menu={menu}
+          action={
+            editing ? (
+              <Button title="Cancel" size="sm" variant="ghost" disabled={saving} onPress={() => setEditing(false)} />
+            ) : (
+              <>
+                <IconButton icon={MapPinned} label="Route Finder" variant="ghost" onPress={() => router.push("/route-finder")} />
+                <IconButton icon={Pencil} label="Edit schedule" variant="ghost" disabled={!liveData || data.isOffline} onPress={() => liveData && startEditing(liveData)} />
+              </>
+            )
+          }
+        />
+      }
+      refreshControl={refreshControl}
+      keyboardShouldPersistTaps="handled"
+    >
+      {user && !editing ? <SchoolDayCard user={user} days={days} /> : null}
       <DataBoundary
         data={data.isOffline && data.value === undefined ? null : data.value}
         emptyTitle={data.isOffline ? "Reconnect to load your schedule" : "Schedule unavailable"}
@@ -221,34 +240,36 @@ function ViewerWeek() {
               entry.weekday === selectedDay && entry.periodNumber === selectedPeriod,
           );
 
-          return (
-            <View style={{ gap: spacing.xl }}>
-              <Section
-                title="My schedule"
-                action={
-                  <Button
-                    title={editing ? "Cancel" : "Edit"}
-                    disabled={saving || (!editing && data.isOffline)}
-                    size="sm"
-                    variant="ghost"
-                    onPress={() =>
-                      editing ? setEditing(false) : startEditing(schedule)
-                    }
-                  />
-                }
-              >
-                <SegmentedControl
-                  value={selectedDay}
-                  onChange={(day) => {
-                    setSelectedDay(day);
-                    setCourseSearch("");
-                  }}
-                  segments={SCHOOL_WEEKDAYS.map((day) => ({
-                    value: day,
-                    label: `${day[0]}${day.slice(1, 3).toLowerCase()}`,
-                  }))}
-                />
+          const daySwitch = (
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              {SCHOOL_WEEKDAYS.map((day) => {
+                const selected = day === selectedDay;
+                return (
+                  <PressableScale
+                    key={day}
+                    accessibilityLabel={sentenceCaseEnum(day)}
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      setSelectedDay(day);
+                      setCourseSearch("");
+                    }}
+                    style={{ width: 48, height: 48, borderRadius: radii.pill, borderWidth: cardBorder, borderColor: color("border"), alignItems: "center", justifyContent: "center", backgroundColor: color(selected ? "primary" : "secondary") }}
+                  >
+                    <Txt variant="label" maxFontSizeMultiplier={1.15} style={{ color: color(selected ? "primaryForeground" : "mutedForeground") }}>
+                      {`${day[0]}${day.slice(1, 3).toLowerCase()}`}
+                    </Txt>
+                  </PressableScale>
+                );
+              })}
+            </View>
+          );
 
+          return (
+            <View style={{ gap: spacing.lg }}>
+              {daySwitch}
+              {user && dated ? (
+                <ClassList user={user} day={dated} now={now} onAddClasses={() => startEditing(schedule)} />
+              ) : (
                 <ScheduleTable
                   day={selectedDay}
                   entries={visibleEntries}
@@ -257,7 +278,7 @@ function ViewerWeek() {
                   selectedPeriod={editing ? selectedPeriod : undefined}
                   onSelectPeriod={editing ? setSelectedPeriod : undefined}
                 />
-              </Section>
+              )}
 
               {editing ? (
                 <View
@@ -266,17 +287,14 @@ function ViewerWeek() {
                   importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
                   style={{
                     gap: spacing.md,
-                    borderRadius: radii.xl,
+                    borderRadius: radii.lg,
                     backgroundColor: color("secondary"),
                     padding: spacing.lg,
                   }}
                 >
-                  <View style={{ gap: spacing.sm }}>
+                  <View style={{ gap: spacing.md }}>
                     <View style={{ gap: spacing.xs }}>
                       <Txt variant="label">Lunch period</Txt>
-                      <Txt variant="caption" tone="muted">
-                        Choose one lunch for every regular school day. Classes in the other slot stay unchanged.
-                      </Txt>
                     </View>
                     <LunchPeriodPicker
                       value={lunchPeriod}
@@ -286,7 +304,7 @@ function ViewerWeek() {
 
                   <View
                     style={{
-                      minHeight: spacing.xl * 2,
+                      minHeight: 44,
                       flexDirection: "row",
                       alignItems: "center",
                       gap: spacing.md,
@@ -294,15 +312,12 @@ function ViewerWeek() {
                   >
                     <View style={{ flex: 1, gap: spacing.xs }}>
                       <Txt variant="label">Share with friends</Txt>
-                      <Txt variant="caption" tone="muted">
-                        {isPublic ? "Friends can compare schedules." : "Only you can see this."}
-                      </Txt>
                     </View>
                     <Switch label="Share schedule with friends" value={isPublic} onValueChange={setIsPublic} />
                   </View>
 
-                  <View style={{ gap: spacing.sm }}>
-                    <Txt variant="overline" tone="muted">
+                  <View style={{ gap: spacing.md }}>
+                    <Txt variant="label">
                       Period {selectedPeriod}
                     </Txt>
                     <TextField
@@ -314,12 +329,11 @@ function ViewerWeek() {
                       <ListRow
                         key={course.id}
                         title={course.title}
-                        subtitle={course.department}
                         onPress={() => setCourse(course)}
                       />
                     ))}
                     {courseSearch.trim() && courseMatches.length === 0 ? (
-                      <Txt variant="caption" tone="muted">
+                      <Txt>
                         No matching courses.
                       </Txt>
                     ) : null}
@@ -343,439 +357,11 @@ function ViewerWeek() {
                   </View>
                 </View>
               ) : null}
-
-              <Section
-                title="Friends"
-                action={
-                  schedule.friends.length ? (
-                    <Txt variant="caption" tone="muted">
-                      {schedule.friends.length}
-                    </Txt>
-                  ) : null
-                }
-              >
-                <TextField
-                  value={friendSearch}
-                  onChangeText={setFriendSearch}
-                  placeholder="Find a student"
-                />
-
-                {(searchResults ?? []).map((student: any) => {
-                  const canRespond =
-                    student.friendshipStatus === "REQUEST_RECEIVED" ||
-                    student.friendshipStatus === "NONE";
-                  return (
-                    <ListRow
-                      key={student._id}
-                      leading={
-                        <Avatar
-                          name={displayName(student)}
-                          size={36}
-                        />
-                      }
-                      title={displayName(student)}
-                      trailing={
-                        canRespond ? (
-                          <Button
-                            title={
-                              student.friendshipStatus === "REQUEST_RECEIVED"
-                                ? "Accept"
-                                : "Add"
-                            }
-                            size="sm"
-                            onPress={() =>
-                              (student.friendshipStatus === "REQUEST_RECEIVED"
-                                ? acceptFriendRequest({ requesterId: student._id })
-                                : sendFriendRequest({ friendId: student._id })
-                              ).catch((error) =>
-                                showToast({
-                                  title: "Friend request",
-                                  body:
-                                    errorMessage(error),
-                                }),
-                              )
-                            }
-                          />
-                        ) : (
-                          <Txt variant="caption" tone="muted">
-                            {student.friendshipStatus === "FRIENDS" ? "Added" : "Pending"}
-                          </Txt>
-                        )
-                      }
-                    />
-                  );
-                })}
-
-                {schedule.incomingRequests.map((request: any) => (
-                  <ListRow
-                    key={request.id}
-                    leading={
-                      <Avatar
-                        name={displayName(request.user)}
-                        size={36}
-                      />
-                    }
-                    title={displayName(request.user)}
-                    subtitle="Wants to compare schedules"
-                    trailing={
-                      <Button
-                        title="Accept"
-                        size="sm"
-                        onPress={() =>
-                          acceptFriendRequest({ requesterId: request.user._id }).catch(
-                            (error) =>
-                              showToast({
-                                title: "Friend request",
-                                body: errorMessage(error),
-                              }),
-                          )
-                        }
-                      />
-                    }
-                  />
-                ))}
-
-                {schedule.outgoingRequests.map((request: any) => (
-                  <ListRow
-                    key={request.id}
-                    leading={
-                      <Avatar
-                        name={displayName(request.user)}
-                        size={36}
-                      />
-                    }
-                    title={displayName(request.user)}
-                    subtitle="Request pending"
-                    trailing={
-                      <Txt variant="caption" tone="muted">
-                        Pending
-                      </Txt>
-                    }
-                  />
-                ))}
-
-                {!friendSearch.trim() &&
-                schedule.friends.length === 0 &&
-                schedule.incomingRequests.length === 0 &&
-                schedule.outgoingRequests.length === 0 ? (
-                  <Txt tone="muted">Search for a classmate to compare schedules.</Txt>
-                ) : null}
-
-                {schedule.friends.map((friend: any) => {
-                  const friendId = String(friend.id);
-                  const isExpanded = expandedFriendIds.has(friendId);
-
-                  return (
-                    <View
-                      key={friend.id}
-                    style={{
-                      overflow: "hidden",
-                      borderRadius: radii.xl,
-                      borderWidth: StyleSheet.hairlineWidth,
-                      borderColor: color("border"),
-                      backgroundColor: color("card"),
-                    }}
-                  >
-                    <View
-                      style={{
-                        minHeight: spacing.xl * 2 + spacing.sm,
-                        paddingHorizontal: spacing.lg,
-                        paddingVertical: spacing.md,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: spacing.md,
-                      }}
-                    >
-                      <Avatar
-                        name={displayName(friend.user)}
-                        size={36}
-                      />
-                      <View style={{ flex: 1, gap: spacing.xs }}>
-                        <Txt variant="label" numberOfLines={1}>
-                          {displayName(friend.user)}
-                        </Txt>
-                        <Txt variant="caption" tone="muted">
-                          {friend.visibility === "PUBLIC"
-                            ? "Shared schedule"
-                            : friend.visibility === "PRIVATE"
-                              ? "Private schedule"
-                              : "No schedule yet"}
-                        </Txt>
-                      </View>
-                      {friend.schedule ? (
-                        <IconButton
-                          icon={isExpanded ? ChevronDown : ChevronRight}
-                          label={`${isExpanded ? "Collapse" : "Expand"} ${greetingName(friend.user)}'s schedule`}
-                          size="sm"
-                          variant="ghost"
-                          onPress={() =>
-                            setExpandedFriendIds((current) => {
-                              const next = new Set(current);
-                              if (next.has(friendId)) next.delete(friendId);
-                              else next.add(friendId);
-                              return next;
-                            })
-                          }
-                        />
-                      ) : null}
-                      <IconButton
-                        icon={UserMinus}
-                        label={`Remove ${greetingName(friend.user)}`}
-                        size="sm"
-                        variant="ghost"
-                        onPress={() =>
-                          Alert.alert(
-                            `Remove ${greetingName(friend.user)}?`,
-                            "You will no longer be able to compare schedules.",
-                            [
-                              { text: "Keep", style: "cancel" },
-                              {
-                                text: "Remove",
-                                style: "destructive",
-                                onPress: () =>
-                                  removeFriend({ otherUserId: friend.user._id }).catch(
-                                    (error) =>
-                                      showToast({
-                                        title: "Friend not removed",
-                                        body:
-                                          errorMessage(error),
-                                      }),
-                                  ),
-                              },
-                            ],
-                          )
-                        }
-                      />
-                    </View>
-                    {friend.schedule && isExpanded ? (
-                      <ScheduleTable
-                        day={selectedDay}
-                        entries={friend.schedule.entries}
-                        blocks={schedule.blocks}
-                        lunchPeriod={friend.schedule.lunchPeriod}
-                        embedded
-                      />
-                    ) : null}
-                    </View>
-                  );
-                })}
-              </Section>
             </View>
           );
         }}
       </DataBoundary>
-    </View>
-  );
-}
-
-function ScheduleTable({
-  day,
-  entries,
-  blocks,
-  lunchPeriod,
-  selectedPeriod,
-  onSelectPeriod,
-  embedded = false,
-}: {
-  day: SchoolWeekday;
-  entries: any[];
-  blocks: any[];
-  lunchPeriod?: SchoolLunchPeriod | null;
-  selectedPeriod?: number;
-  onSelectPeriod?: (period: number) => void;
-  embedded?: boolean;
-}) {
-  const { color } = useTheme();
-  const lunchNumber = lunchPeriod ? lunchPeriodNumber(lunchPeriod) : null;
-  const dayEntries = entries.filter((entry) => entry.weekday === day);
-  const dayBlocks = blocks
-    .filter(
-      (block) =>
-        block.weekday === day &&
-        (block.periodNumber !== null || block.label.trim().toLowerCase() !== "lunch"),
-    )
-    .sort((left, right) => left.startTime.localeCompare(right.startTime));
-  const blockPeriods = new Set<number>();
-  for (const block of dayBlocks) {
-    if (typeof block.periodNumber === "number") blockPeriods.add(block.periodNumber);
-  }
-  const displayedPeriods = dayBlocks.length
-    ? blockPeriods
-    : new Set<number>(fallbackPeriods);
-  const rows = [
-    ...(dayBlocks.length
-      ? dayBlocks.map((block) => ({
-          key: block.id,
-          periodNumber: block.periodNumber as number | null,
-          label: block.label as string,
-          startTime: block.startTime as string,
-          endTime: block.endTime as string,
-        }))
-      : fallbackPeriods.map((period) => ({
-          key: `${day}-${period}`,
-          periodNumber: period as number | null,
-          label: `Period ${period}`,
-          startTime: "",
-          endTime: "",
-        }))),
-    ...dayEntries
-      .filter((entry) => !displayedPeriods.has(entry.periodNumber))
-      .map((entry) => ({
-        key: entry.id ?? `${day}-${entry.periodNumber}`,
-        periodNumber: entry.periodNumber as number,
-        label: `Period ${entry.periodNumber}`,
-        startTime: "",
-        endTime: "",
-      })),
-  ];
-
-  return (
-    <View
-      style={{
-        overflow: "hidden",
-        borderRadius: embedded ? 0 : radii.xl,
-        borderWidth: embedded ? 0 : StyleSheet.hairlineWidth,
-        borderColor: color("border"),
-        backgroundColor: color("card"),
-      }}
-    >
-      <View
-        style={{
-          minHeight: spacing.xl + spacing.md,
-          paddingHorizontal: spacing.md,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing.sm,
-          borderTopWidth: embedded ? StyleSheet.hairlineWidth : 0,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderColor: color("border"),
-          backgroundColor: color("muted"),
-        }}
-      >
-        <Txt
-          variant="overline"
-          tone="muted"
-          style={{ width: spacing["2xl"], textAlign: "center" }}
-        >
-          P
-        </Txt>
-        <Txt variant="overline" tone="muted" style={{ flex: 1 }}>
-          Class
-        </Txt>
-        <Txt
-          variant="overline"
-          tone="muted"
-          style={{ width: spacing.xl * 3, textAlign: "right" }}
-        >
-          Time
-        </Txt>
-        <View style={{ width: 18 }} />
-      </View>
-
-      {rows.map((row, index) => {
-        const isLunch = row.periodNumber === lunchNumber;
-        const entry =
-          typeof row.periodNumber === "number" && !isLunch
-            ? dayEntries.find((item) => item.periodNumber === row.periodNumber)
-            : null;
-        const selectable =
-          !!onSelectPeriod && typeof row.periodNumber === "number" && !isLunch;
-        const selected = row.periodNumber === selectedPeriod;
-        const courseSlug = !selectable ? entry?.course?.slug : undefined;
-        const content = (
-          <View
-            style={{
-              minHeight: spacing.xl * 2,
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.sm,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.sm,
-              borderBottomWidth:
-                index === rows.length - 1 ? 0 : StyleSheet.hairlineWidth,
-              borderColor: color("border"),
-              backgroundColor: selected
-                ? color("accent")
-                : isLunch
-                  ? color("secondary")
-                  : "transparent",
-            }}
-          >
-            <View
-              style={{
-                width: spacing["2xl"],
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {typeof row.periodNumber === "number" ? (
-                <PeriodBadge periodNumber={row.periodNumber} emphasized={selected} />
-              ) : null}
-            </View>
-            <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
-              <Txt
-                variant="label"
-                tone={entry || row.periodNumber === null || isLunch ? "default" : "muted"}
-                numberOfLines={2}
-              >
-                {isLunch
-                  ? "Lunch"
-                  : entry?.className ?? (row.periodNumber === null ? row.label : "—")}
-              </Txt>
-              {isLunch ? (
-                <Txt variant="caption" tone="muted" numberOfLines={1}>
-                  Period {row.periodNumber}
-                </Txt>
-              ) : entry?.course?.department ? (
-                <Txt variant="caption" tone="muted" numberOfLines={1}>
-                  {entry.course.department}
-                </Txt>
-              ) : null}
-            </View>
-            <Txt
-              variant="caption"
-              tone="muted"
-              numberOfLines={1}
-              style={{
-                width: spacing.xl * 3,
-                textAlign: "right",
-                fontVariant: ["tabular-nums"],
-              }}
-            >
-              {formatSchoolTime(row.startTime, row.endTime)}
-            </Txt>
-            <View style={{ width: 18, alignItems: "flex-end" }}>
-              {courseSlug ? (
-                <ChevronRight size={18} color={color("mutedForeground")} />
-              ) : null}
-            </View>
-          </View>
-        );
-
-        return selectable ? (
-          <Pressable
-            key={row.key}
-            accessibilityRole="button"
-            accessibilityLabel={`Period ${row.periodNumber}${entry ? `, ${entry.className}` : ", unassigned"}`}
-            accessibilityState={{ selected }}
-            onPress={() => onSelectPeriod(row.periodNumber as number)}
-          >
-            {content}
-          </Pressable>
-        ) : courseSlug ? (
-          <PressableScale
-            key={row.key}
-            accessibilityRole="link"
-            accessibilityLabel={`Period ${row.periodNumber}, ${entry.className}. Open course details`}
-            onPress={() => router.push(`/courses/${courseSlug}`)}
-          >
-            {content}
-          </PressableScale>
-        ) : (
-          <View key={row.key}>{content}</View>
-        );
-      })}
-    </View>
+    </Screen>
   );
 }
 
@@ -807,7 +393,7 @@ function LunchPeriodPicker({
               minHeight: 48,
               alignItems: "center",
               justifyContent: "center",
-              borderRadius: radii.lg,
+              borderRadius: radii.pill,
               borderWidth: StyleSheet.hairlineWidth,
               borderColor: selected ? color("primary") : color("border"),
               backgroundColor: selected ? color("accent") : color("card"),
@@ -825,17 +411,4 @@ function LunchPeriodPicker({
       })}
     </View>
   );
-}
-
-
-function formatSchoolTime(startTime: string, endTime: string) {
-  if (!startTime || !endTime) return "—";
-  return `${formatClockShort(startTime)}–${formatClockShort(endTime)}`;
-}
-
-function formatClockShort(value: string) {
-  const [hours, minutes] = value.split(":");
-  const hour = Number(hours);
-  if (!Number.isFinite(hour)) return value;
-  return `${hour % 12 || 12}:${minutes}`;
 }

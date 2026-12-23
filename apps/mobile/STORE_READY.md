@@ -18,6 +18,7 @@ EXPO_PUBLIC_UNIVERSAL_LINK_HOST=app.innovationacademy.fcsia.org
 EXPO_PUBLIC_APP_SCHEME=ia-app
 EXPO_PUBLIC_CONVEX_URL=https://<deployment>.convex.cloud
 EXPO_PUBLIC_CONVEX_SITE_URL=https://<deployment>.convex.site
+EXPO_PUBLIC_PRIVACY_POLICY_URL=<the school's published privacy policy>
 ```
 
 `EAS_PROJECT_ID` is intentionally not committed. Run `eas init` under the
@@ -44,6 +45,16 @@ school's paid Apple Developer team.
 - Configure universal links for `app.innovationacademy.fcsia.org` using Apple
   AASA and Android asset links once the production host is owned.
 - Create a non-production reviewer deployment with seeded reviewer accounts.
+- Publish a privacy policy. Apple needs its address in App Store Connect and in
+  the app, where Profile shows it once `EXPO_PUBLIC_PRIVACY_POLICY_URL` is set.
+- Deploy the backend with `userBlocks`, `accountDeletionRequests` and
+  `api.users.safety` before the app, which uses them for blocking and for
+  account deletion requests. Super admins finish deletions from People.
+- Deploy `api.moderation.reports.getReportedContent` with the same release. The
+  report review screens on the phone and website need it to show the reported item.
+- Agree who answers reports and deletion requests, and how quickly. Apple expects
+  a timely response to both.
+- Keep the App Privacy answers in step with `collectedData` in `app.config.ts`.
 - Fill privacy disclosures for identifiers, messages, schedules, push tokens,
   diagnostics, and user-generated club chat.
 - Use Teen/12+ age posture unless district policy requires stricter handling.

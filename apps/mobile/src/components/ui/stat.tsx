@@ -1,17 +1,20 @@
 import { View } from "react-native";
 import { Txt } from "@/components/ui/typography";
 import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { layout, radii } from "@/lib/tokens";
 
 export function Stat({ value, label }: { value: string | number; label: string }) {
-  const { color } = useTheme();
+  const { color, cardBorder, cardShadow } = useTheme();
   return (
     <View
       style={{
         borderRadius: radii.lg,
-        backgroundColor: color("secondary"),
-        padding: spacing.md,
-        gap: 2,
+        borderWidth: cardBorder,
+        boxShadow: cardShadow,
+        borderColor: color("border"),
+        backgroundColor: color("card"),
+        padding: layout.cardPadding,
+        gap: layout.textGap,
       }}
     >
       <Txt variant="title">{value}</Txt>

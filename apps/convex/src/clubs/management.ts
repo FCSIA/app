@@ -795,12 +795,13 @@ export const listMyInvites = query({
   args: {},
   returns: v.array(v.object({
     _id: v.id("clubInvites"),
-    club: v.object({ _id: v.id("clubs"), name: v.string(), description: v.union(v.string(), v.null()) }),
+    club: v.object({ _id: v.id("clubs"), name: v.string(), logoUrl: v.union(v.string(), v.null()), description: v.union(v.string(), v.null()) }),
     sender: v.object({
       _id: v.id("users"),
       firstName: v.string(),
       lastName: v.string(),
       preferredName: v.optional(v.string()),
+      avatarUrl: v.optional(v.string()),
       isDeveloper: v.optional(v.boolean()),
     }),
   })),
@@ -828,6 +829,7 @@ export const listMyInvites = query({
           club: {
             _id: club._id,
             name: club.name,
+            logoUrl: club.logoUrl ?? null,
             description: club.description ?? null,
           },
           sender: {
@@ -835,6 +837,7 @@ export const listMyInvites = query({
             firstName: sender.firstName,
             lastName: sender.lastName,
             preferredName: sender.preferredName,
+            avatarUrl: sender.avatarUrl,
             isDeveloper: sender.isDeveloper,
           },
         };

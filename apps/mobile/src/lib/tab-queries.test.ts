@@ -1,9 +1,6 @@
 import { getFunctionName } from "convex/server";
 import { describe, expect, test } from "vitest";
-import {
-  prewarmEntries,
-  type PrewarmTab,
-} from "./tab-queries";
+import { prewarmEntries } from "./tab-queries";
 import { keepAliveKey } from "./convex-react";
 
 const student = { roles: ["STUDENT"] };
@@ -23,26 +20,17 @@ describe("tab prewarm", () => {
     const shared = [
       "announcements/feed:list",
       "announcements/feed:listPinned",
+      "clubs/management:getMyClubs",
+      "dashboard/needsYou:list",
       "events/calendar:list",
+      "flexFriday/fridays:list",
+      "notifications/inbox:list",
       "schedule/dashboard:getDay",
     ];
     expect(names(student)).toEqual(
-      [
-        ...shared,
-        "clubs/management:getMyClubs",
-        "flexFriday/credits:getMyCredits",
-        "flexFriday/registration:getMyRegistrations",
-      ].sort(),
+      [...shared, "flexFriday/credits:getMyCredits", "flexFriday/registration:getMyAssignments", "flexFriday/registration:getMyRegistrations"].sort(),
     );
-    expect(names(teacher)).toEqual([...shared, "flexFriday/fridays:list"].sort());
-  });
-
-  test("the dashboard warms the pinned feed and the school day the screens read", () => {
-    const names = prewarmEntries("dashboard", teacher, noon).map((entry) =>
-      getFunctionName(entry.query),
-    );
-    expect(names).toContain("announcements/feed:listPinned");
-    expect(names).toContain("schedule/dashboard:getDay");
+    expect(names(teacher)).toEqual(shared);
   });
 
   test("a prewarm later the same day is the same subscription", () => {
@@ -58,10 +46,5 @@ describe("tab prewarm", () => {
     expect(names(adminStudent)).toContain("schedule/dashboard:get");
     expect(names(admin)).toContain("events/calendar:listPendingInvites");
     expect(names(admin)).not.toContain("schedule/dashboard:get");
-  });
-
-  test("tabs that page or only navigate warm nothing", () => {
-    const tabs: PrewarmTab[] = ["announcements", "discover"];
-    for (const tab of tabs) expect(prewarmEntries(tab, student, noon)).toEqual([]);
   });
 });

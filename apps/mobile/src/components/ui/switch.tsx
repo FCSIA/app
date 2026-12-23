@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -7,9 +7,12 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
+import { useInRowGroup } from "@/components/ui/row-group";
+import { Txt } from "@/components/ui/typography";
 import { tapMedium } from "@/lib/haptics";
 import { spring } from "@/lib/motion";
 import { useTheme } from "@/lib/theme";
+import { layout, spacing } from "@/lib/tokens";
 
 type SwitchProps = {
   value: boolean;
@@ -20,7 +23,7 @@ type SwitchProps = {
 
 export function Switch({ value, onValueChange, disabled, label }: SwitchProps) {
   const { color } = useTheme();
-  const mutedColor = color("muted");
+  const mutedColor = color("border");
   const primaryColor = color("primary");
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(value ? 1 : 0);
@@ -68,12 +71,36 @@ export function Switch({ value, onValueChange, disabled, label }: SwitchProps) {
               width: 24,
               height: 24,
               borderRadius: 999,
-              backgroundColor: color("card"),
+              backgroundColor: "#ffffff",
             },
             thumbStyle,
           ]}
         />
       </Animated.View>
     </Pressable>
+  );
+}
+
+type SwitchRowProps = Omit<SwitchProps, "label"> & { label: string; detail?: string };
+
+/** A switch with its name written beside it. */
+export function SwitchRow({ label, detail, ...props }: SwitchRowProps) {
+  const grouped = useInRowGroup();
+  return (
+    <View
+      style={{
+        minHeight: 48,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing.md,
+        ...(grouped ? { paddingHorizontal: layout.cardPadding, paddingVertical: spacing.xs } : null),
+      }}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt>{label}</Txt>
+        {detail ? <Txt variant="caption" tone="muted">{detail}</Txt> : null}
+      </View>
+      <Switch label={label} {...props} />
+    </View>
   );
 }

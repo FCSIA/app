@@ -12,7 +12,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { useMutation, usePaginatedQuery, useQuery } from "@/lib/convex-react";
-import { FolderOpen, MessageCircle, Search } from "lucide-react-native";
+import { MessageCircle, MoreHorizontal, PencilRuler, Search } from "lucide-react-native";
 import {
   KeyboardGestureArea,
   KeyboardStickyView,
@@ -20,6 +20,7 @@ import {
 import { useSharedValue, withTiming } from "react-native-reanimated";
 import { AppDetailHeader } from "@/components/screen";
 import { Empty, IconButton, useToast } from "@/components/ui";
+import { whiteboardsHref } from "@/features/whiteboard/board-actions";
 import { errorMessage } from "@/lib/errors";
 import { useCurrentUser, useLiveCurrentUser } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
@@ -29,6 +30,7 @@ import type { Id } from "~/apps/convex/src/_generated/dataModel";
 import { AttachmentViewer } from "./attachment-viewer";
 import { safeRemoteAttachmentUrl } from "./chat-attachments";
 import { chatSafeAreaOffset } from "./chat-keyboard-layout";
+import { ChannelDetailsSheet } from "./channel-details-sheet";
 import { ChannelSwitcherSheet } from "./channel-switcher-sheet";
 import { ChatComposer } from "./composer";
 import { MessageActionsSheet } from "./message-actions-sheet";
@@ -43,8 +45,11 @@ import {
   normalizeChatReaction,
   type ChannelVisibility,
 } from "~/apps/shared/chat/protocol";
-import type { ChatAttachment, ChatMessage, QuickReaction } from "./types";
+import { chatAuthorName, type ChatAttachment, type ChatMessage, type QuickReaction } from "./types";
 import { pendingKey } from "./pending-actions";
+import { MembersOnly } from "@/features/clubs/members-only";
+import { TypingPresence } from "./typing-presence";
+import { useBlockedPeople } from "./use-blocked-people";
 import { useChatComposer } from "./use-chat-composer";
 import { useChatDraft } from "./use-chat-draft";
 import { useManagedChatAttachments } from "./use-managed-chat-attachments";
@@ -115,12 +120,13 @@ export function ClubChatScreen({
         }
       : "skip",
   );
+  const { isHidden, confirmBlock } = useBlockedPeople();
   const messages = useMemo(
     () =>
       paginationStatus === "LoadingFirstPage"
         ? undefined
-        : [...results].reverse(),
-    [paginationStatus, results],
+        : results.filter((message) => !isHidden(message)).reverse(),
+    [isHidden, paginationStatus, results],
   );
   const latestVisibleActivity = useMemo(
     () => latestVisibleChatActivity(messages),
@@ -232,7 +238,7 @@ export function ClubChatScreen({
   const timelineMessages = threadRootId
     ? thread === undefined
       ? undefined
-      : (thread?.replies ?? [])
+      : (thread?.replies ?? []).filter((message) => !isHidden(message))
     : messages;
   const liveActionMessage = useMemo(() => {
     if (!actionMessage) return null;
@@ -375,7 +381,7 @@ export function ClubChatScreen({
         composer.reset();
         showToast({
           title: "Report sent",
-          body: "Moderators have been notified.",
+          body: "School staff will look at it.",
           tone: "success",
         });
       }
@@ -539,8 +545,8 @@ export function ClubChatScreen({
   const confirmDelete = useCallback(
     (message: ChatMessage) => {
       setActionMessage(null);
-      Alert.alert("Delete message?", "This cannot be undone.", [
-        { text: "Keep message", style: "cancel" },
+      Alert.alert("Delete this message?", "It’s removed for everyone in the channel. This can’t be undone.", [
+        { text: "Cancel", style: "cancel" },
         {
           text: "Delete",
           style: "destructive",
@@ -602,6 +608,7 @@ export function ClubChatScreen({
     [channelId, clubId],
   );
 
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [channelSwitcherOpen, setChannelSwitcherOpen] = useState(false);
   const switchChannel = useCallback(
     (nextChannelId: string) => {
@@ -658,14 +665,15 @@ export function ClubChatScreen({
               width: "100%",
               maxWidth: 760,
               alignSelf: "center",
-              paddingHorizontal: spacing.sm,
+              paddingHorizontal: spacing.lg,
+              paddingVertical: spacing.xs,
             }}
           >
             <AppDetailHeader
               title={threadRootId ? "Thread" : (channel?.name ?? "Channel")}
               subtitle={threadRootId ? channel?.name : channelContext?.clubName}
               onTitlePress={
-                threadRootId ? undefined : () => setChannelSwitcherOpen(true)
+                threadRootId || channelContext === null ? undefined : () => setChannelSwitcherOpen(true)
               }
               titleAccessibilityLabel={
                 channel ? `${channel.name} channel, switch channel` : undefined
@@ -677,7 +685,7 @@ export function ClubChatScreen({
                 />
               }
               action={
-                threadRootId ? undefined : (
+                threadRootId || channelContext === null ? undefined : (
                   <View
                     style={{
                       flexDirection: "row",
@@ -696,16 +704,23 @@ export function ClubChatScreen({
                         )
                       }
                     />
+                    {channelContext?.whiteboardsEnabled ? (
+                      <IconButton
+                        icon={PencilRuler}
+                        label="Whiteboards"
+                        size="xs"
+                        variant="ghost"
+                        onPress={() =>
+                          router.push(whiteboardsHref(clubId, channelId))
+                        }
+                      />
+                    ) : null}
                     <IconButton
-                      icon={FolderOpen}
-                      label="Shared files"
+                      icon={MoreHorizontal}
+                      label="Channel details"
                       size="xs"
                       variant="ghost"
-                      onPress={() =>
-                        router.push(
-                          `/clubs/${clubId}/shared?channelId=${channelId}`,
-                        )
-                      }
+                      onPress={() => setDetailsOpen(true)}
                     />
                   </View>
                 )
@@ -721,7 +736,11 @@ export function ClubChatScreen({
           style={{ flex: 1 }}
           textInputNativeID={CHAT_INPUT_NATIVE_ID}
         >
-          {threadIsMissing ? (
+          {channelContext === null ? (
+            <View style={{ flex: 1, justifyContent: "center" }}>
+              <MembersOnly clubId={clubId} what="messages" />
+            </View>
+          ) : threadIsMissing ? (
             <View
               style={{
                 flex: 1,
@@ -731,7 +750,7 @@ export function ClubChatScreen({
             >
               <Empty
                 icon={MessageCircle}
-                title="Thread unavailable"
+                title="This thread isn’t available"
                 body="The original message may have been deleted."
               />
             </View>
@@ -757,10 +776,19 @@ export function ClubChatScreen({
             />
           )}
 
-          {!threadIsMissing ? (
+          {!threadIsMissing && channelContext !== null ? (
             <KeyboardStickyView
               offset={{ closed: 0, opened: keyboardSafeAreaOffset }}
             >
+              {isRouteFocused ? (
+                <TypingPresence
+                  clubId={clubId as Id<"clubs">}
+                  channelId={channelId as Id<"clubChannels">}
+                  revision={composer.draftRevision}
+                  hasText={composer.draft.trim().length > 0}
+                  canPost={!!canPost}
+                />
+              ) : null}
               <ChatComposer
                 composer={composer}
                 canPost={canPost}
@@ -803,10 +831,23 @@ export function ClubChatScreen({
         onReply={startReply}
         onEdit={startEdit}
         onReport={startReport}
+        onBlock={(message) => {
+          setActionMessage(null);
+          confirmBlock(message.authorId, chatAuthorName(message));
+        }}
         onDelete={confirmDelete}
         onTogglePin={handleTogglePin}
         onToggleReaction={handleToggleReaction}
       />
+      {threadRootId ? null : (
+        <ChannelDetailsSheet
+          open={detailsOpen}
+          onClose={() => setDetailsOpen(false)}
+          clubId={clubId}
+          channelId={channelId}
+          channelName={channel?.name ?? "channel"}
+        />
+      )}
       {threadRootId ? null : (
         <ChannelSwitcherSheet
           open={channelSwitcherOpen}
@@ -842,7 +883,7 @@ function ChannelHeaderMark({
         justifyContent: "center",
       }}
     >
-      <Icon size={18} color={color("mutedForeground")} strokeWidth={2} />
+      <Icon size={18} color={color("mutedForeground")} strokeWidth={1.75} />
     </View>
   );
 }

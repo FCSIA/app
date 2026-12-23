@@ -9,7 +9,7 @@ import {
   cursorColor,
   pendingWhiteboardElements,
   stepCursor,
-} from './whiteboard-sync';
+} from '~/apps/shared/chat/whiteboard-sync';
 
 const supported = new Set(['rectangle', 'text', 'freedraw']);
 const el = (id: string, version: number, overrides: Partial<{ type: string; isDeleted: boolean }> = {}) => ({

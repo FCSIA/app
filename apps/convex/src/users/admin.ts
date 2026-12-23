@@ -1,3 +1,4 @@
+import { removeSafetyRecords } from "./_safety";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import { components, internal } from "../_generated/api";
@@ -934,6 +935,7 @@ export const deleteUsers = mutation({
         .withIndex('by_userId', q => q.eq('userId', target._id)).unique();
       if (onboarding) await ctx.db.delete(onboarding._id);
       if (target.rosterSearchId) await ctx.db.delete(target.rosterSearchId);
+      await removeSafetyRecords(ctx, target._id);
       await ctx.db.delete(target._id);
       await incrementUserCounts(ctx, target, -1);
       await settleSponsorApprovals(ctx, target._id);

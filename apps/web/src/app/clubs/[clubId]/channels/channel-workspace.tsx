@@ -625,7 +625,6 @@ export function ChannelWorkspace() {
         className="flex-1 sm:hidden"
         icon={<ClubChannelVisibilityIcon visibility={channel.visibility} />}
         title={channel.name}
-        subtitle={channel.description || undefined}
       />
       <div className="flex shrink-0 items-center gap-1">
         <div className="hidden items-center gap-1 sm:flex">
@@ -884,11 +883,6 @@ export function ChannelWorkspace() {
                           <p className="mt-1 text-sm text-muted-foreground">
                             This is the start of #{channel.name}.
                           </p>
-                          {channel.description ? (
-                            <p className="mt-2 max-w-[75ch] text-sm">
-                              {channel.description}
-                            </p>
-                          ) : null}
                         </div>
                       </MessageScrollerItem>
                     )}

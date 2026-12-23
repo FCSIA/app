@@ -29,7 +29,7 @@ import {
   VolunteerMetrics,
   type VolunteerLog,
 } from "./volunteer-ui";
-import { durationLabel } from "./volunteer-format";
+import { durationLabel } from "~/apps/shared/volunteer-format";
 
 export type InspectVolunteerLog = (
   logId: Id<"clubVolunteerLogs">,

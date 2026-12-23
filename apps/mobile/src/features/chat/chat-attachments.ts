@@ -1,3 +1,4 @@
+import { isLocalBackendFile } from "@/lib/local-files";
 import {
   MAX_CHAT_ATTACHMENT_BYTES,
   MAX_CHAT_ATTACHMENT_FILE_NAME_CHARACTERS,
@@ -79,7 +80,8 @@ export function parseConvexStorageId(body: string) {
 export function safeRemoteAttachmentUrl(value: string) {
   try {
     const parsed = new URL(value);
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    const trusted = parsed.protocol === "https:" || isLocalBackendFile(parsed);
+    if (!trusted || parsed.username || parsed.password) {
       return null;
     }
     return parsed.toString();

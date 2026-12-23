@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Gamepad2,
   Home,
+  Inbox,
   MapPinned,
   Megaphone,
   MessageSquareText,
@@ -93,7 +94,7 @@ export function appMenuSections({ isStudent, canAdmin, canReviewFeedback }: { is
           ? [{ label: "Admin workspace", href: "/admin", path: "/admin", icon: Shield, keywords: "users moderation analytics audit roster" } satisfies MenuItem]
           : []),
         ...(canReviewFeedback
-          ? [{ label: "Feedback inbox", href: "/admin/feedback", path: "/admin/feedback", icon: MessageSquareText, keywords: "reports replies" } satisfies MenuItem]
+          ? [{ label: "Feedback inbox", href: "/admin/feedback", path: "/admin/feedback", icon: Inbox, keywords: "reports replies" } satisfies MenuItem]
           : []),
         ...(isStudent || !canAdmin
           ? []

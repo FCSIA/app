@@ -235,13 +235,59 @@ function globInstallations() {
   return new Set([require.resolve("glob/package.json"), nextPlugin.resolve("glob/package.json")]);
 }
 
-test("Next.js and Hono stay on the reviewed security patch releases", () => {
+test("security-reviewed packages stay on their fixed releases", () => {
   const lock = JSON.parse(readFileSync(new URL("../bun.lock", import.meta.url), "utf8").replace(/,\s*([}\]])/g, "$1"));
-  for (const [name, version] of Object.entries({ next: "16.4.6", hono: "4.13.19", "@hono/node-server": "2.1.8" })) {
+  for (const [name, version] of Object.entries({
+    next: "16.4.6",
+    hono: "4.13.26",
+    "@hono/node-server": "2.1.8",
+    domutils: "4.1.2",
+    "es-toolkit": "1.53.1",
+    parse5: "8.1.1",
+    "postcss-selector-parser": "7.1.8",
+  })) {
     const instances = Object.values(lock.packages).map(([id]) => id).filter(id => id.startsWith(`${name}@`));
     assert.ok(instances.length > 0, `Missing security-reviewed ${name}`);
     assert.deepEqual([...new Set(instances)], [`${name}@${version}`]);
   }
+});
+
+test("css-select works with the fixed domutils through react-native-svg's adapter shape", () => {
+  const { default: cssSelect } = createRequire(require.resolve("react-native-svg/package.json", {
+    paths: [join(import.meta.dirname, "../apps/mobile")],
+  }))("css-select");
+  const element = (name, props = {}, children = []) => {
+    const node = { tag: name, props, children, parent: null };
+    for (const child of children) child.parent = node;
+    return node;
+  };
+  const isTag = (node) => typeof node === "object";
+  const getChildren = (node) => node.children ?? [];
+  const adapter = {
+    isTag,
+    getChildren,
+    getParent: (node) => node.parent ?? null,
+    getSiblings: (node) => (node.parent ? getChildren(node.parent) : []),
+    getName: (node) => node.tag,
+    getAttributeValue: (node, name) => node.props[name],
+    hasAttrib: (node, name) => name in node.props,
+    getText: () => "",
+    removeSubsets: (nodes) => nodes,
+    existsOne: (predicate, nodes) => nodes.some((node) => isTag(node)
+      && (predicate(node) || adapter.existsOne(predicate, getChildren(node)))),
+    findAll: (predicate, nodes) => nodes.flatMap((node) => (isTag(node)
+      ? [...(predicate(node) ? [node] : []), ...adapter.findAll(predicate, getChildren(node))]
+      : [])),
+    findOne: (predicate, nodes) => adapter.findAll(predicate, nodes)[0] ?? null,
+  };
+  const path = element("path", { class: "mark", fill: "red" });
+  const rect = element("rect", { class: "mark" });
+  const root = element("svg", {}, [element("g", { id: "logo" }, [path]), rect]);
+  const select = (query) => cssSelect(query, root, { xmlMode: true, adapter });
+  assert.deepEqual(select(".mark"), [path, rect]);
+  assert.deepEqual(select("#logo > path[fill=red]"), [path]);
+  assert.deepEqual(select("g + rect"), [rect]);
+  assert.deepEqual(select("rect:not(.mark)"), []);
 });
 
 test("upstream minimatch bounds preprocessing while retaining ordinary matches", async () => {

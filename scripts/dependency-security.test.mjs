@@ -180,14 +180,20 @@ test("audit exceptions expire and cover only the reviewed package versions", () 
   assert.deepEqual(blocks.map((block) => block.match(/id = "([^"]+)"/)[1]).sort(), [
     "GHSA-mrhx-c7xc-m3w5",
     "GHSA-44jh-23m7-hpcf", "GHSA-965c-763c-88jm", "GHSA-q84f-53jg-9ppm", "GHSA-r4xp-prcw-77qf",
+    "GHSA-q747-mqgr-4gh7",
     "GHSA-fc5q-39xc-vjpf",
   ].sort());
+  const expectedMetadata = {
+    "GHSA-q747-mqgr-4gh7": { owner: "@daivik-debuger", reviewed: "2026-12-23", expiry: "2027-02-22" },
+  };
   for (const block of blocks) {
-    assert.match(block, /owner @rebanto/);
-    assert.match(block, /Reviewed 2026-11-17/);
+    const id = block.match(/id = "([^"]+)"/)[1];
+    const meta = expectedMetadata[id] ?? { owner: "@rebanto", reviewed: "2026-11-17", expiry: "2027-01-16" };
+    assert.ok(block.includes(`owner ${meta.owner}`), `Unexpected owner in ${id}`);
+    assert.ok(block.includes(`Reviewed ${meta.reviewed}`), `Unexpected review date in ${id}`);
     const expiry = block.match(/ignoreUntil = (\d{4}-\d{2}-\d{2})/)[1];
-    assert.equal(expiry, "2027-01-16");
-    const reviewedAt = Date.parse("2026-11-17T00:00:00Z");
+    assert.equal(expiry, meta.expiry);
+    const reviewedAt = Date.parse(`${meta.reviewed}T00:00:00Z`);
     const reviewWindow = Date.parse(`${expiry}T00:00:00Z`) - reviewedAt;
     assert.ok(reviewWindow >= 60 * 86400000 && reviewWindow <= 90 * 86400000, "Review window must be 60-90 days");
     assert.ok(Date.now() < Date.parse(`${expiry}T00:00:00Z`), `Expired audit exception: ${block}`);
@@ -481,5 +487,5 @@ test("Better Auth audit exceptions remain limited to the pinned reviewed configu
     "expo",
     "convex",
   ]);
-  assert.doesNotMatch(source, /(?:magicLink|genericOAuth|oauthProxy|deviceAuthorization|drizzleAdapter|kyselyAdapter)\s*\(/);
+  assert.doesNotMatch(source, /(?:magicLink|genericOAuth|oauthProxy|deviceAuthorization|phoneNumber|drizzleAdapter|kyselyAdapter)\s*\(/);
 });

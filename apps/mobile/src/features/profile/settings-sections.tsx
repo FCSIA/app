@@ -3,7 +3,6 @@ import { Alert, Linking, View } from "react-native";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { Ban, Bell, KeyRound, LayoutList, LogOut, Palette, ShieldCheck, Trash2, UserPen } from "lucide-react-native";
-import { Screen } from "@/components/screen";
 import { Button, ListRow, PasswordField as PasswordInput, RowGroup, Sheet, TextField, Txt, useToast } from "@/components/ui";
 import { OnboardingEntry } from "@/features/onboarding/onboarding";
 import { useCurrentUser } from "@/lib/auth";
@@ -19,7 +18,8 @@ import { MAX_PREFERRED_NAME_LENGTH } from "~/apps/shared/user-name";
 /** The school's own policy. Apple requires a link to it inside the app. */
 const PRIVACY_POLICY_URL = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL;
 
-export default function SettingsScreen() {
+/** Everything about your account, shown on your profile. */
+export function SettingsSections() {
   const user = useCurrentUser();
   const convex = useConvex();
   const changePassword = useMutation(api.users.auth.changePassword);
@@ -58,22 +58,19 @@ export default function SettingsScreen() {
   }
 
   return (
-    <Screen title="Settings" contentContainerStyle={{ gap: spacing.xl }}>
-      <RowGroup title="App">
+    <>
+      <RowGroup title="Settings">
+        <ListRow icon={UserPen} title="Preferred name" value={user?.preferredName || undefined} onPress={() => setNameOpen(true)} />
         <ListRow icon={Palette} title="Appearance" onPress={() => router.push("/settings/theme")} />
         <ListRow icon={LayoutList} title="Home sections" onPress={() => router.push("/settings/home")} />
         <ListRow icon={Bell} title="Notifications" onPress={() => router.push("/settings/notifications")} />
+        <ListRow icon={KeyRound} title="Password" onPress={() => setPasswordOpen(true)} />
+        <ListRow icon={Ban} title="Blocked people" onPress={() => router.push("/settings/blocked")} />
         <OnboardingEntry />
       </RowGroup>
 
       <RowGroup title="Account">
-        <ListRow icon={UserPen} title="Preferred name" value={user?.preferredName || undefined} onPress={() => setNameOpen(true)} />
-        <ListRow icon={KeyRound} title="Password" onPress={() => setPasswordOpen(true)} />
-        <ListRow icon={Ban} title="Blocked people" onPress={() => router.push("/settings/blocked")} />
         {PRIVACY_POLICY_URL ? <ListRow icon={ShieldCheck} title="Privacy policy" onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} /> : null}
-      </RowGroup>
-
-      <RowGroup>
         <ListRow icon={LogOut} title="Sign out" trailing={null} onPress={logout} />
         <ListRow
           icon={Trash2}
@@ -119,7 +116,7 @@ export default function SettingsScreen() {
           onPress={() => void submitPassword()}
         />
       </Sheet>
-    </Screen>
+    </>
   );
 }
 

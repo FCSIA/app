@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { router, type Href } from "expo-router";
-import { Camera, Settings } from "lucide-react-native";
+import type { Href } from "expo-router";
+import { Camera } from "lucide-react-native";
 import { appMenuSections, isTabItem } from "@/components/app-menu-items";
-import { AppHeader } from "@/components/app-header";
+import { RoundLink } from "@/components/round-link";
 import { Screen } from "@/components/screen";
-import { Avatar, Button, Card, IconButton, ListRow, PressableScale, RowGroup, Txt, useToast } from "@/components/ui";
+import { Avatar, Button, Card, PressableScale, Txt, useToast } from "@/components/ui";
 import { DeveloperBadge } from "@/components/ui/developer-badge";
+import { SettingsSections } from "@/features/profile/settings-sections";
 import { canAccessAdminWorkspace, canReviewFeedback, useLiveCurrentUser } from "@/lib/auth";
 import { discardPreparedAvatarImage, prepareAvatarImage, type PreparedAvatarImage } from "@/lib/avatar-image";
 import { useAction, useMutation, useQuery } from "@/lib/convex-react";
@@ -21,7 +22,7 @@ import type { Id } from "~/apps/convex/src/_generated/dataModel";
 import { isStudent as hasStudentRole } from "~/apps/shared/roles";
 import { displayName, regularName } from "~/apps/shared/user-name";
 
-/** Who you are, your settings, and every page that is not a tab. */
+/** Who you are, every page that is not a tab, and your settings. */
 export default function ProfileScreen() {
   const user = useLiveCurrentUser();
   const { color } = useTheme();
@@ -37,9 +38,7 @@ export default function ProfileScreen() {
     canAdmin: canAccessAdminWorkspace(user),
     canReviewFeedback: canReviewFeedback(user),
   });
-  const pages = groups
-    .map((group) => ({ ...group, items: group.items.filter((item) => !isTabItem(item)) }))
-    .filter((group) => group.items.length);
+  const pages = groups.flatMap((group) => group.items.filter((item) => !isTabItem(item)));
 
   async function pickAvatar() {
     let prepared: PreparedAvatarImage | undefined;
@@ -82,49 +81,41 @@ export default function ProfileScreen() {
   }
 
   return (
-    <Screen
-      header={<AppHeader title="Profile" action={<IconButton icon={Settings} label="Settings" variant="ghost" onPress={() => router.push("/settings")} />} />}
-      contentContainerStyle={{ gap: spacing.xl }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.lg }}>
+    <Screen title="Profile" contentContainerStyle={{ gap: spacing.xl }}>
+      <View style={{ alignItems: "center", gap: spacing.sm }}>
         <PressableScale
           accessibilityLabel={user?.avatarUrl ? "Change photo" : "Add photo"}
           disabled={avatarUploading}
           onPress={() => void pickAvatar()}
         >
-          <Avatar person={user} size={72} />
-          <View style={{ position: "absolute", right: -4, bottom: -4, width: 30, height: 30, borderRadius: radii.pill, borderWidth: 3, borderColor: color("background"), backgroundColor: color("secondary"), alignItems: "center", justifyContent: "center" }}>
-            {avatarUploading ? <ActivityIndicator size="small" color={color("foreground")} /> : <Camera size={14} color={color("foreground")} strokeWidth={1.75} />}
+          <Avatar person={user} size={96} />
+          <View style={{ position: "absolute", right: -2, bottom: -2, width: 34, height: 34, borderRadius: radii.pill, borderWidth: 3, borderColor: color("background"), backgroundColor: color("secondary"), alignItems: "center", justifyContent: "center" }}>
+            {avatarUploading ? <ActivityIndicator size="small" color={color("foreground")} /> : <Camera size={16} color={color("foreground")} strokeWidth={1.75} />}
           </View>
         </PressableScale>
-        <View style={{ flex: 1, minWidth: 0, alignItems: "flex-start", gap: layout.textGap }}>
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Txt variant="title" numberOfLines={2} style={{ flexShrink: 1 }}>{fullName || "Innovation Academy"}</Txt>
-            <DeveloperBadge user={user} size={18} />
-          </View>
-          {realName && realName !== fullName ? <Txt variant="caption" tone="muted">{realName}</Txt> : null}
-          {user?.avatarUrl ? (
-            <Button
-              title="Remove photo"
-              size="sm"
-              variant="ghost"
-              disabled={avatarUploading}
-              style={{ marginLeft: -spacing.md }}
-              onPress={() => clearImage({ kind: "avatar" }).then(() => showToast({ title: "Photo removed", tone: "success" })).catch((error) => showToast({ title: "Photo wasn’t removed", body: errorMessage(error), tone: "warning" }))}
-            />
-          ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Txt variant="display" numberOfLines={2} style={{ flexShrink: 1, textAlign: "center" }}>{fullName || "Innovation Academy"}</Txt>
+          <DeveloperBadge user={user} size={18} />
         </View>
+        {realName && realName !== fullName ? <Txt tone="muted">{realName}</Txt> : null}
+        {user?.avatarUrl ? (
+          <Button
+            title="Remove photo"
+            size="sm"
+            variant="ghost"
+            disabled={avatarUploading}
+            onPress={() => clearImage({ kind: "avatar" }).then(() => showToast({ title: "Photo removed", tone: "success" })).catch((error) => showToast({ title: "Photo wasn’t removed", body: errorMessage(error), tone: "warning" }))}
+          />
+        ) : null}
       </View>
 
       {hasStudentRole(user) ? <StudentStats /> : null}
 
-      {pages.map((group) => (
-        <RowGroup key={group.title} title={group.title}>
-          {group.items.map((item) => (
-            <ListRow key={item.label} icon={item.icon} title={item.label} onPress={() => openPage(item.href)} />
-          ))}
-        </RowGroup>
-      ))}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: spacing.lg }}>
+        {pages.map((item) => <RoundLink key={item.label} label={item.label} href={item.href} icon={item.icon} />)}
+      </View>
+
+      <SettingsSections />
     </Screen>
   );
 }

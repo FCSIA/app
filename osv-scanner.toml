@@ -27,3 +27,8 @@ reason = "Reviewed 2026-11-17; owner @rebanto; scope enforced by scripts/depende
 id = "GHSA-r4xp-prcw-77qf"
 ignoreUntil = 2027-01-16
 reason = "Reviewed 2026-11-17; owner @rebanto; scope enforced by scripts/dependency-security.test.mjs. Configuration-specific non-applicability: the OAuth Proxy plugin is not enabled. scripts/dependency-security.test.mjs enforces the exact auth option/plugin list and locked 1.6.22 package instances. This is not a package-level fix; reassess before auth configuration changes."
+
+[[IgnoredVulns]]
+id = "GHSA-q747-mqgr-4gh7"
+ignoreUntil = 2027-02-22
+reason = "Reviewed 2026-12-23; owner @daivik-debuger; scope enforced by scripts/dependency-security.test.mjs. Configuration-specific non-applicability: the Better Auth phoneNumber plugin is not enabled. scripts/dependency-security.test.mjs enforces the exact createAuthOptions configuration, plugin list, and locked 1.6.22 package instances. Installed Convex integration 0.12.2 requires <1.7.0; fixed Better Auth 1.7.16 requires the separate coordinated 1.7 migration. This is not a package-level fix; reassess before enabling phone number auth or upgrading the Convex integration."

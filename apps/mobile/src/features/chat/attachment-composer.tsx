@@ -39,7 +39,7 @@ export function AttachmentComposer({
               ? "Ready"
               : removing
                 ? "Removing"
-                : (item.error ?? "Upload failed");
+                : (item.error ?? "Not uploaded");
 
         return (
           <View

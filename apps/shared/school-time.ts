@@ -105,6 +105,18 @@ export function schoolDateParts(timestamp: number) {
   return dateKeyParts(schoolDateKey(timestamp));
 }
 
+const schoolClockFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: SCHOOL_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Minutes since midnight at the school, whatever zone the device is in. */
+export function schoolClockMinutes(now: Date | number = new Date()) {
+  return clockMinutes(schoolClockFormatter.format(now));
+}
+
 export function schoolDayBounds(dateKey: string) {
   const day = dateKeyParts(dateKey);
   return { start: schoolTimestamp(day), end: schoolTimestamp({ ...day, day: day.day + 1 }) };
@@ -162,8 +174,8 @@ export function formatClockTime(value: string, use24HourTime = false) {
   return `${((hours + 11) % 12) + 1}:${String(minutes).padStart(2, "0")} ${suffix}`;
 }
 
-/** "13:05" to "14:00" as "1:05 PM – 2:00 PM"; empty when both ends are missing. Always a 12-hour clock. */
-export function formatClockRange(start?: string | null, end?: string | null) {
+/** "13:05" to "14:00" as "1:05 PM – 2:00 PM"; empty when both ends are missing. */
+export function formatClockRange(start?: string | null, end?: string | null, use24HourTime = false) {
   if (!start && !end) return "";
-  return `${start ? formatClockTime(start) : ""} – ${end ? formatClockTime(end) : ""}`;
+  return `${start ? formatClockTime(start, use24HourTime) : ""} – ${end ? formatClockTime(end, use24HourTime) : ""}`;
 }

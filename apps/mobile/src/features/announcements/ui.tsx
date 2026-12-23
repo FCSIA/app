@@ -9,6 +9,7 @@ export function AnnouncementIconAction({
   label,
   onPress,
   selected = false,
+  filled = false,
   accentWhenSelected = false,
   tone = "muted",
   disabled = false,
@@ -18,12 +19,14 @@ export function AnnouncementIconAction({
   label: string;
   onPress: (event?: GestureResponderEvent) => void;
   selected?: boolean;
+  filled?: boolean;
   accentWhenSelected?: boolean;
   tone?: "muted" | "primary";
   disabled?: boolean;
   iconColor?: string;
 }) {
   const { color } = useTheme();
+  const tint = iconColor ?? color(tone === "primary" || (accentWhenSelected && selected) ? "primary" : "mutedForeground");
 
   return (
     <PressableScale
@@ -31,27 +34,19 @@ export function AnnouncementIconAction({
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       haptic={false}
+      hitSlop={3}
       onPress={onPress}
       scaleTo={0.9}
       style={{
-        width: 44,
-        height: 44,
+        width: 38,
+        height: 38,
         borderRadius: radii.pill,
         alignItems: "center",
         justifyContent: "center",
         opacity: disabled ? 0.45 : 1,
       }}
     >
-      <Icon
-        size={19}
-        strokeWidth={selected ? 2.2 : 1.8}
-        color={
-          iconColor ??
-          (tone === "primary" || (accentWhenSelected && selected)
-            ? color("primary")
-            : color("mutedForeground"))
-        }
-      />
+      <Icon size={18} strokeWidth={selected ? 2.2 : 1.8} color={tint} fill={filled ? tint : "none"} />
     </PressableScale>
   );
 }

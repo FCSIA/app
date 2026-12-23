@@ -1,7 +1,8 @@
 import { View } from "react-native";
-import { format } from "date-fns";
 import * as Clipboard from "expo-clipboard";
 import {
+  Ban,
+  Copy,
   Flag,
   Link2,
   MessageCircle,
@@ -9,13 +10,13 @@ import {
   Pin,
   PinOff,
   Trash2,
-  type LucideIcon,
 } from "lucide-react-native";
-import { Avatar, PressableScale, Sheet, Txt, useToast } from "@/components/ui";
+import { Avatar, ListRow, PressableScale, RowGroup, Sheet, Txt, useToast } from "@/components/ui";
 import { CHAT_REACTIONS } from "~/apps/shared/chat/protocol";
 import { messageGifUrls } from "~/apps/shared/chat/gifs";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
+import { useClock } from "@/lib/clock";
 import { hasPendingAction, pendingKey } from "./pending-actions";
 import {
   normalizeReactionSummaries,
@@ -37,6 +38,7 @@ type MessageActionsSheetProps = {
   onReply: (message: ChatMessage) => void;
   onEdit: (message: ChatMessage) => void;
   onReport: (message: ChatMessage) => void;
+  onBlock: (message: ChatMessage) => void;
   onDelete: (message: ChatMessage) => void;
   onTogglePin: (message: ChatMessage) => void;
   onToggleReaction: (message: ChatMessage, reaction: QuickReaction) => void;
@@ -53,21 +55,23 @@ export function MessageActionsSheet({
   onReply,
   onEdit,
   onReport,
+  onBlock,
   onDelete,
   onTogglePin,
   onToggleReaction,
 }: MessageActionsSheetProps) {
+  const clock = useClock();
   const { color } = useTheme();
   const { showToast } = useToast();
   const mine = !!message && message.authorId === currentUserId;
   const gifUrls = message ? messageGifUrls(message) : [];
-  const copyGifUrl = (url: string) => {
-    void Clipboard.setStringAsync(url).then(
+  const copy = (text: string, what: string) => {
+    void Clipboard.setStringAsync(text).then(
       () => {
         onClose();
-        showToast({ title: "GIF URL copied", tone: "success" });
+        showToast({ title: `${what} copied`, tone: "success" });
       },
-      () => showToast({ title: "Could not copy the GIF URL", tone: "warning" }),
+      () => showToast({ title: `${what} not copied`, tone: "warning" }),
     );
   };
   const canPinMessage = mine || canPinMessages;
@@ -80,7 +84,7 @@ export function MessageActionsSheet({
     <Sheet
       open={!!message}
       onClose={onClose}
-      title="Message actions"
+      title="Message"
       scrollable
     >
       {message ? (
@@ -94,7 +98,7 @@ export function MessageActionsSheet({
             }}
           >
             <Avatar
-              uri={message.author?.avatarUrl}
+              person={message.author}
               name={chatAuthorName(message)}
               size={36}
             />
@@ -110,7 +114,7 @@ export function MessageActionsSheet({
                   {chatAuthorName(message)}
                 </Txt>
                 <Txt variant="caption" tone="muted">
-                  {format(new Date(message.createdAt), "h:mm a")}
+                  {clock.time(message.createdAt)}
                 </Txt>
               </View>
               <Txt variant="body" numberOfLines={3}>
@@ -122,159 +126,71 @@ export function MessageActionsSheet({
             </View>
           </View>
 
-          <View style={{ gap: spacing.xs }}>
-            <Txt variant="caption" tone="muted" style={{ fontWeight: "800" }}>
-              React
-            </Txt>
-            <View
-              accessibilityLabel="Choose a reaction"
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: spacing.xs,
-              }}
-            >
-              {CHAT_REACTIONS.map(({ token: payload, name: label, glyph }) => {
-                const reaction = reactions.find(
-                  (entry) => entry.emoji === payload,
-                );
-                const selected = !!reaction?.reactedByCurrentUser;
-                const reactionPending =
-                  pendingActions.has(pendingKey.reaction(message._id, payload));
-                return (
-                  <PressableScale
-                    key={payload}
-                    accessibilityLabel={`${selected ? "Remove" : "Add"} ${label.toLowerCase()} reaction${reaction?.count ? `, ${reaction.count}` : ""}`}
-                    accessibilityState={{
-                      selected,
-                      disabled: disabled || reactionPending,
-                    }}
-                    disabled={disabled || reactionPending}
-                    onPress={() => {
-                      onClose();
-                      onToggleReaction(message, payload);
-                    }}
-                    style={{
-                      width: "31.5%",
-                      minHeight: 56,
-                      borderRadius: radii.md,
-                      backgroundColor: selected
-                        ? color("secondary")
-                        : "transparent",
-                      paddingHorizontal: spacing.xs,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 1,
-                    }}
-                  >
-                    <Txt style={{ fontSize: 22, lineHeight: 25 }}>{glyph}</Txt>
-                    <Txt
-                      variant="caption"
-                      tone={selected ? "primary" : "muted"}
-                      numberOfLines={1}
-                      style={{ fontSize: 11, fontWeight: "700" }}
-                    >
-                      {label}
-                      {reaction?.count ? ` · ${reaction.count}` : ""}
-                    </Txt>
-                  </PressableScale>
-                );
-              })}
-            </View>
+          <View accessibilityLabel="Choose a reaction" style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            {CHAT_REACTIONS.map(({ token, name, glyph }) => {
+              const reaction = reactions.find((entry) => entry.emoji === token);
+              const selected = !!reaction?.reactedByCurrentUser;
+              const pending = disabled || pendingActions.has(pendingKey.reaction(message._id, token));
+              return (
+                <PressableScale
+                  key={token}
+                  accessibilityLabel={`${selected ? "Remove" : "Add"} ${name.toLowerCase()} reaction${reaction?.count ? `, ${reaction.count}` : ""}`}
+                  accessibilityState={{ selected, disabled: pending }}
+                  disabled={pending}
+                  onPress={() => {
+                    onClose();
+                    onToggleReaction(message, token);
+                  }}
+                  style={{
+                    width: 46,
+                    height: 46,
+                    borderRadius: radii.pill,
+                    borderWidth: selected ? 2 : 0,
+                    borderColor: color("primary"),
+                    backgroundColor: color("secondary"),
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Txt maxFontSizeMultiplier={1} style={{ fontSize: 23, lineHeight: 28 }}>{glyph}</Txt>
+                </PressableScale>
+              );
+            })}
           </View>
 
-          <View style={{ gap: 2 }}>
-            {canPost === true ? (
-              <ActionRow
-                icon={MessageCircle}
-                label="Reply"
-                disabled={disabled}
-                onPress={() => onReply(message)}
-              />
-            ) : null}
-            {mine ? (
-              <ActionRow
-                icon={Pencil}
-                label="Edit message"
-                disabled={disabled}
-                onPress={() => onEdit(message)}
-              />
-            ) : null}
-            {canPinMessage ? (
-              <ActionRow
-                icon={message.isPinned ? PinOff : Pin}
-                label={message.isPinned ? "Unpin message" : "Pin message"}
-                disabled={disabled}
-                onPress={() => onTogglePin(message)}
-              />
-            ) : null}
-            {gifUrls.map((url, index) => (
-              <ActionRow
-                key={url}
-                icon={Link2}
-                label={gifUrls.length === 1 ? "Copy GIF URL" : `Copy GIF ${index + 1} URL`}
-                disabled={false}
-                onPress={() => copyGifUrl(url)}
-              />
-            ))}
-            <ActionRow
-              icon={Flag}
-              label="Report message"
-              disabled={disabled}
-              onPress={() => onReport(message)}
-            />
-            {canDeleteMessage ? (
-              <ActionRow
-                icon={Trash2}
-                label="Delete message"
-                destructive
-                disabled={disabled}
-                onPress={() => onDelete(message)}
-              />
-            ) : null}
+          <View pointerEvents={disabled ? "none" : "auto"} style={{ opacity: disabled ? 0.55 : 1 }}>
+            <RowGroup>
+              {canPost === true ? <ListRow icon={MessageCircle} title="Reply" trailing={null} onPress={() => onReply(message)} /> : null}
+              {message.body ? <ListRow icon={Copy} title="Copy text" trailing={null} onPress={() => copy(message.body!, "Message")} /> : null}
+              {gifUrls.map((url, index) => (
+                <ListRow
+                  key={url}
+                  icon={Link2}
+                  title={gifUrls.length === 1 ? "Copy GIF link" : `Copy GIF ${index + 1} link`}
+                  trailing={null}
+                  onPress={() => copy(url, "GIF link")}
+                />
+              ))}
+              {mine ? <ListRow icon={Pencil} title="Edit" trailing={null} onPress={() => onEdit(message)} /> : null}
+              {canPinMessage ? (
+                <ListRow
+                  icon={message.isPinned ? PinOff : Pin}
+                  title={message.isPinned ? "Unpin" : "Pin"}
+                  trailing={null}
+                  onPress={() => onTogglePin(message)}
+                />
+              ) : null}
+              <ListRow icon={Flag} title="Report" trailing={null} onPress={() => onReport(message)} />
+              {!mine && message.author ? (
+                <ListRow icon={Ban} title={`Block ${chatAuthorName(message)}`} trailing={null} onPress={() => onBlock(message)} />
+              ) : null}
+              {canDeleteMessage ? (
+                <ListRow icon={Trash2} title="Delete" destructive trailing={null} onPress={() => onDelete(message)} />
+              ) : null}
+            </RowGroup>
           </View>
         </>
       ) : null}
     </Sheet>
-  );
-}
-
-function ActionRow({
-  icon: Icon,
-  label,
-  disabled,
-  destructive = false,
-  onPress,
-}: {
-  icon: LucideIcon;
-  label: string;
-  disabled: boolean;
-  destructive?: boolean;
-  onPress: () => void;
-}) {
-  const { color } = useTheme();
-  const foreground = destructive ? color("destructive") : color("foreground");
-  return (
-    <PressableScale
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      haptic={false}
-      onPress={onPress}
-      style={{
-        minHeight: 46,
-        borderRadius: radii.md,
-        paddingHorizontal: spacing.sm,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        opacity: disabled ? 0.55 : 1,
-      }}
-    >
-      <Icon size={19} color={foreground} strokeWidth={1.9} />
-      <Txt variant="label" style={{ color: foreground, fontWeight: "700" }}>
-        {label}
-      </Txt>
-    </PressableScale>
   );
 }

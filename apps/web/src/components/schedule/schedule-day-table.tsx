@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Lock } from "lucide-react";
+import { CalendarOff, Lock } from "lucide-react";
 import { formatClockTime, lunchPeriodNumber } from "~/apps/shared/school-time";
 import { CoursePicker } from "@/components/courses/course-picker";
 import type { CourseSummary } from "@/components/courses/types";
@@ -15,12 +15,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
   TableCell,
-  TableEmpty,
   TableHead,
   TableHeader,
   TableRow,
@@ -98,6 +98,18 @@ export function ScheduleDayTable({
   const lunchNumber = lunchPeriod === null ? null : lunchPeriodNumber(lunchPeriod);
   const rows = getDayRows(day, editing, legacyBlocks);
 
+  if (rows.length === 0) {
+    return (
+      <Empty size="inline">
+        <EmptyHeader>
+          <EmptyMedia variant="icon"><CalendarOff /></EmptyMedia>
+          <EmptyTitle>No classes</EmptyTitle>
+          {day.isSpecial && day.name ? <EmptyDescription>{day.name}</EmptyDescription> : null}
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+
   return (
     <>
       <Table aria-label="School day schedule" className="table-fixed">
@@ -157,9 +169,6 @@ export function ScheduleDayTable({
               </TableRow>
             );
           })}
-          {rows.length === 0 ? (
-            <TableEmpty columns={3} title="No school schedule for this date" />
-          ) : null}
         </TableBody>
       </Table>
       <Dialog

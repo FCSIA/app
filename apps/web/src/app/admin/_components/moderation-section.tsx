@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+import { REPORTED_CONTENT_LABELS } from '~/apps/shared/labels';
 import { displayName } from '~/apps/shared/user-name';
 import {
   useDataTable,
@@ -47,6 +49,7 @@ import { formatDateTime, formatShortDate } from '../_lib/admin-utils';
 import { useAdminModeration } from '../_hooks/use-admin-moderation';
 import { useAdminModerationPending, pendingReportCountLabel } from '@/hooks/use-admin-moderation-pending';
 import { AdminNotice } from './admin-ui';
+import { ReportedContentDialog } from './reported-content-dialog';
 
 type ModerationReport = FunctionReturnType<typeof api.moderation.reports.listPage>['page'][number];
 type ModerationReportStatus = ModerationReport['status'];
@@ -80,12 +83,6 @@ const MODERATION_ACTIONS: Record<
   DISMISSED: { primary: REOPEN, more: [] },
 };
 
-const CONTENT_TYPE_LABELS: Record<string, string> = {
-  ANNOUNCEMENT: 'Announcement',
-  EVENT: 'Event',
-  CLUB_CHANNEL_MESSAGE: 'Club message',
-};
-
 export function ModerationSection() {
   const {
     keyword,
@@ -104,6 +101,7 @@ export function ModerationSection() {
     loadMore,
   } = useAdminModeration();
   const pendingReports = useAdminModerationPending();
+  const [openReport, setOpenReport] = useState<ModerationReport | null>(null);
   const canContinue = queueStatus === 'CanLoadMore' || queueStatus === 'LoadingMore';
   const emptyMessage = canContinue
     ? 'No reports loaded yet. More reports are available.'
@@ -232,7 +230,7 @@ export function ModerationSection() {
     />
   );
   const context = (report: ModerationReport) =>
-    `${CONTENT_TYPE_LABELS[report.contentType] ?? 'Content'}${
+    `${REPORTED_CONTENT_LABELS[report.contentType] ?? 'Content'}${
       report.reportedUser ? ` by ${displayName(report.reportedUser)}` : ''
     }`;
 
@@ -245,9 +243,14 @@ export function ModerationSection() {
         ),
         cell: ({ row }) => (
           <>
-            <p className="truncate text-foreground" title={row.original.reason}>
+            <button
+              type="button"
+              className="block max-w-full truncate text-left text-foreground underline-offset-4 hover:underline"
+              title={row.original.reason}
+              onClick={() => setOpenReport(row.original)}
+            >
               {row.original.reason}
-            </p>
+            </button>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {context(row.original)}
             </p>
@@ -322,6 +325,8 @@ export function ModerationSection() {
   });
 
   return (
+    <>
+    <ReportedContentDialog report={openReport} onClose={() => setOpenReport(null)} />
     <AdminDataTable
       label="Report queue"
       table={table}
@@ -331,7 +336,7 @@ export function ModerationSection() {
       count={
         isLoading ? '—' : [
           pendingReports > 0 ? `${pendingReportCountLabel(pendingReports)} pending` : null,
-          `${filteredReports.length} ${canContinue ? 'loaded' : 'reports'}`,
+          `${filteredReports.length} ${canContinue ? 'loaded' : filteredReports.length === 1 ? 'report' : 'reports'}`,
         ].filter(Boolean).join(' · ')
       }
       empty={emptyMessage}
@@ -359,7 +364,13 @@ export function ModerationSection() {
                 <CardHeader>
                   <CardTitle>
                     <span className="flex min-w-0 items-start justify-between gap-2">
-                      <span className="line-clamp-2">{report.reason}</span>
+                      <button
+                        type="button"
+                        className="line-clamp-2 text-left underline-offset-4 hover:underline"
+                        onClick={() => setOpenReport(report)}
+                      >
+                        {report.reason}
+                      </button>
                       <ReportStatusBadge
                         status={report.status}
                         audience="moderation"
@@ -380,5 +391,6 @@ export function ModerationSection() {
         )
       }
     />
+    </>
   );
 }

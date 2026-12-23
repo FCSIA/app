@@ -130,7 +130,9 @@ kept so staff can still review what was drawn.
 
 ## Known Limits
 
-- Mobile (Expo) has no whiteboard view yet.
+- The iPhone app (`apps/mobile/src/features/whiteboard`) has its own editor: pen,
+  shapes, text, eraser, colors, undo/redo, and version history. It shares the sync code
+  in `apps/shared/chat`, and does not offer every Excalidraw tool or PNG/SVG export.
 - Boards hold up to 5,000 live elements; a channel holds up to 100 active
   boards and any number of archived boards.
 - Search filters active boards and the archived boards loaded so far.

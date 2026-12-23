@@ -4,6 +4,7 @@ import { displayName, type PersonName } from '~/apps/shared/user-name';
 import { useIcon, type IconName } from '@/lib/icon-context';
 import { cn } from '@/lib/utils';
 import { calendarDate } from './calendar-date';
+import { useCourseTitle } from './use-course-title';
 
 export const CALENDAR_SOURCES = {
   PERSONAL: { label: 'Personal', color: 'var(--color-violet-500)', icon: 'user' },
@@ -59,13 +60,14 @@ export function CalendarEventRow({
   allDay?: boolean;
 }) {
   const source = CALENDAR_SOURCES[entry.source];
+  const { title, course } = useCourseTitle()(entry);
   // Your own reminders need no source label; the dot already carries it.
   const meta = [
     entry.sharedBy
       ? `Shared by ${displayName(entry.sharedBy)}`
       : entry.source === 'PERSONAL'
         ? null
-        : source.label,
+        : (course ?? (source.label === title ? null : source.label)),
     entry.location,
   ]
     .filter(Boolean)
@@ -94,7 +96,7 @@ export function CalendarEventRow({
         <CalendarSourceIcon source={entry.source} className="mt-[3px]" />
         <span className="flex min-w-0 flex-1 flex-col @xl:flex-row @xl:items-baseline @xl:gap-3">
           <span className="line-clamp-2 min-w-0 break-words font-medium leading-5">
-            {entry.title}
+            {title}
           </span>
           {meta ? (
             <span className="min-w-0 truncate text-xs leading-5 text-muted-foreground @xl:max-w-[40%] @xl:shrink-0">

@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/data-table';
 import { AdminDataTable } from '../admin-data-table';
 import { cn } from '@/lib/utils';
+import { daysInRange, formatCount, formatDay, formatLongDay } from '~/apps/shared/analytics-format';
 
 /**
  * Every analytics chart plots one series in `--chart-1`, the one theme color
@@ -26,39 +27,11 @@ import { cn } from '@/lib/utils';
  */
 const seriesColor = 'hsl(var(--chart-1))';
 
-const countFormat = new Intl.NumberFormat('en-US');
 const compactFormat = new Intl.NumberFormat('en-US', {
   notation: 'compact',
   maximumFractionDigits: 1,
 });
-const percentFormat = new Intl.NumberFormat('en-US', {
-  style: 'percent',
-  maximumFractionDigits: 0,
-});
-const dayFormat = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
-const longDayFormat = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-export const formatCount = (value: number) => countFormat.format(value);
 const formatCompact = (value: number) => compactFormat.format(value);
-export const formatPercent = (value: number) => percentFormat.format(value);
-export const formatRatio = (part: number, whole: number) =>
-  whole > 0 ? formatPercent(part / whole) : '—';
-
-// Day keys are calendar dates; formatting them in UTC keeps the date as written.
-const dayDate = (day: string) => new Date(`${day}T00:00:00Z`);
-export const formatDay = (day: string) => dayFormat.format(dayDate(day));
-export const formatLongDay = (day: string) =>
-  longDayFormat.format(dayDate(day));
 
 /**
  * Keep showing the last result while a new range loads, so charts hold their
@@ -165,18 +138,6 @@ function AnalyticsDataTable({ data }: { data: ChartTableData }) {
   return <AdminDataTable table={table} />;
 }
 
-function daysBetween(fromDay: string, toDay: string) {
-  const days: string[] = [];
-  for (
-    let date = dayDate(fromDay);
-    date <= dayDate(toDay);
-    date.setUTCDate(date.getUTCDate() + 1)
-  ) {
-    days.push(date.toISOString().slice(0, 10));
-  }
-  return days;
-}
-
 /**
  * One measure over days: a 2px line over a 10% wash, with a crosshair tooltip.
  * The x-axis always spans the whole range, and uncounted days are left as a
@@ -199,7 +160,7 @@ export function DailyTrendChart<T extends { day: string }>({
     [dataKey]: { label, color: seriesColor },
   } satisfies ChartConfig;
   const byDay = new Map(data.map((row) => [row.day, row[dataKey]]));
-  const points = daysBetween(range.fromDay, range.toDay).map((day) => ({
+  const points = daysInRange(range).map((day) => ({
     day,
     [dataKey]: byDay.get(day) ?? null,
   }));

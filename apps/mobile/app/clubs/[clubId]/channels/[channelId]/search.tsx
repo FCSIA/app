@@ -2,12 +2,12 @@ import { useDeferredValue, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@/lib/convex-react";
-import { format } from "date-fns";
-import { MessageCircle, Search } from "lucide-react-native";
+import { Search } from "lucide-react-native";
 import { DataBoundary } from "@/components/data-boundary";
 import { Screen } from "@/components/screen";
-import { Avatar, Empty, PressableScale, TextField, Txt } from "@/components/ui";
-import { chatAuthorName, type ChatMessage } from "@/features/chat/types";
+import { Empty, TextField } from "@/components/ui";
+import { MessagePreview } from "@/features/chat/message-preview";
+import type { ChatMessage } from "@/features/chat/types";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
@@ -59,7 +59,7 @@ export default function ChannelSearchScreen() {
           {(messages) => (
             <View style={{ gap: spacing.xl }}>
               {messages.map((message) => (
-                <SearchResult
+                <MessagePreview
                   key={message._id}
                   message={message}
                   onPress={() =>
@@ -89,15 +89,15 @@ function ChannelSearchField({
     <View
       style={{
         minHeight: 48,
-        borderRadius: radii.md,
+        borderRadius: radii.pill,
         backgroundColor: color("secondary"),
-        paddingHorizontal: spacing.md,
+        paddingHorizontal: spacing.lg,
         flexDirection: "row",
         alignItems: "center",
         gap: spacing.sm,
       }}
     >
-      <Search size={18} color={color("mutedForeground")} />
+      <Search size={18} color={color("mutedForeground")} strokeWidth={1.75} />
       <TextField
         accessibilityLabel="Search channel messages"
         autoFocus
@@ -116,50 +116,5 @@ function ChannelSearchField({
         }}
       />
     </View>
-  );
-}
-
-function SearchResult({
-  message,
-  onPress,
-}: {
-  message: ChatMessage;
-  onPress: () => void;
-}) {
-  const { color } = useTheme();
-  const author = chatAuthorName(message);
-  return (
-    <PressableScale
-      accessibilityLabel={`Open message from ${author}`}
-      haptic={false}
-      onPress={onPress}
-      style={{
-        minHeight: 72,
-        flexDirection: "row",
-        alignItems: "flex-start",
-        gap: spacing.sm,
-      }}
-    >
-      <Avatar uri={message.author?.avatarUrl} name={author} size={36} />
-      <View style={{ minWidth: 0, flex: 1, gap: spacing.xs }}>
-        <View
-          style={{ flexDirection: "row", alignItems: "baseline", gap: spacing.xs }}
-        >
-          <Txt variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {author}
-          </Txt>
-          <Txt variant="caption" tone="muted">
-            {format(new Date(message.createdAt), "MMM d · h:mm a")}
-          </Txt>
-        </View>
-        <Txt numberOfLines={3}>{message.body}</Txt>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <MessageCircle size={13} color={color("primary")} />
-          <Txt variant="caption" tone="primary">
-            Open conversation
-          </Txt>
-        </View>
-      </View>
-    </PressableScale>
   );
 }

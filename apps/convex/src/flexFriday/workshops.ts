@@ -1,6 +1,6 @@
 import { canManageExistingFlexSessions } from "./permissions";
 import { logAuditEvent } from "../audit/_lib";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
@@ -35,7 +35,7 @@ export const upcomingPersonal = query({
 function validateWorkshopCapacity(capacity: number | null | undefined) {
   if (capacity == null) return undefined;
   if (!Number.isInteger(capacity) || capacity < 1) {
-    throw new Error("Workshop capacity must be a positive whole number");
+    throw new ConvexError("Workshop capacity must be a positive whole number");
   }
   return capacity;
 }
@@ -133,15 +133,15 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const user = await getCurrentAppUser(ctx);
-    if (!canManageExistingFlexSessions(user.roles)) throw new Error("Unauthorized");
+    if (!canManageExistingFlexSessions(user.roles)) throw new ConvexError("Your account can’t do that");
 
     if (args.sessionIds.length === 0) {
-      throw new Error("Workshop must be attached to at least one session");
+      throw new ConvexError("Workshop must be attached to at least one session");
     }
 
     const sessions = await Promise.all(args.sessionIds.map((id) => ctx.db.get(id)));
     if (sessions.some((s) => !s || s.flexFridayId !== args.flexFridayId)) {
-      throw new Error("All sessions must belong to this Flex Friday");
+      throw new ConvexError("All sessions must belong to this Flex Friday");
     }
 
     const workshopId = await ctx.db.insert("flexWorkshops", {
@@ -189,14 +189,14 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const user = await getCurrentAppUser(ctx);
-    if (!canManageExistingFlexSessions(user.roles)) throw new Error("Unauthorized");
+    if (!canManageExistingFlexSessions(user.roles)) throw new ConvexError("Your account can’t do that");
 
     const workshop = await ctx.db.get(args.workshopId);
-    if (!workshop) throw new Error("Workshop not found");
+    if (!workshop) throw new ConvexError("Workshop not found");
 
     if (args.sessionIds) {
       if (args.sessionIds.length === 0) {
-        throw new Error("Workshop must be attached to at least one session");
+        throw new ConvexError("Workshop must be attached to at least one session");
       }
       const existingLinks = await ctx.db
         .query("flexWorkshopSessions")
@@ -212,7 +212,7 @@ export const update = mutation({
         !fridayId ||
         sessions.some((s) => !s || s.flexFridayId !== fridayId)
       ) {
-        throw new Error("All sessions must belong to the same Flex Friday");
+        throw new ConvexError("All sessions must belong to the same Flex Friday");
       }
 
       const oldLinks = await ctx.db
@@ -262,10 +262,10 @@ export const remove = mutation({
   args: { workshopId: v.id("flexWorkshops") },
   handler: async (ctx, args) => {
     const user = await getCurrentAppUser(ctx);
-    if (!canManageExistingFlexSessions(user.roles)) throw new Error("Unauthorized");
+    if (!canManageExistingFlexSessions(user.roles)) throw new ConvexError("Your account can’t do that");
 
     const workshop = await ctx.db.get(args.workshopId);
-    if (!workshop) throw new Error("Workshop not found");
+    if (!workshop) throw new ConvexError("Workshop not found");
 
     const links = await ctx.db
       .query("flexWorkshopSessions")

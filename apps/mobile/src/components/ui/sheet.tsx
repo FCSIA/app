@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { usePathname } from "expo-router";
 import { BackHandler, StyleSheet, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import {
   BottomSheetBackdrop,
@@ -7,11 +8,11 @@ import {
   BottomSheetView,
   type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePageInsets } from "@/components/app-tabs-context";
 import { SheetInputProvider } from "@/components/ui/sheet-input-context";
 import { Txt } from "@/components/ui/typography";
 import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { layout, radii, spacing } from "@/lib/tokens";
 import { createMediaViewport, MediaViewportContext, MediaVisibleContext } from "@/lib/media-visibility";
 
 type SheetProps = {
@@ -32,7 +33,7 @@ export function Sheet({
   scrollable = false,
 }: SheetProps) {
   const { color } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = usePageInsets();
   const { height: windowHeight } = useWindowDimensions();
   const modalRef = useRef<BottomSheetModal>(null);
   const mediaViewport = useMemo(createMediaViewport, []);
@@ -68,6 +69,22 @@ export function Sheet({
       modalRef.current?.dismiss();
     }
   }, [open]);
+
+  // A link or notification can move to another page under an open sheet.
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  // The sheet is drawn outside its page, so it outlives the page unless told to go.
+  useLayoutEffect(
+    () => () => {
+      if (presentedRef.current) modalRef.current?.dismiss();
+    },
+    [],
+  );
+  useEffect(() => {
+    if (pathnameRef.current === pathname) return;
+    pathnameRef.current = pathname;
+    if (openRef.current) onCloseRef.current();
+  }, [pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -244,14 +261,11 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   content: {
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
+    gap: spacing.lg,
+    paddingHorizontal: layout.cardPadding,
+    paddingTop: spacing.sm,
   },
   title: {
-    fontSize: 16,
-    fontWeight: "700",
-    lineHeight: 21,
     paddingBottom: spacing.xs,
   },
 });

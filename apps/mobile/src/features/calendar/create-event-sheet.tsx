@@ -3,8 +3,9 @@ import { errorMessage } from "@/lib/errors";
 import { EVENT_GENERAL_CREATOR_ROLES, hasAnyRole } from "~/apps/shared/roles";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@/lib/convex-react";
-import { Button, ChipGroup, Sheet, TextField, Txt, useToast } from "@/components/ui";
+import { Button, ChipGroup, Sheet, TextField, useToast } from "@/components/ui";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { ClubFormField } from "@/features/clubs/club-management-controls";
 import { useCurrentUser } from "@/lib/auth";
 import { api } from "~/apps/convex/src/_generated/api";
 
@@ -47,6 +48,9 @@ export function CreateEventSheet({ open, onClose, defaultClubId }: CreateEventSh
   const [creating, setCreating] = useState(false);
 
   const selectedClubId = form.clubId;
+  // Admins and the club's sponsors publish straight away; a leader's event waits for a sponsor.
+  const needsApproval =
+    !canCreateGeneral && !(myClubs?.sponsoring ?? []).some((club: any) => club._id === selectedClubId);
 
   function reset() {
     setForm({
@@ -84,11 +88,15 @@ export function CreateEventSheet({ open, onClose, defaultClubId }: CreateEventSh
         endAt: endAt ? endAt.getTime() : undefined,
         clubId: selectedClubId ? (selectedClubId as any) : undefined,
       });
-      showToast({ title: "Event submitted", tone: "success" });
+      showToast({
+        title: needsApproval ? "Sent for approval" : "Event created",
+        body: needsApproval ? "A sponsor will review it first." : undefined,
+        tone: "success",
+      });
       handleClose();
     } catch (error) {
       showToast({
-        title: "Event not submitted",
+        title: needsApproval ? "Event not sent" : "Event not created",
         body: errorMessage(error),
         tone: "warning",
       });
@@ -98,62 +106,74 @@ export function CreateEventSheet({ open, onClose, defaultClubId }: CreateEventSh
   }
 
   return (
-    <Sheet open={open} onClose={handleClose} title="New event">
-      <TextField
-        value={form.title}
-        onChangeText={(title) => setForm((current) => ({ ...current, title }))}
-        placeholder="Title"
-        maxLength={MAX_EVENT_TITLE_CHARACTERS}
-      />
-      <TextField
-        value={form.description}
-        onChangeText={(description) => setForm((current) => ({ ...current, description }))}
-        placeholder="Description (optional)"
-        maxLength={MAX_EVENT_DESCRIPTION_CHARACTERS}
-        multiline
-      />
-      <TextField
-        value={form.location}
-        onChangeText={(location) => setForm((current) => ({ ...current, location }))}
-        placeholder="Location (optional)"
-      />
+    <Sheet open={open} onClose={handleClose} title="New event" scrollable>
+      <ClubFormField label="Title">
+        <TextField
+          accessibilityLabel="Title"
+          value={form.title}
+          onChangeText={(title) => setForm((current) => ({ ...current, title }))}
+          placeholder="What is it?"
+          maxLength={MAX_EVENT_TITLE_CHARACTERS}
+        />
+      </ClubFormField>
       <DateTimePicker
+        label="Starts"
         value={startAt}
         onChange={setStartAt}
         mode="datetime"
-        placeholder="Starts"
+        placeholder="Set start time"
       />
       <DateTimePicker
+        label="Ends"
         value={endAt}
         onChange={setEndAt}
         mode="datetime"
         minimumDate={startAt}
-        placeholder="Ends (optional)"
+        placeholder="Set end time (optional)"
       />
+      <ClubFormField label="Where" hint="Optional">
+        <TextField
+          accessibilityLabel="Where"
+          value={form.location}
+          onChangeText={(location) => setForm((current) => ({ ...current, location }))}
+          placeholder="Room or place"
+        />
+      </ClubFormField>
+      <ClubFormField label="Details" hint="Optional">
+        <TextField
+          accessibilityLabel="Details"
+          value={form.description}
+          onChangeText={(description) => setForm((current) => ({ ...current, description }))}
+          placeholder="What to know or bring"
+          maxLength={MAX_EVENT_DESCRIPTION_CHARACTERS}
+          multiline
+        />
+      </ClubFormField>
 
-      <Txt variant="overline" tone="muted">
-        Organizer
-      </Txt>
-      {canCreateGeneral ? (
-        <ChipGroup
-          values={["GENERAL"] as const}
-          selected={!form.clubId ? ["GENERAL"] : []}
-          labels={{ GENERAL: "School" }}
-          onToggle={() => setForm((current) => ({ ...current, clubId: "" }))}
-        />
-      ) : null}
-      {availableClubs.length > 0 && (
-        <ChipGroup
-          values={availableClubs.map((club: any) => club._id)}
-          selected={selectedClubId ? [selectedClubId] : []}
-          labels={Object.fromEntries(
-            availableClubs.map((club: any) => [club._id, club.name]),
-          )}
-          onToggle={(clubId) => setForm((current) => ({ ...current, clubId }))}
-        />
+      {defaultClubId ? null : (
+        <ClubFormField label="Organizer">
+          {canCreateGeneral ? (
+            <ChipGroup
+              values={["GENERAL"] as const}
+              selected={!form.clubId ? ["GENERAL"] : []}
+              labels={{ GENERAL: "School" }}
+              onToggle={() => setForm((current) => ({ ...current, clubId: "" }))}
+            />
+          ) : null}
+          {availableClubs.length > 0 ? (
+            <ChipGroup
+              values={availableClubs.map((club: any) => club._id)}
+              selected={selectedClubId ? [selectedClubId] : []}
+              labels={Object.fromEntries(
+                availableClubs.map((club: any) => [club._id, club.name]),
+              )}
+              onToggle={(clubId) => setForm((current) => ({ ...current, clubId }))}
+            />
+          ) : null}
+        </ClubFormField>
       )}
       <Button
-        title="Submit"
+        title={needsApproval ? "Send for approval" : "Create event"}
         onPress={() => void submitCreate()}
         loading={creating}
         disabled={creating || !form.title.trim() || !startAt}

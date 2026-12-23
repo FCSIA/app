@@ -16,7 +16,7 @@ import {
   type ListRenderItemInfo,
   type ViewToken,
 } from "@shopify/flash-list";
-import { ArrowDown, MessageCircle } from "lucide-react-native";
+import { ArrowDown } from "lucide-react-native";
 import { KeyboardChatScrollView } from "react-native-keyboard-controller";
 import type { SharedValue } from "react-native-reanimated";
 import { Empty, PressableScale, Skeleton, Txt } from "@/components/ui";
@@ -231,13 +231,8 @@ export function ChatTimeline({
           ListHeaderComponent={isLoadingOlder ? <OlderMessagesLoader /> : null}
           ListEmptyComponent={
             <Empty
-              icon={MessageCircle}
+              phoenix
               title="No messages yet"
-              body={
-                canPost === false
-                  ? "This channel is read-only."
-                  : "Start the conversation when you’re ready."
-              }
             />
           }
         />
@@ -255,12 +250,12 @@ export function ChatTimeline({
               position: "absolute",
               right: spacing.md,
               bottom: spacing.md,
-              minHeight: 42,
+              minHeight: 44,
               borderRadius: radii.pill,
               borderWidth: 1,
               borderColor: color("border"),
               backgroundColor: color("card"),
-              paddingHorizontal: spacing.md,
+              paddingHorizontal: spacing.lg,
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "center",
@@ -269,7 +264,7 @@ export function ChatTimeline({
           >
             <ArrowDown size={16} color={color("primary")} strokeWidth={2.4} />
             {unseenCount ? (
-              <Txt variant="label" tone="primary" style={{ fontWeight: "800" }}>
+              <Txt variant="label" tone="primary" style={{ fontWeight: "600" }}>
                 {unseenCount} new
               </Txt>
             ) : null}
@@ -301,14 +296,14 @@ const DateMarker = memo(function DateMarker({ label }: { label: string }) {
         maxWidth: 760,
         width: "100%",
         alignSelf: "center",
-        paddingHorizontal: spacing.sm,
+        paddingHorizontal: spacing.lg,
         flexDirection: "row",
         alignItems: "center",
         gap: spacing.sm,
       }}
     >
       <View style={{ height: 1, flex: 1, backgroundColor: color("border") }} />
-      <Txt variant="caption" tone="muted" style={{ fontWeight: "700" }}>
+      <Txt variant="caption" tone="muted" style={{ fontWeight: "600" }}>
         {label}
       </Txt>
       <View style={{ height: 1, flex: 1, backgroundColor: color("border") }} />
@@ -331,13 +326,13 @@ const ThreadDivider = memo(function ThreadDivider({
         maxWidth: 760,
         width: "100%",
         alignSelf: "center",
-        paddingHorizontal: spacing.sm,
+        paddingHorizontal: spacing.lg,
         flexDirection: "row",
         alignItems: "center",
         gap: spacing.sm,
       }}
     >
-      <Txt variant="label" tone="muted" style={{ fontWeight: "800" }}>
+      <Txt variant="label" tone="muted" style={{ fontWeight: "600" }}>
         {hasMore ? "Latest " : ""}
         {count}
         {hasMore ? "+" : ""} {count === 1 ? "reply" : "replies"}

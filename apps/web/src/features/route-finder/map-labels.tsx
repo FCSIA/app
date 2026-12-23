@@ -10,24 +10,8 @@
 
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import type { Floor } from "./building-data";
-import { FLOOR_MAPS } from "./floor-maps";
-import MAP_LABELS from "./map-labels.json";
-
-export type MapLabel = {
-  text: string;
-  x: number;
-  y: number;
-  size: number;
-  fit?: number;
-  lines?: string[];
-  bold?: boolean;
-  kind?: "place" | "minor";
-  narrow?: "hide";
-};
-
-export const mapLabelsFor = (floor: Floor) =>
-  ((MAP_LABELS as Record<string, MapLabel[]>)[floor] ?? []);
+import type { Floor } from "~/apps/shared/route-finder/building-data";
+import { FLOOR_MAPS, mapLabelsFor } from "~/apps/shared/route-finder/floor-maps";
 
 // A halo in the map's own floor colour keeps labels readable where they cross a line.
 const HALO =

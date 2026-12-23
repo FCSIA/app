@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import styles from "./snake-widget.module.css";
 import { SnakeBody } from "./SnakeBody";
 import { useClassLock, type ClassLock } from "./use-class-lock";
-import { createSnakeGame, snakeSnapshot, steerSnake, type Direction, type SnakeStatus } from "./snake-game";
+import { createSnakeGame, snakeSnapshot, steerSnake, type Direction, type SnakeStatus } from "~/apps/shared/snake/snake-game";
 
 type Mode = "small" | "medium" | "large" | "extra-large";
 type View = "setup" | "leaderboard" | "game";

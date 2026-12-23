@@ -1,16 +1,23 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Appearance } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { STORAGE_KEYS } from "./storage-keys";
 import { themes, hsl, type ThemeName, type ThemeTokens } from "@ia/design-tokens";
 
 type ThemeContextValue = {
   name: ThemeName;
+  /** Which side the theme is on, for the parts the phone draws itself. */
+  scheme: "light" | "dark";
   tokens: ThemeTokens;
   customTokens: ThemeTokens;
   setTheme: (name: ThemeName) => void;
   setCustomTokens: (tokens: ThemeTokens) => void;
   updateCustomToken: (key: keyof ThemeTokens, value: string) => void;
   color: (key: keyof ThemeTokens) => string;
+  /** Cards stand out by their fill. Only high contrast, where every fill is black, needs an outline. */
+  cardBorder: 0 | 1;
+  /** Light themes lift cards off a page that is nearly the same white. */
+  cardShadow: string | undefined;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -31,6 +38,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       if (parsed) setCustomTokensState(parsed);
     });
   }, []);
+
+  // Alerts, the keyboard and date pickers are drawn by the phone, so tell it
+  // which side the app's own theme is on or they turn unreadable.
+  const scheme = isLight(tokens.background) ? "light" : "dark";
+  useEffect(() => {
+    Appearance.setColorScheme(scheme);
+  }, [scheme]);
 
   function setTheme(next: ThemeName) {
     setName(next);
@@ -53,14 +67,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ThemeContextValue>(
     () => ({
       name,
+      scheme,
       tokens,
       customTokens,
       setTheme,
       setCustomTokens,
       updateCustomToken,
-      color: (key) => hsl(tokens[key])
+      color: (key) => hsl(tokens[key]),
+      cardBorder: name === "high-contrast" ? 1 : 0,
+      cardShadow: scheme === "light" ? "0px 2px 12px rgba(20, 30, 40, 0.08)" : undefined,
     }),
-    [customTokens, name, tokens]
+    [customTokens, name, scheme, tokens]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -70,6 +87,12 @@ export function useTheme() {
   const context = useContext(ThemeContext);
   if (!context) throw new Error("useTheme must be used within ThemeProvider.");
   return context;
+}
+
+/** Whether a "hue saturation% lightness%" token is a light color. */
+function isLight(token: string) {
+  const lightness = Number.parseFloat(token.trim().split(/\s+/)[2] ?? "0");
+  return lightness > 50;
 }
 
 function parseStoredTheme(stored: string | null) {

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import { Timeline } from "@/components/ui/timeline";
 import { volunteerTimeline } from "./volunteer-timeline";
-import { durationLabel, serviceDateLabel } from "./volunteer-format";
+import { durationLabel, serviceDateLabel } from "~/apps/shared/volunteer-format";
 import type { FunctionReturnType } from "convex/server";
 import type { Id } from "~/apps/convex/src/_generated/dataModel";
 import { api } from "~/apps/convex/src/_generated/api";

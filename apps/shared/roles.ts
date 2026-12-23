@@ -99,15 +99,10 @@ export const EVENT_MANAGER_ROLES = [
   "STUDENT_ADMIN",
 ] as const satisfies RoleSet;
 
-/**
- * Client only: who sees the "create general event" button. Narrower than
- * EVENT_MANAGER_ROLES, which also lets student admins (kept as is; deferred).
- */
-export const EVENT_GENERAL_CREATOR_ROLES = STAFF_ROLES;
-/** Client only, mobile: who sees "cancel" on any event. */
-export const EVENT_CANCEL_ANY_ROLES = STAFF_ROLES;
-/** Client only, web: who sees "cancel" on any event; mobile uses EVENT_CANCEL_ANY_ROLES. */
-export const EVENT_CANCEL_ANY_WEB_ROLES = ADMIN_ROLES;
+/** Client only: who can create a school event. The server accepts these from admins only. */
+export const EVENT_GENERAL_CREATOR_ROLES = ADMIN_ROLES;
+/** Client only: who sees "cancel" on any event. The server lets admins and the author cancel. */
+export const EVENT_CANCEL_ANY_ROLES = ADMIN_ROLES;
 
 export const FLEX_FRIDAY_CREATOR_ROLES = ["ADMIN", "SUPER_ADMIN", "STUDENT_ADMIN"] as const satisfies RoleSet;
 /** Create sessions and assign students to workshops. */

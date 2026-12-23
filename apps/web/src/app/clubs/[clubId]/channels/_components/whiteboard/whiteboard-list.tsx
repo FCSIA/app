@@ -43,7 +43,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { api } from '~/apps/convex/src/_generated/api';
 import type { Id } from '~/apps/convex/src/_generated/dataModel';
-import { cursorActiveSince } from './whiteboard-sync';
+import { cursorActiveSince } from '~/apps/shared/chat/whiteboard-sync';
 import {
   useWhiteboardActions,
   useWhiteboardRoute,

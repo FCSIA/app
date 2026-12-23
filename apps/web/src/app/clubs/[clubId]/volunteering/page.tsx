@@ -21,7 +21,7 @@ import {
   VolunteerLogTable,
   VolunteerMetrics,
 } from "@/components/clubs/volunteering/volunteer-ui";
-import { durationLabel } from "@/components/clubs/volunteering/volunteer-format";
+import { durationLabel } from "~/apps/shared/volunteer-format";
 
 function MyVolunteerHours({
   clubId,

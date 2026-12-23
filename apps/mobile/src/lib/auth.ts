@@ -1,4 +1,4 @@
-import { isStaff } from "~/apps/shared/roles";
+import { isStaff, isSuperAdmin } from "~/apps/shared/roles";
 import { useConvexAuth, useQuery } from "@/lib/convex-react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "~/apps/convex/src/_generated/api";
@@ -9,6 +9,11 @@ const EMPTY_ARGS = {};
 
 export function canAccessAdminWorkspace(user: AppUser | null | undefined) {
   return isStaff(user);
+}
+
+/** Feedback can be given to someone who isn't staff, so it is asked about on its own. */
+export function canReviewFeedback(user: AppUser | null | undefined) {
+  return isSuperAdmin(user) || user?.canReviewFeedback === true;
 }
 
 export function useLiveCurrentUser() {

@@ -1,7 +1,8 @@
 import type { BadgeColor } from "@/components/ui/badge";
 
 export function eventStatusLabel(status: string) {
-  return status.replace(/_/g, ' ');
+  const words = status.replace(/_/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export function eventStatusColor(status: string): BadgeColor {

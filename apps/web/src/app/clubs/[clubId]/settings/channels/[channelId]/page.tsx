@@ -46,7 +46,6 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { Elevated } from "@/lib/elevated";
@@ -132,7 +131,6 @@ function ChannelSettingsEditor({
   const savedWhiteboards = channel.whiteboardsEnabled !== false;
   const [whiteboards, setWhiteboards] = useState(savedWhiteboards);
   const [name, setName] = useState(channel.name);
-  const [description, setDescription] = useState(channel.description ?? "");
   const [roleIds, setRoleIds] = useState<string[]>(
     channel.accessPolicyVersion === 2 ? channel.accessRoleIds ?? [] : [],
   );
@@ -159,7 +157,6 @@ function ChannelSettingsEditor({
   const selectedUnitName = units.find((unit) => unit._id === unitId)?.name;
   const hasUnsavedChanges =
     name.trim() !== channel.name ||
-    (description.trim() || "") !== (channel.description ?? "") ||
     !hasSameIds(
       roleIds,
       channel.accessPolicyVersion === 2 ? channel.accessRoleIds ?? [] : [],
@@ -181,7 +178,6 @@ function ChannelSettingsEditor({
       await updateChannel({
         channelId: channel._id,
         name: name.trim(),
-        description: description.trim() || undefined,
         accessRoleIds: roleIds as Id<"clubRoles">[],
         accessUnitId: unitId,
         memberIds: memberIds as Id<"users">[],
@@ -217,15 +213,6 @@ function ChannelSettingsEditor({
                 id="channel-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="channel-description">Description</FieldLabel>
-              <Textarea
-                id="channel-description"
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                rows={3}
               />
             </Field>
           </FieldGroup>

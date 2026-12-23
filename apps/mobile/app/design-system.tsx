@@ -355,9 +355,9 @@ export default function DesignSystemScreen() {
               Accessibility notes
             </Txt>
             {disclosureOpen ? (
-              <ChevronUp size={16} color={color("mutedForeground")} />
+              <ChevronUp size={16} color={color("mutedForeground")} strokeWidth={1.75} />
             ) : (
-              <ChevronDown size={16} color={color("mutedForeground")} />
+              <ChevronDown size={16} color={color("mutedForeground")} strokeWidth={1.75} />
             )}
           </CollapsibleTrigger>
           <CollapsibleContent>

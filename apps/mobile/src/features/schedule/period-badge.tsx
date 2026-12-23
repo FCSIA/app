@@ -1,3 +1,4 @@
+import { Clock3, Utensils } from "lucide-react-native";
 import { View } from "react-native";
 import { Txt } from "@/components/ui";
 import { useTheme } from "@/lib/theme";
@@ -28,11 +29,24 @@ export function PeriodBadge({
         style={{
           color: emphasized ? color("primaryForeground") : color("secondaryForeground"),
           fontVariant: ["tabular-nums"],
-          fontWeight: "800",
+          fontWeight: "600",
         }}
       >
         {periodNumber}
       </Txt>
+    </View>
+  );
+}
+
+/** The mark at the start of a class row: its period, a fork for lunch, or a clock for anything else. */
+export function BlockMark({ periodNumber, isLunch, emphasized }: { periodNumber?: number | null; isLunch: boolean; emphasized?: boolean }) {
+  const { color } = useTheme();
+  const Icon = isLunch ? Utensils : Clock3;
+  return (
+    <View style={{ width: 28, alignItems: "center", justifyContent: "center" }}>
+      {!isLunch && typeof periodNumber === "number"
+        ? <PeriodBadge periodNumber={periodNumber} emphasized={emphasized} />
+        : <Icon size={18} color={color(emphasized ? "primary" : "mutedForeground")} strokeWidth={1.75} />}
     </View>
   );
 }

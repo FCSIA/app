@@ -5,6 +5,7 @@ import { UsersRound } from "lucide-react";
 
 import { useClubEntryHref } from "@/components/clubs/use-club-entry-href";
 import { ClubMark } from "@/components/media/club-mark";
+import { FullnessRing } from "@/components/clubs/fullness-ring";
 import type { ClubSummary } from "@/components/clubs/types";
 import { Badge } from "@/components/ui/badge";
 import { Card, type CardProps } from "@/components/ui/card";
@@ -60,7 +61,11 @@ export function ClubListRow({
           )}
           title="Members"
         >
-          <UsersRound className="size-3.5" />
+          {club.memberLimit != null ? (
+            <FullnessRing members={club._count?.members ?? 0} limit={club.memberLimit} />
+          ) : (
+            <UsersRound className="size-3.5" />
+          )}
           {club._count?.members ?? 0}
           {club.memberLimit != null ? ` / ${club.memberLimit}` : null}
         </span>

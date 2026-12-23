@@ -1,48 +1,85 @@
 import { errorMessage } from "@/lib/errors";
 import { useDeferredValue, useMemo, useState } from "react";
-import { displayName } from '~/apps/shared/user-name';
+import { isAdmin } from "~/apps/shared/roles";
 import { Alert, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useMutation, useQuery } from "@/lib/convex-react";
 import {
+  BellOff,
   CalendarPlus,
-  ChevronDown,
   ChevronRight,
   FolderOpen,
-  Search,
+  HandHeart,
   Settings2,
+  UserPlus,
   UsersRound,
-  type LucideIcon,
 } from "lucide-react-native";
 import { DataBoundary } from "@/components/data-boundary";
 import { AppDetailHeader, Screen } from "@/components/screen";
 import {
-  Avatar,
+  ClubAvatar,
   Button,
+  CompactSearchField,
   IconButton,
+  ListRow,
   PressableScale,
-  TextField,
+  RowGroup,
   Txt,
+  useToast,
 } from "@/components/ui";
+import { useMutedChannels } from "@/features/chat/channel-alerts";
+import { canOpenClubSettings } from "@/features/clubs/club-settings-access";
 import { CreateEventSheet } from "@/features/calendar/create-event-sheet";
 import { channelVisibilityIcon } from "@/features/clubs/channel-visibility";
+import { ClubAnnouncements } from "@/features/clubs/club-announcements";
+import { ClubLeaders } from "@/features/clubs/club-leaders";
+import { JoinCodeForm } from "@/features/clubs/join-code-form";
+import { useClubJoinLink } from "@/features/clubs/use-club-join-link";
+import { useCurrentUser } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { layout, rowInset, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
+import type { Id } from "~/apps/convex/src/_generated/dataModel";
+
+/** Fewer channels than this are quicker to read than to search. */
+const CHANNEL_SEARCH_THRESHOLD = 7;
 
 export default function ClubDetailScreen() {
-  const { clubId } = useLocalSearchParams<{ clubId: string }>();
+  const { clubId, joinCode, unitId, unitCode } = useLocalSearchParams<{
+    clubId: string;
+    joinCode?: string;
+    unitId?: string;
+    unitCode?: string;
+  }>();
   const club = useQuery(
     api.clubs.detail.get,
     clubId ? { clubId: clubId as any } : "skip",
   );
+  const navigation = useQuery(
+    api.clubs.detail.getWorkspaceNavigation,
+    club?.viewer?.canAccessWorkspace ? { clubId: clubId as Id<"clubs"> } : "skip",
+  );
+  const activity = useQuery(
+    api.clubs.detail.getWorkspaceActivity,
+    club?.viewer?.canAccessWorkspace ? { clubId: clubId as Id<"clubs"> } : "skip",
+  );
+  const unreadChannels = new Set<string>(
+    activity?.channels.filter((row) => row.hasUnreadMessages).map((row) => row.channelId),
+  );
+  const mutedChannels = useMutedChannels();
+  const user = useCurrentUser();
+  useClubJoinLink({
+    clubId: clubId as Id<"clubs">,
+    canAccessWorkspace: club ? !!club.viewer?.canAccessWorkspace : undefined,
+    joinCode,
+    unitId,
+    unitCode,
+  });
   const joinOpen = useMutation(api.clubs.invitations.joinOpenClub);
   const requestJoin = useMutation(api.clubs.invitations.requestToJoin);
-  const respondToJoinRequest = useMutation(
-    api.clubs.invitations.respondToJoinRequest,
-  );
   const [channelQuery, setChannelQuery] = useState("");
-  const [channelsExpanded, setChannelsExpanded] = useState(true);
+  const [joining, setJoining] = useState(false);
+  const { showToast } = useToast();
   const [showCreateEvent, setShowCreateEvent] = useState(false);
   const deferredChannelQuery = useDeferredValue(
     channelQuery.trim().toLocaleLowerCase(),
@@ -53,7 +90,7 @@ export default function ClubDetailScreen() {
     const channels = club?.channels ?? [];
     if (!deferredChannelQuery) return channels;
     return channels.filter((channel: any) =>
-      `${channel.name} ${channel.description ?? ""}`
+      channel.name
         .toLocaleLowerCase()
         .includes(deferredChannelQuery),
     );
@@ -66,16 +103,18 @@ export default function ClubDetailScreen() {
           title={club?.name ?? "Club"}
           subtitle={
             club
-              ? `${memberCount} ${memberCount === 1 ? "member" : "members"}`
-              : "Loading workspace…"
+              ? club.memberLimit != null
+                ? `${memberCount} of ${club.memberLimit} members`
+                : `${memberCount} ${memberCount === 1 ? "member" : "members"}`
+              : "Loading…"
           }
           leading={
             club ? (
-              <Avatar uri={club.logoUrl} name={club.name} size={30} />
+              <ClubAvatar uri={club.logoUrl} name={club.name} size={40} />
             ) : undefined
           }
           action={
-            club?.viewer?.canManageMembership ? (
+            canOpenClubSettings(club?.viewer) || club?.viewer.permissions.createEvents ? (
               <View
                 style={{
                   flexDirection: "row",
@@ -83,56 +122,64 @@ export default function ClubDetailScreen() {
                   gap: spacing.xs,
                 }}
               >
+                {club?.viewer.permissions.createEvents ? (
                 <IconButton
                   icon={CalendarPlus}
                   label="Create event"
-                  size="xs"
                   variant="ghost"
                   onPress={() => setShowCreateEvent(true)}
                 />
+                ) : null}
+                {canOpenClubSettings(club?.viewer) ? (
                 <IconButton
                   icon={Settings2}
                   label="Club settings"
-                  size="xs"
                   variant="ghost"
                   onPress={() =>
                     router.push(`/clubs/${clubId}/settings`)
                   }
                 />
+                ) : null}
               </View>
             ) : undefined
           }
         />
       }
       contentContainerStyle={{
-        paddingHorizontal: spacing.sm,
-        paddingTop: spacing.xs,
-        gap: spacing.sm,
+        paddingTop: spacing.lg,
+        gap: spacing.md,
       }}
     >
-      <DataBoundary data={club} emptyTitle="Club unavailable">
+      <DataBoundary data={club} missing="club">
         {(data) => {
           const hasPendingJoinRequest = !!data.viewer?.hasPendingJoinRequest;
           const canAccessWorkspace = !!data.viewer?.canAccessWorkspace;
+          const isFull = data.memberLimit != null && memberCount >= data.memberLimit;
 
           async function joinClub() {
+            setJoining(true);
             try {
               if (data.joinPolicy === "OPEN") {
                 const result = await joinOpen({ clubId: clubId as any });
                 if (result.kind === "memberLimitReached") {
                   Alert.alert(
                     "Club is full",
-                    "A member spot must open before you can join.",
+                    "Someone has to leave before you can join.",
                   );
+                } else {
+                  showToast({ title: `You’re in ${data.name}`, tone: "success" });
                 }
               } else {
                 await requestJoin({ clubId: clubId as any });
+                showToast({ title: "Request sent", body: "You’ll get a notification when it’s approved.", tone: "success" });
               }
             } catch (error) {
               Alert.alert(
-                "Could not join",
+                "You didn’t join the club",
                 errorMessage(error),
               );
+            } finally {
+              setJoining(false);
             }
           }
 
@@ -142,329 +189,117 @@ export default function ClubDetailScreen() {
                 width: "100%",
                 maxWidth: 720,
                 alignSelf: "center",
-                gap: spacing.sm,
+                gap: spacing.xl,
               }}
             >
               {!canAccessWorkspace ? (
-                <View style={{ gap: spacing.md }}>
+                <View style={{ gap: spacing.lg }}>
                   {(data.overview ?? data.description) ? (
-                    <Txt tone="muted">{data.overview ?? data.description}</Txt>
+                    <Txt>{data.overview ?? data.description}</Txt>
                   ) : null}
-                  <Button
-                    title={
-                      hasPendingJoinRequest
-                        ? "Request pending"
-                        : data.joinPolicy === "OPEN"
-                          ? "Join club"
-                          : "Request to join"
-                    }
-                    disabled={hasPendingJoinRequest}
-                    onPress={joinClub}
-                  />
+                  {data.joinPolicy === "OPEN" || data.joinPolicy === "REQUEST" ? (
+                    <Button
+                      title={
+                        isFull
+                          ? "Club is full"
+                          : hasPendingJoinRequest
+                            ? "Request pending"
+                            : data.joinPolicy === "OPEN"
+                              ? "Join club"
+                              : "Request to join"
+                      }
+                      disabled={isFull || hasPendingJoinRequest}
+                      loading={joining}
+                      onPress={joinClub}
+                    />
+                  ) : (
+                    <Txt>
+                      Invite only. Ask someone below to invite you.
+                    </Txt>
+                  )}
+                  {data.joinPolicy !== "OPEN" ? (
+                    <JoinCodeForm clubId={clubId as Id<"clubs">} disabled={isFull} />
+                  ) : null}
+                  <ClubLeaders sponsors={data.sponsors} leaders={data.leaders} />
                 </View>
+              ) : null}
+
+              {data.viewer?.canApproveJoinRequests && data.pendingJoinRequests?.length ? (
+                <RowGroup>
+                  <ListRow
+                    icon={UserPlus}
+                    title={data.pendingJoinRequests.length === 1 ? "1 person wants to join" : `${data.pendingJoinRequests.length} people want to join`}
+                    onPress={() => router.push(`/clubs/${clubId}/people?tab=requests` as Href)}
+                  />
+                </RowGroup>
               ) : null}
 
               {canAccessWorkspace ? (
                 <>
-                  <View
-                    style={{
-                      minHeight: 44,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: spacing.sm,
-                    }}
-                  >
-                    <View
-                      style={{
-                        minHeight: 44,
-                        flex: 1,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: spacing.sm,
-                        paddingHorizontal: spacing.md,
-                        borderRadius: radii.pill,
-                        backgroundColor: color("secondary"),
-                      }}
-                    >
-                      <Search
-                        size={18}
-                        color={color("mutedForeground")}
-                        strokeWidth={2}
+                  <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                    {[
+                      { title: "People", icon: UsersRound, path: "people" },
+                      { title: "Files", icon: FolderOpen, path: "shared" },
+                      ...(navigation?.club.volunteerTrackingEnabled &&
+                      (navigation.viewer.isMember || navigation.viewer.canReviewVolunteerHours)
+                        ? [{ title: "Volunteer", icon: HandHeart, path: "volunteering" }]
+                        : []),
+                    ].map(({ title, icon, path }) => (
+                      <Button
+                        key={path}
+                        title={title}
+                        icon={icon}
+                        size="sm"
+                        variant="secondary"
+                        inset={spacing.xs}
+                        style={{ flex: 1 }}
+                        onPress={() => router.push(`/clubs/${clubId}/${path}` as Href)}
                       />
-                      <TextField
-                        accessibilityLabel="Search club channels"
-                        value={channelQuery}
-                        onChangeText={setChannelQuery}
-                        placeholder="Search"
-                        returnKeyType="search"
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        style={{
-                          minWidth: 0,
-                          minHeight: 44,
-                          flex: 1,
-                          borderWidth: 0,
-                          backgroundColor: "transparent",
-                          paddingHorizontal: 0,
-                        }}
-                      />
-                    </View>
-                    <WorkspaceIconAction
-                      label="People"
-                      icon={UsersRound}
-                      onPress={() => router.push(`/clubs/${clubId}/people`)}
-                    />
-                    <WorkspaceIconAction
-                      label="Shared"
-                      icon={FolderOpen}
-                      onPress={() =>
-                        router.push(`/clubs/${clubId}/shared`)
-                      }
-                    />
+                    ))}
                   </View>
+                  {data.channels.length > CHANNEL_SEARCH_THRESHOLD ? (
+                    <CompactSearchField
+                      accessibilityLabel="Search club channels"
+                      placeholder="Search channels"
+                      value={channelQuery}
+                      onChangeText={setChannelQuery}
+                      onClear={() => setChannelQuery("")}
+                    />
+                  ) : null}
 
-                  <View
-                    style={{
-                      height: 1,
-                      marginHorizontal: -spacing.sm,
-                      backgroundColor: color("border"),
-                    }}
-                  />
-
-                  <View style={{ gap: spacing.xs }}>
-                    <PressableScale
-                      accessibilityLabel={
-                        channelsExpanded
-                          ? "Collapse text channels"
-                          : "Expand text channels"
-                      }
-                      accessibilityState={{ expanded: channelsExpanded }}
-                      haptic={false}
-                      hitSlop={2}
-                      onPress={() => setChannelsExpanded((current) => !current)}
-                      style={{
-                        minHeight: 40,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: spacing.xs,
-                      }}
-                    >
-                      {channelsExpanded ? (
-                        <ChevronDown
-                          size={14}
-                          color={color("mutedForeground")}
-                          strokeWidth={2}
-                        />
-                      ) : (
-                        <ChevronRight
-                          size={14}
-                          color={color("mutedForeground")}
-                          strokeWidth={2}
-                        />
-                      )}
-                      <Txt
-                        variant="label"
-                        tone="muted"
-                        style={{ fontWeight: "800", fontSize: 12 }}
-                      >
-                        Text channels
-                      </Txt>
-                      <Txt
-                        variant="caption"
-                        tone="muted"
-                        style={{ marginLeft: "auto", fontSize: 11 }}
-                      >
-                        {visibleChannels.length}
-                      </Txt>
-                    </PressableScale>
-                    {channelsExpanded ? (
-                      <>
-                        <View>
-                          {visibleChannels.map((channel: any) => {
-                            const ChannelIcon = channelVisibilityIcon(
-                              channel.visibility,
-                            );
-
-                            return (
-                              <PressableScale
-                                key={channel._id}
-                                accessibilityLabel={`Open ${channel.name} channel`}
-                                hitSlop={2}
-                                onPress={() =>
-                                  router.push(
-                                    `/clubs/${clubId}/channels/${channel._id}`,
-                                  )
-                                }
-                                style={{
-                                  minHeight: 44,
-                                  borderRadius: 8,
-                                  paddingHorizontal: spacing.sm,
-                                  flexDirection: "row",
-                                  alignItems: "center",
-                                  gap: spacing.sm,
-                                }}
-                              >
-                                <View
-                                  style={{
-                                    width: 24,
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                  }}
-                                >
-                                  <ChannelIcon
-                                    size={20}
-                                    color={color("mutedForeground")}
-                                    strokeWidth={2}
-                                  />
-                                </View>
-                                <View style={{ minWidth: 0, flex: 1 }}>
-                                  <Txt
-                                    tone="muted"
-                                    style={{
-                                      fontSize: 15,
-                                      lineHeight: 20,
-                                      fontWeight: "600",
-                                    }}
-                                    numberOfLines={1}
-                                  >
-                                    {channel.name}
-                                  </Txt>
-                                </View>
-                              </PressableScale>
-                            );
-                          })}
-                        </View>
-                        {!data.channels.length ? (
-                          <Txt variant="caption" tone="muted">
-                            No channels yet.
-                          </Txt>
-                        ) : !visibleChannels.length ? (
-                          <Txt variant="caption" tone="muted">
-                            No channels match “{channelQuery.trim()}”.
-                          </Txt>
-                        ) : null}
-                      </>
-                    ) : null}
-                  </View>
-                </>
-              ) : null}
-
-              {data.viewer?.canApproveJoinRequests &&
-              data.pendingJoinRequests?.length ? (
-                <View
-                  style={{
-                    gap: spacing.sm,
-                    borderRadius: radii.lg,
-                    backgroundColor: color("muted"),
-                    padding: spacing.md,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "baseline",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <Txt variant="section">Join requests</Txt>
-                    <Txt variant="caption" tone="muted">
-                      {data.pendingJoinRequests.length}
+                  {visibleChannels.length ? (
+                    <RowGroup title="Channels" inset={rowInset(20)}>
+                      {visibleChannels.map((channel: any) => {
+                        const ChannelIcon = channelVisibilityIcon(channel.visibility);
+                        const isMuted = mutedChannels.has(channel._id);
+                        const hasUnread = !isMuted && unreadChannels.has(channel._id);
+                        return (
+                          <PressableScale
+                            key={channel._id}
+                            accessibilityLabel={`Open ${channel.name} channel${hasUnread ? ", new messages" : ""}${isMuted ? ", muted" : ""}`}
+                            onPress={() => router.push(`/clubs/${clubId}/channels/${channel._id}`)}
+                            style={{ minHeight: layout.rowMinHeight, paddingHorizontal: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.md }}
+                          >
+                            <ChannelIcon size={20} color={color(hasUnread ? "primary" : "mutedForeground")} strokeWidth={1.75} />
+                            <Txt style={{ flex: 1, fontWeight: hasUnread ? "600" : "400" }} numberOfLines={1}>{channel.name}</Txt>
+                            {isMuted ? <BellOff size={16} color={color("mutedForeground")} strokeWidth={1.75} /> : null}
+                            {hasUnread ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color("primary") }} /> : null}
+                            <ChevronRight size={17} color={color("mutedForeground")} strokeWidth={1.75} />
+                          </PressableScale>
+                        );
+                      })}
+                    </RowGroup>
+                  ) : (
+                    <Txt>
+                      {data.channels.length ? `No channels match “${channelQuery.trim()}”.` : "No channels yet."}
                     </Txt>
-                  </View>
-                  {data.pendingJoinRequests.map(
-                    (request: any, index: number) => {
-                      const requesterName = displayName(request.requester) || "Community member";
-                      return (
-                        <View
-                          key={request._id}
-                          style={{
-                            gap: spacing.sm,
-                            paddingTop: spacing.sm,
-                            paddingBottom:
-                              index === data.pendingJoinRequests.length - 1
-                                ? 0
-                                : spacing.md,
-                            borderBottomWidth:
-                              index === data.pendingJoinRequests.length - 1
-                                ? 0
-                                : 1,
-                            borderBottomColor: color("border"),
-                          }}
-                        >
-                          <View
-                            style={{
-                              flexDirection: "row",
-                              alignItems: "center",
-                              gap: spacing.sm,
-                            }}
-                          >
-                            <Avatar
-                              uri={request.requester?.avatarUrl}
-                              name={requesterName}
-                              size={36}
-                            />
-                            <View style={{ flex: 1 }}>
-                              <Txt
-                                style={{ fontWeight: "700" }}
-                                numberOfLines={1}
-                              >
-                                {requesterName}
-                              </Txt>
-                            </View>
-                          </View>
-                          <View
-                            style={{ flexDirection: "row", gap: spacing.sm }}
-                          >
-                            <Button
-                              title="Approve"
-                              size="sm"
-                              style={{ flex: 1 }}
-                              onPress={() => {
-                                void respondToJoinRequest({
-                                  clubId: clubId as any,
-                                  requestId: request._id,
-                                  accept: true,
-                                })
-                                  .then((result) => {
-                                    if (result.kind === "memberLimitReached") {
-                                      Alert.alert(
-                                        "Club is full",
-                                        "A member spot must open before this request can be approved.",
-                                      );
-                                    }
-                                  })
-                                  .catch((error) =>
-                                    Alert.alert(
-                                      "Could not approve",
-                                      errorMessage(error),
-                                    ),
-                                  );
-                              }}
-                            />
-                            <Button
-                              title="Decline"
-                              size="sm"
-                              variant="ghost"
-                              style={{ flex: 1 }}
-                              onPress={() =>
-                                respondToJoinRequest({
-                                  clubId: clubId as any,
-                                  requestId: request._id,
-                                  accept: false,
-                                }).catch((error) =>
-                                  Alert.alert(
-                                    "Could not decline",
-                                    errorMessage(error),
-                                  ),
-                                )
-                              }
-                            />
-                          </View>
-                        </View>
-                      );
-                    },
                   )}
-                </View>
+                  <ClubAnnouncements
+                    clubId={clubId as Id<"clubs">}
+                    canPost={!!data.viewer?.permissions?.createAnnouncementDrafts}
+                    needsApproval={!isAdmin(user) && !data.sponsors?.some((sponsor: any) => sponsor.userId === user?._id)}
+                  />
+                </>
               ) : null}
 
               <CreateEventSheet
@@ -477,36 +312,5 @@ export default function ClubDetailScreen() {
         }}
       </DataBoundary>
     </Screen>
-  );
-}
-
-function WorkspaceIconAction({
-  label,
-  icon: Icon,
-  onPress,
-}: {
-  label: string;
-  icon: LucideIcon;
-  onPress: () => void;
-}) {
-  const { color } = useTheme();
-  return (
-    <PressableScale
-      accessibilityLabel={label}
-      haptic={false}
-      hitSlop={2}
-      onPress={onPress}
-      style={{
-        width: 44,
-        height: 44,
-        flexShrink: 0,
-        borderRadius: radii.pill,
-        backgroundColor: color("secondary"),
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Icon size={19} color={color("foreground")} strokeWidth={2} />
-    </PressableScale>
   );
 }

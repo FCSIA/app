@@ -6,12 +6,29 @@ import { AppShell } from '@/components/layout/AppShell';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, usePaginatedQuery } from '@/lib/convex-react';
 import { api } from '~/apps/convex/src/_generated/api';
-import type { Id } from '~/apps/convex/src/_generated/dataModel';
-import { formatDistanceToNow } from 'date-fns';
-import { Bell, BellDot, Inbox, SearchX, Settings } from 'lucide-react';
+import type { FunctionReturnType } from 'convex/server';
+import { format } from 'date-fns';
+import {
+  AtSign,
+  Bell,
+  ClipboardList,
+  Hash,
+  Inbox,
+  KeyRound,
+  Megaphone,
+  MessageSquareWarning,
+  Presentation,
+  Reply,
+  SearchX,
+  Settings,
+  Shield,
+  Ticket,
+  UserPlus,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { PageFrame } from '@/components/layout/page-frame';
 import { Button } from '@/components/ui/button';
-import { Badge, type BadgeColor } from '@/components/ui/badge';
 import {
   Empty,
   EmptyDescription,
@@ -20,30 +37,39 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { SearchInput } from '@/components/ui/search';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { NotificationSettingsPanel } from '@/components/notifications/notification-settings-panel';
-import { NOTIFICATION_CATEGORY_DETAILS } from '~/apps/shared/notifications';
+import {
+  INBOX_FILTER_LABELS,
+  INBOX_FILTERS,
+  inboxCategoryLabel,
+  inboxDays,
+  inboxText,
+  matchesInboxFilter,
+  type InboxEntry,
+  type InboxFilter,
+} from '~/apps/shared/notification-inbox';
 import { cn } from '@/lib/utils';
 import { Elevated } from '@/lib/elevated';
 import { dismissAcknowledgedWebNotifications } from '@/lib/push-notifications';
-import { CARD_SURFACE_FOREGROUND } from '@/lib/surface-classes';
 import type { NotificationCategory } from '~/apps/convex/src/validators';
 
-const CATEGORY_COLORS: Record<NotificationCategory, BadgeColor> = {
-  SCHOOL_ANNOUNCEMENT: 'blue',
-  CLUB_ANNOUNCEMENT: 'orange',
-  CLUB_JOIN_REQUEST: 'amber',
-  CLUB_CHANNEL_MESSAGE: 'teal',
-  CLUB_CHANNEL_MENTION: 'violet',
-  CLUB_CHANNEL_TAG_MENTION: 'purple',
-  CLUB_CHANNEL_THREAD: 'indigo',
-  EVENT: 'green',
-  FLEX_FRIDAY: 'pink',
-  CONTENT_MODERATED: 'red',
-  FEEDBACK: 'gray',
-  FRIEND_REQUEST: 'cyan',
-  FRIEND_SCHEDULE_CHANGE: 'orange',
-  ACCOUNT_SECURITY: 'red',
+const CATEGORY_ICONS: Record<NotificationCategory, LucideIcon> = {
+  SCHOOL_ANNOUNCEMENT: Megaphone,
+  CLUB_ANNOUNCEMENT: Megaphone,
+  CLUB_JOIN_REQUEST: UserPlus,
+  CLUB_CHANNEL_MESSAGE: Hash,
+  CLUB_CHANNEL_MENTION: AtSign,
+  CLUB_CHANNEL_TAG_MENTION: AtSign,
+  CLUB_CHANNEL_THREAD: Reply,
+  EVENT: Ticket,
+  FLEX_FRIDAY: Presentation,
+  CONTENT_MODERATED: Shield,
+  FEEDBACK: MessageSquareWarning,
+  FRIEND_REQUEST: UsersRound,
+  FRIEND_SCHEDULE_CHANGE: ClipboardList,
+  ACCOUNT_SECURITY: KeyRound,
 };
 
 function NotificationListSkeleton() {
@@ -69,10 +95,71 @@ function NotificationListSkeleton() {
   );
 }
 
+type Notification = FunctionReturnType<
+  typeof api.notifications.inbox.listPage
+>['page'][number];
+
+function NotificationRow({
+  entry,
+  isNew,
+  onOpen,
+}: {
+  entry: InboxEntry<Notification>;
+  isNew: boolean;
+  onOpen: () => void;
+}) {
+  const { item, count } = entry;
+  const { title, detail } = inboxText(item);
+  const Icon = CATEGORY_ICONS[item.category] ?? Bell;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-hover focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#6B97FF]"
+    >
+      <span
+        className={cn(
+          'flex size-9 shrink-0 items-center justify-center rounded-full bg-muted',
+          isNew ? 'text-primary-ink' : 'text-muted-foreground',
+        )}
+        title={inboxCategoryLabel(item.category)}
+      >
+        <Icon className="size-[18px]" aria-label={inboxCategoryLabel(item.category)} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
+          className={cn(
+            'line-clamp-2 text-sm leading-5 text-foreground',
+            isNew && 'font-semibold',
+          )}
+        >
+          {title}
+        </span>
+        {detail ? (
+          <span className="block truncate text-[13px] leading-5 text-muted-foreground">
+            {detail}
+          </span>
+        ) : null}
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-1 text-xs tabular-nums text-muted-foreground">
+        <time dateTime={item.createdAt}>
+          {format(new Date(item.createdAt), 'h:mm a')}
+        </time>
+        {isNew ? (
+          <span className="size-2 rounded-full bg-primary" role="img" aria-label="New" />
+        ) : count > 1 ? (
+          <span aria-label={`${count} times`}>{count}×</span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
 export default function NotificationsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<InboxFilter>('all');
   const activeTab =
     searchParams?.get('tab') === 'settings' ? 'settings' : 'inbox';
   const destinationHref = (tab: 'inbox' | 'settings') => {
@@ -131,32 +218,39 @@ export default function NotificationsPage() {
 
   const filteredNotifications = useMemo(
     () =>
-      filterBySearchQuery(notifications, deferredSearch, (notification) => [
-        notification.title,
-        notification.body,
-        notification.category,
-      ]),
-    [notifications, deferredSearch],
+      filterBySearchQuery(
+        notifications.filter((notification) =>
+          matchesInboxFilter(notification.category, filter),
+        ),
+        deferredSearch,
+        (notification) => [
+          notification.title,
+          notification.body,
+          inboxCategoryLabel(notification.category),
+        ],
+      ),
+    [notifications, deferredSearch, filter],
   );
 
-  function handleMarkRead(id: Id<'notificationDeliveries'>) {
-    void markRead({ ids: [id] });
+  const days = useMemo(() => inboxDays(filteredNotifications), [filteredNotifications]);
+
+  function openEntry(entry: InboxEntry<Notification>) {
+    setNewIds((current) => new Set([...current].filter((id) => !entry.ids.some((own) => own === id))));
+    if (!entry.isRead) void markRead({ ids: entry.ids });
+    router.push(entry.item.href);
   }
 
-  type Notification = (typeof notifications)[number];
-
-  function openNotification(notification: Notification) {
-    if (!notification.isRead) handleMarkRead(notification.id);
-    router.push(notification.href);
-  }
-
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
-  const hasUnread = unreadCount > 0;
   const hasQuery = deferredSearch.trim().length > 0;
   const unreadKey = notifications
     .filter((notification) => !notification.isRead)
     .map((notification) => notification.id)
     .join(',');
+  // Opening the inbox marks everything read, so remember what was new to keep its dot for this visit.
+  const [newIds, setNewIds] = useState<ReadonlySet<string>>(() => new Set());
+  const arrived = unreadKey
+    ? unreadKey.split(',').filter((id) => !newIds.has(id))
+    : [];
+  if (arrived.length) setNewIds(new Set([...newIds, ...arrived]));
 
   useEffect(() => {
     if (
@@ -209,7 +303,7 @@ export default function NotificationsPage() {
     );
     const acknowledgedDeliveryIds = new Set(
       [...pending.deliveryIds].filter((id) =>
-        readDeliveryIds.has(id as Id<'notificationDeliveries'>),
+        readDeliveryIds.has(id as Notification['id']),
       ),
     );
     if (acknowledgedDeliveryIds.size === 0) return;
@@ -249,26 +343,33 @@ export default function NotificationsPage() {
       }
     >
       <PageFrame className="pt-0">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
           {activeTab === 'inbox' ? (
             <section aria-label="Notification inbox">
-              <div
-                className={`rounded-2xl border border-border bg-card p-4 sm:p-5 ${CARD_SURFACE_FOREGROUND}`}
-              >
+              <div>
                 <section className="min-w-0">
-                  <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <ToggleGroup
+                      type="single"
+                      value={filter}
+                      onValueChange={(value) => {
+                        if (value) setFilter(value as InboxFilter);
+                      }}
+                      aria-label="Filter notifications"
+                      className="flex-wrap justify-start"
+                    >
+                      {INBOX_FILTERS.map((value) => (
+                        <ToggleGroupItem key={value} value={value}>
+                          {INBOX_FILTER_LABELS[value]}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
                     <SearchInput
                       value={search}
                       onValueChange={setSearch}
-                      placeholder="Search loaded notifications..."
-                      className="w-full"
-                      inputClassName="border-border bg-background text-foreground placeholder:text-muted-foreground"
+                      placeholder="Search notifications"
+                      className="w-full sm:w-64"
                     />
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {hasQuery
-                        ? `${filteredNotifications.length} of ${notifications.length} loaded`
-                        : `${hasUnread ? `${unreadCount} unread` : 'No unread items loaded'} · ${notifications.length} loaded`}
-                    </span>
                   </div>
 
                   {isLoading ? (
@@ -281,12 +382,14 @@ export default function NotificationsPage() {
                         </EmptyMedia>
                         <EmptyTitle>
                           {hasQuery
-                            ? 'No matches in loaded notifications'
-                            : "You're all caught up"}
+                            ? 'No matches'
+                            : filter === 'all'
+                              ? "You're all caught up"
+                              : `Nothing in ${INBOX_FILTER_LABELS[filter]}`}
                         </EmptyTitle>
                         <EmptyDescription>
                           {hasQuery
-                            ? notificationsStatus === 'Exhausted' ? 'Try a different title, message, or category.' : 'Load more to search older notifications.'
+                            ? notificationsStatus === 'Exhausted' ? 'Try a different title, message, or category.' : `Only the latest ${notifications.length} were searched. Load more to go further back.`
                             : 'New updates will appear here when they need attention.'}
                         </EmptyDescription>
                       </EmptyHeader>
@@ -301,85 +404,28 @@ export default function NotificationsPage() {
                       ) : null}
                     </Empty>
                   ) : (
-                    <Elevated offset={1} className="overflow-hidden rounded-xl">
-                      <ul className="divide-y divide-border/60">
-                        {filteredNotifications.map((n) => {
-                          const categoryDetails =
-                            NOTIFICATION_CATEGORY_DETAILS[n.category];
-                          const categoryColor =
-                            CATEGORY_COLORS[n.category] ?? 'gray';
-                          return (
-                            <li key={n.id}>
-                              <button
-                                type="button"
-                                onClick={() => openNotification(n)}
-                                className={cn(
-                                  'group flex w-full items-start gap-2.5 p-2.5 text-left transition-colors',
-                                  'hover:bg-hover focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#6B97FF]',
-                                  !n.isRead && 'bg-surface-4',
-                                )}
-                              >
-                                <span
-                                  className={cn(
-                                    'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors',
-                                    n.isRead
-                                      ? 'border-border bg-muted/25 text-muted-foreground'
-                                      : 'border-primary/20 bg-primary/10 text-primary-ink',
-                                  )}
-                                  aria-hidden
-                                >
-                                  {n.isRead ? (
-                                    <Bell className="size-4" />
-                                  ) : (
-                                    <BellDot className="size-4" />
-                                  )}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                  <span className="mb-1.5 flex flex-wrap items-center gap-2">
-                                    <Badge
-                                      variant="solid"
-                                      size="sm"
-                                      color={categoryColor}
-                                    >
-                                      {categoryDetails?.badgeLabel ?? 'Update'}
-                                    </Badge>
-                                    <span className="text-xs text-muted-foreground">
-                                      {formatDistanceToNow(
-                                        new Date(n.createdAt),
-                                        {
-                                          addSuffix: true,
-                                        },
-                                      )}
-                                    </span>
-                                    {!n.isRead ? (
-                                      <span
-                                        className="size-1.5 rounded-full bg-primary"
-                                        aria-label="Unread"
-                                      />
-                                    ) : null}
-                                  </span>
-                                  <span
-                                    className={cn(
-                                      'block text-[13px] font-medium leading-5',
-                                      n.isRead
-                                        ? 'text-muted-foreground'
-                                        : 'text-foreground',
-                                    )}
-                                  >
-                                    {n.title}
-                                  </span>
-                                  {n.body ? (
-                                    <span className="mt-0.5 block line-clamp-2 text-[11px] leading-[18px] text-muted-foreground">
-                                      {n.body}
-                                    </span>
-                                  ) : null}
-                                </span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </Elevated>
+                    <div className="space-y-6">
+                      {days.map((day) => (
+                        <section key={day.key} aria-label={day.label}>
+                          <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">
+                            {day.label}
+                          </h2>
+                          <Elevated offset={1} className="overflow-hidden rounded-xl">
+                            <ul className="divide-y divide-border/60">
+                              {day.entries.map((entry) => (
+                                <li key={entry.item.id}>
+                                  <NotificationRow
+                                    entry={entry}
+                                    isNew={entry.ids.some((id) => newIds.has(id))}
+                                    onOpen={() => openEntry(entry)}
+                                  />
+                                </li>
+                              ))}
+                            </ul>
+                          </Elevated>
+                        </section>
+                      ))}
+                    </div>
                   )}
 
                   {!isLoading && notificationsStatus !== 'Exhausted' ? (

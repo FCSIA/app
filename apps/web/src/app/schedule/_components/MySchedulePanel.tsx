@@ -132,7 +132,7 @@ export function MySchedulePanel() {
         </div>
       ) : null}
 
-      {day?.isSpecial ? (
+      {day?.isSpecial && day.blocks.length > 0 ? (
         <div className="flex items-center gap-2">
           <Badge color="orange" size="sm">Special day</Badge>
           <span className="text-sm text-muted-foreground">{day.name}</span>
@@ -168,7 +168,7 @@ export function MySchedulePanel() {
         <p role="status" className="py-4 text-sm text-muted-foreground">Loading school day…</p>
       )}
 
-      {day?.isSpecial && day.omittedPeriods.length > 0 ? (
+      {day?.isSpecial && day.blocks.length > 0 && day.omittedPeriods.length > 0 ? (
         <p className="text-sm text-muted-foreground">
           Not meeting: {day.omittedPeriods.map((period) => `Period ${period}`).join(", ")}
         </p>

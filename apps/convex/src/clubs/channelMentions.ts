@@ -1,8 +1,9 @@
 import { ConvexError } from "convex/values";
+import { MAX_MENTION_GROUP_MEMBERS } from "../../../shared/limits";
 import { portableMentionTokens } from "./channelMarkdown";
 
 const MAX_CHANNEL_MENTION_TOKENS = 20;
-export const MAX_CHANNEL_MENTION_RECIPIENTS = 50;
+export const MAX_CHANNEL_MENTION_RECIPIENTS = MAX_MENTION_GROUP_MEMBERS;
 export const MENTION_GROUP_TOO_LARGE_MESSAGE = `Mention groups can include at most ${MAX_CHANNEL_MENTION_RECIPIENTS} people`;
 
 /**

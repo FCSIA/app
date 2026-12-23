@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { View } from "react-native";
+import { router, type ErrorBoundaryProps } from "expo-router";
 import { Button, Txt } from "@/components/ui";
 import { useTheme } from "@/lib/theme";
 import { spacing } from "@/lib/tokens";
@@ -26,7 +27,12 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
   }
 }
 
-function ErrorFallback({ onRetry }: { onRetry: () => void }) {
+/** Contains a failure to the page it happened on, so the rest of the app keeps working. */
+export function ScreenErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return <ErrorFallback onRetry={() => void retry()} onHome={() => router.replace("/dashboard")} />;
+}
+
+function ErrorFallback({ onRetry, onHome }: { onRetry: () => void; onHome?: () => void }) {
   const { color } = useTheme();
   return (
     <View
@@ -39,11 +45,10 @@ function ErrorFallback({ onRetry }: { onRetry: () => void }) {
         backgroundColor: color("background"),
       }}
     >
-      <Txt variant="title" style={{ textAlign: "center" }}>Something went wrong</Txt>
-      <Txt tone="muted" style={{ maxWidth: 360, textAlign: "center" }}>
-        Try again. If the problem continues, close and reopen the app.
-      </Txt>
+      <Txt variant="title" style={{ textAlign: "center" }}>{onHome ? "This page didn’t load" : "Something went wrong"}</Txt>
+      {onHome ? null : <Txt style={{ maxWidth: 360, textAlign: "center" }}>If this keeps happening, close the app and open it again.</Txt>}
       <Button title="Try again" variant="secondary" onPress={onRetry} />
+      {onHome ? <Button title="Go to Home" variant="ghost" onPress={onHome} /> : null}
     </View>
   );
 }

@@ -51,3 +51,6 @@ export const BACKGROUND_COMPRESSION_TARGET_BYTES = MAX_USER_BACKGROUND_BYTES - 2
 
 /** Web clients ping at this interval; the server ages presence out against it. */
 export const PRESENCE_HEARTBEAT_INTERVAL_MS = 30_000;
+
+/** Most people one club mention can reach, so also the most in a mention group. */
+export const MAX_MENTION_GROUP_MEMBERS = 50;

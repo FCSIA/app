@@ -14,7 +14,10 @@ export function AnnouncementAudience({ announcement }: { announcement: Announcem
             {index > 0 ? <span aria-hidden="true" className="text-muted-foreground">·</span> : null}
             {part.kind === 'grades' ? (
               <Badge color="gray" size="md">
-                <GraduationCap aria-hidden="true" strokeWidth={1.5} />{part.shortLabel}
+                <span className="flex items-center gap-1">
+                  <GraduationCap aria-hidden="true" className="size-3 shrink-0" strokeWidth={1.5} />
+                  {part.shortLabel}
+                </span>
               </Badge>
             ) : <span className="min-w-0 break-words">{part.label}</span>}
           </span>

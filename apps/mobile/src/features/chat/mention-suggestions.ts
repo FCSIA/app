@@ -1,8 +1,8 @@
+import { RESERVED_MENTION_TOKENS } from "~/apps/shared/chat/mention-tokens";
 import { displayName, nameSearchValues } from '~/apps/shared/user-name';
 import type { ClubMentionContext } from "./types";
 import type { ChatMentionSuggestion } from "./mention-format";
 
-const RESERVED_MENTION_TOKENS = new Set(["all", "leaders", "sponsors"]);
 
 type MentionSource = {
   canMentionEveryone: ClubMentionContext["canMentionEveryone"];
@@ -25,7 +25,7 @@ export function buildChatMentionSuggestions(
             token: "all",
             label: "Everyone in this channel",
             displayText: "@all",
-            detail: "Everyone who can read this channel",
+            detail: "Everyone in this channel",
           },
         ]
       : []),
@@ -33,7 +33,7 @@ export function buildChatMentionSuggestions(
       token: "sponsors",
       label: "Club sponsors",
       displayText: "@sponsors",
-      detail: "Sponsors",
+      detail: "Club sponsors",
     },
   ];
   const groups = context.groups.map((group) => ({
@@ -48,7 +48,7 @@ export function buildChatMentionSuggestions(
       token: tag.slug,
       label: tag.name,
       displayText: `@${tag.name}`,
-      detail: "Mention group",
+      detail: "Group",
     }));
   const people = context.members.map((person) => {
     const name =
@@ -58,7 +58,6 @@ export function buildChatMentionSuggestions(
       label: name,
       searchNames: nameSearchValues(person),
       displayText: `@${name}`,
-      detail: "Club member",
     };
   });
 

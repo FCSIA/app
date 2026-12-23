@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 import {
   Linking,
   Pressable,
@@ -15,7 +15,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Image } from "expo-image";
-import { format } from "date-fns";
 import {
   Check,
   Clock3,
@@ -28,6 +27,8 @@ import { DeveloperBadge } from "@/components/ui/developer-badge";
 import { useTheme } from "@/lib/theme";
 import { tapLight, tapMedium } from "@/lib/haptics";
 import { radii, spacing } from "@/lib/tokens";
+import { useClock } from "@/lib/clock";
+import { safeRemoteAttachmentUrl } from "./chat-attachments";
 import {
   normalizeReactionSummaries,
 } from "./quick-reactions";
@@ -74,6 +75,11 @@ function partitionAttachments(attachments: ChatAttachment[] = []) {
   return { imageAttachments, fileAttachments };
 }
 
+function openAttachmentUrl(fileUrl: string) {
+  const url = safeRemoteAttachmentUrl(fileUrl);
+  if (url) Linking.openURL(url).catch(() => {});
+}
+
 export const ChatMessageRow = memo(function ChatMessageRow({
   message,
   groupedWithPrevious,
@@ -87,7 +93,10 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   onVotePoll,
   onOpenAttachment,
 }: MessageRowProps) {
-  const { color } = useTheme();
+  const clock = useClock();
+  const { color, cardBorder } = useTheme();
+  // NativeWind drops function styles, so the pressed look is tracked here.
+  const [pressed, setPressed] = useState(false);
   const authorName = chatAuthorName(message);
   const { imageAttachments, fileAttachments } = partitionAttachments(
     message.attachments,
@@ -210,7 +219,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               <MessageCircle
                 size={20}
                 color={color("primaryForeground")}
-                strokeWidth={2.2}
+                strokeWidth={1.75}
               />
             </Animated.View>
           </View>
@@ -226,15 +235,17 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             accessible={false}
             delayLongPress={280}
             onLongPress={openContextMenu}
-            style={({ pressed }) => ({
+            onPressIn={() => setPressed(true)}
+            onPressOut={() => setPressed(false)}
+            style={{
               width: "100%",
               backgroundColor: message.isPinned
-                ? color("secondary")
+                ? color("card")
                 : pressed
                   ? color("muted")
                   : "transparent",
               opacity: isSending ? 0.7 : 1,
-            })}
+            }}
           >
             <View
               style={{
@@ -244,9 +255,9 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                 flexDirection: "row",
                 alignItems: "flex-start",
                 gap: spacing.sm,
-                paddingLeft: message.isPinned ? 2 : spacing.sm,
-                paddingRight: spacing.sm,
-                paddingTop: groupedWithPrevious ? 0 : spacing.xs,
+                paddingLeft: message.isPinned ? spacing.lg - 3 : spacing.lg,
+                paddingRight: spacing.lg,
+                paddingTop: groupedWithPrevious ? 0 : spacing.sm,
                 paddingBottom:
                   message.replyCount && showReplyPreview
                     ? 2
@@ -261,16 +272,16 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             >
               <View
                 style={{
-                  width: 32,
+                  width: 36,
                   flexShrink: 0,
                   alignItems: "center",
                 }}
               >
                 {groupedWithPrevious ? null : (
                   <Avatar
-                    uri={message.author?.avatarUrl}
+                    person={message.author}
                     name={authorName}
-                    size={30}
+                    size={36}
                   />
                 )}
               </View>
@@ -288,7 +299,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                     <Txt
                       variant="label"
                       numberOfLines={1}
-                      style={{ minWidth: 0, flexShrink: 1, fontWeight: "800" }}
+                      style={{ minWidth: 0, flexShrink: 1, fontWeight: "600" }}
                     >
                       {authorName}
                     </Txt>
@@ -298,7 +309,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                       tone="muted"
                       style={{ flexShrink: 0 }}
                     >
-                      {format(new Date(message.createdAt), "h:mm a")}
+                      {clock.time(message.createdAt)}
                     </Txt>
                     {message.isPinned ? (
                       <Pin
@@ -308,7 +319,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                       />
                     ) : null}
                     {isSending ? (
-                      <Clock3 size={12} color={color("mutedForeground")} />
+                      <Clock3 size={12} color={color("mutedForeground")} strokeWidth={1.75} />
                     ) : null}
                   </View>
                 ) : null}
@@ -348,7 +359,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                             onPress={() =>
                               onOpenAttachment
                                 ? onOpenAttachment(attachment)
-                                : void Linking.openURL(attachment.fileUrl)
+                                : openAttachmentUrl(attachment.fileUrl)
                             }
                             style={{
                               width:
@@ -382,7 +393,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                         onPress={() =>
                           onOpenAttachment
                             ? onOpenAttachment(attachment)
-                            : void Linking.openURL(attachment.fileUrl)
+                            : openAttachmentUrl(attachment.fileUrl)
                         }
                       />
                     ))}
@@ -402,7 +413,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                       gap: spacing.sm,
                     }}
                   >
-                    <Txt style={{ fontWeight: "800" }}>
+                    <Txt style={{ fontWeight: "600" }}>
                       {message.poll.question}
                     </Txt>
                     {message.poll.options.map((option) => {
@@ -428,7 +439,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                             minHeight: 44,
                             overflow: "hidden",
                             borderRadius: radii.md,
-                            borderWidth: 1,
+                            borderWidth: option.votedByCurrentUser ? 1.5 : cardBorder,
                             borderColor: option.votedByCurrentUser
                               ? color("primary")
                               : color("border"),
@@ -547,7 +558,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                                   ? "primary"
                                   : "muted"
                               }
-                              style={{ fontWeight: "800" }}
+                              style={{ fontWeight: "600" }}
                             >
                               {reaction.count}
                               {reaction.countIsCapped ? "+" : ""}
@@ -578,11 +589,11 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                       paddingTop: spacing.xs,
                     }}
                   >
-                    <MessageCircle size={16} color={color("primary")} />
+                    <MessageCircle size={16} color={color("primary")} strokeWidth={1.75} />
                     <Txt
                       variant="label"
                       tone="primary"
-                      style={{ fontWeight: "800" }}
+                      style={{ fontWeight: "600" }}
                     >
                       {!replyCountIsExact
                         ? "Thread"
@@ -638,7 +649,7 @@ function FileAttachment({
         gap: spacing.sm,
       }}
     >
-      <FileText size={18} color={color("mutedForeground")} />
+      <FileText size={18} color={color("mutedForeground")} strokeWidth={1.75} />
       <View style={{ minWidth: 0, flex: 1 }}>
         <Txt variant="label" numberOfLines={1}>
           {attachment.fileName}

@@ -141,7 +141,20 @@ configuration is unaffected.
 
 ## Navigation
 
-- Bottom tabs: Home, Calendar, Posts, Clubs, Classes, More.
+- The phone's own tab bar (`NativeTabs`) holds Home, Schedule (Calendar for
+  staff), Clubs, News and More. More lists every other page in groups: My day,
+  Clubs & friends, School, More and, for staff, Admin. It also has search and
+  the profile.
+- Pages outside the tabs stack on top with a back button and swipe-back. Open
+  them through `openPage` (`src/lib/open-page.ts`), which switches tabs when the
+  page is a tab.
+- Lists use `RowGroup` and `ListRow`: one rounded card with thin lines between
+  the rows.
+- Search covers pages, people, clubs, channels, announcements, events and courses.
+- Home is split into side-by-side pages (`SwipePages`): Today, Updates, and
+  Clubs & Flex for students; Today and Updates for staff.
+- The Today page follows the school clock (`useMinute`, `useSchoolDays`): minutes
+  left in the current class, then the next school day once classes are over.
 - Dashboard includes the same practical student widgets as web: schedule,
   quick actions, unread announcements, clubs, upcoming events, calendar,
   Flex Friday, and fun fact, with saved widget layout.
@@ -149,18 +162,41 @@ configuration is unaffected.
 - Clubs include discovery, join/request states, club detail, member people
   tools, tags, and channel message surfaces with replies, reactions, pins,
   polls, edit/delete, and reports where the current user's role allows them.
-- Classes includes schedule viewing, visibility, edit/save, friend search,
-  friend requests, and shared friend schedule access.
-- More links to Inbox, Courses, Events, Flex Friday, Flex Pass, Wrapped,
-  Profile, Theme, and the design-system gallery.
+- Channels also have whiteboards, typing indicators, pinned messages, shared
+  files, and per-channel alerts and mute in the channel details sheet.
+- Clubs include volunteer hours, join codes, and announcements with sponsor review.
+- Club settings (`app/clubs/[clubId]/settings`) cover details, channels, roles,
+  people, invites and join requests for members whose role allows them.
+- Admin follows the website's roles. Staff get People, School day, Flex Friday,
+  Events, Moderation, Wrapped and the audit log. Super admins also get Analytics
+  and Roster (CSV add, update, administrators, export). Feedback reviewers get
+  the Feedback inbox even when they aren't staff.
+- Appearance includes the theme, custom colors and the 24-hour clock (`useClock`).
+- Schedule includes viewing, visibility, edit/save, friend search, requests,
+  groups, invite links, and shared friend schedules.
+- Route Finder, Snake, Feedback, and Wrapped are in More.
+- A page that fails to load shows its own retry screen (`ScreenErrorBoundary`);
+  unknown links show `app/+not-found.tsx`.
 - Courses include catalog search, pathway/grade/department filters, and course
   detail pages.
 - Calendar includes school, district, club, Flex Friday, and personal entries;
   students can create and remove their own personal entries.
 - Events include search, event detail/reporting, and role-gated creation or
   cancellation where the web app allows it.
-- Profile includes avatar upload/removal, password change, account support
-  guidance, and logout.
+- Profile includes avatar upload/removal, password change, blocked people, an
+  account deletion request, feedback and logout. It links to the privacy policy
+  when `EXPO_PUBLIC_PRIVACY_POLICY_URL` is set.
+- Pressing and holding a chat message can report it or block its author
+  (`api.users.safety`). Blocking hides that student's messages in this app and
+  stops friend requests both ways. Staff can't be blocked.
+
+## Files from a local backend
+
+A local Convex backend writes `127.0.0.1` in its file links, which on a phone is
+the phone itself. `src/lib/convex.ts` points those links at `EXPO_PUBLIC_CONVEX_URL`
+as messages arrive, so photos and uploads work on a real device. Attachments
+still require `https`, except files served by that configured local backend.
+Builds that use a hosted backend are unaffected.
 
 ## Push Notifications
 

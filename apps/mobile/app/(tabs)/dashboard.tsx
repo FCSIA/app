@@ -1,543 +1,238 @@
-import { sentenceCaseEnum } from "~/apps/shared/labels";
-import { isUpcomingCalendarEntry } from "~/apps/shared/calendar-date";
-import { clockMinutes, formatClockTime } from "~/apps/shared/school-time";
-import { greetingName } from "~/apps/shared/user-name";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
-import { useQuery } from "@/lib/convex-react";
-import { format, differenceInMinutes } from "date-fns";
-import { CheckCircle2, Clock, RefreshCw, SlidersHorizontal, Timer } from "lucide-react-native";
-import { pickDailySchoolMessage, pickNavigationLoadingFact } from "@ia/fun-facts";
-import { AppHeader } from "@/components/app-header";
-import { OfflineBanner } from "@/components/offline-banner";
-import { Screen } from "@/components/screen";
-import {
-  Badge,
-  Card,
-  IconButton,
-  Progress,
-  ScreenLoader,
-  LoadingFact,
-  Section,
-  Txt,
-} from "@/components/ui";
-import { shortDate } from "@/lib/format";
-import {
-  DEFAULT_HOME_WIDGETS,
-  homeLayoutsEqual,
-  resolveHomeLayout,
-  type HomeWidgetId,
-} from "@/features/dashboard/home-layout";
-import {
-  AnnouncementsWidget,
-  ComingUpWidget,
-  HomeEmpty,
-  HomeRow,
-  HomeSkeleton,
-  HomeSurface,
-  SectionLink,
-} from "@/features/dashboard/home-ui";
-import {
-  getDashboardDayContext,
-  getDashboardSchoolDay,
-  isCurrentBlock,
-  mergePinnedAnnouncements,
-  resolvedBlockTitle,
-  resolvedDayBlocks,
-  resolveSchoolDayStatus,
-  type ScheduleDay,
-  type SchoolDayLabel,
-} from "@/features/dashboard/schedule-day";
-import { PeriodBadge } from "@/features/schedule/period-badge";
-import { useCurrentUser, useLiveCurrentUser, type AppUser } from "@/lib/auth";
-import { getAppPersona } from "@/lib/persona";
-import { useOfflineValue } from "@/lib/offline-cache";
-import {
-  currentDashboardInputs,
-  operationalDashboardQueries,
-  studentDashboardQueries,
-  type DashboardInputs,
-  type SharedDashboardQueries,
-} from "@/lib/tab-queries";
-import { useTheme } from "@/lib/theme";
-import { spacing } from "@/lib/tokens";
-import { useAnnouncementFeedClock } from "@/features/announcements/use-announcement-feed-clock";
-import { api } from "~/apps/convex/src/_generated/api";
+import { Bell, RefreshCw, Search } from "lucide-react-native";
+import { format, startOfDay } from "date-fns";
 import type { FunctionReturnType } from "convex/server";
+import { pickNavigationLoadingFact } from "@ia/fun-facts";
+import { AppHeader } from "@/components/app-header";
+import { Screen } from "@/components/screen";
+import { Avatar, ClubAvatar, Empty, IconButton, LoadingFact, PressableScale, RowGroup, ScreenLoader, Section } from "@/components/ui";
+import { useAnnouncementFeedClock } from "@/features/announcements/use-announcement-feed-clock";
+import { flexSummary, nextFriday } from "@/features/dashboard/flex-summary";
+import { resolveHomeLayout, type HomeWidgetId } from "@/features/dashboard/home-layout";
+import { AnnouncementsWidget, ComingUpWidget, DateMark, HomeRow, HomeSkeleton, HomeSurface, SectionLink } from "@/features/dashboard/home-ui";
+import { NeedsYouWidget, useNeedsYou } from "@/features/dashboard/needs-you";
+import { mergePinnedAnnouncements } from "@/features/dashboard/schedule-day";
+import { SchoolDayCard } from "@/features/dashboard/school-day-card";
+import { Shortcuts } from "@/features/dashboard/shortcuts";
+import { useSchoolDays } from "@/features/dashboard/use-school-days";
+import { fridayAudience } from "@/features/flex-friday/friday-audience";
+import { NOTIFICATION_INSET, NotificationRow, useNotificationClubs } from "@/features/notifications/notification-row";
+import { OnboardingCard } from "@/features/onboarding/onboarding";
+import { useCurrentUser, useLiveCurrentUser, type AppUser } from "@/lib/auth";
+import { useMutation, useQuery } from "@/lib/convex-react";
+import { openAppHref } from "@/lib/deep-links";
+import { getAppPersona } from "@/lib/persona";
+import { currentDashboardInputs, homeQueries, studentFlexQueries } from "@/lib/tab-queries";
+import { useTheme } from "@/lib/theme";
+import { radii, rowInset, spacing } from "@/lib/tokens";
+import { useMinute } from "@/lib/use-minute";
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh";
+import { api } from "~/apps/convex/src/_generated/api";
+import { isUpcomingCalendarEntry } from "~/apps/shared/calendar-date";
+import { homeInboxEntries } from "~/apps/shared/notification-inbox";
+import { formatClockTime } from "~/apps/shared/school-time";
 
-export default function DashboardScreen() {
+export default function HomeScreen() {
   const cachedUser = useCurrentUser();
   const liveUser = useLiveCurrentUser();
   const user = liveUser === undefined ? cachedUser : liveUser;
-  const persona = getAppPersona(user);
-
-  if (persona === "unknown") {
-    return <ScreenLoader />;
-  }
-
-  if (persona === "student") {
-    return <StudentDashboardScreen user={user!} />;
-  }
-
-  return <OperationalDashboardScreen user={user!} />;
+  if (getAppPersona(user) === "unknown") return <ScreenLoader />;
+  return <Home user={user!} />;
 }
 
-/** The query arguments the dashboard holds for the life of the screen. */
-function useDashboardInputs(): DashboardInputs {
+/**
+ * Where the day stands and the pages people reach for, then what wants their
+ * attention: things to answer, what came in, their clubs, the news and what is
+ * ahead. A section with nothing in it is left out. The full class list lives in
+ * the Schedule tab.
+ */
+function Home({ user }: { user: AppUser }) {
+  const now = useMinute();
+  const days = useSchoolDays(now);
+  const refreshControl = usePullToRefresh();
+  const isStudent = getAppPersona(user) === "student";
   const announcementNow = useAnnouncementFeedClock();
-  const [upcomingWindow] = useState(() => currentDashboardInputs().upcomingWindow);
-  return { announcementNow, upcomingWindow, at: new Date() };
-}
+  const dayStart = startOfDay(now).getTime();
+  const upcomingWindow = useMemo(() => currentDashboardInputs(new Date(dayStart)).upcomingWindow, [dayStart]);
+  const queries = homeQueries({ announcementNow, upcomingWindow, at: now });
 
-/** The widgets both dashboards show: the school day, announcements and what is coming up. */
-function useSharedDashboardData(queries: SharedDashboardQueries, inputs: DashboardInputs) {
-  const day = useQuery(queries.schoolDay.query, queries.schoolDay.args);
+  const needsYou = useNeedsYou();
+  const inbox = useQuery(queries.inbox.query, queries.inbox.args);
   const unread = useQuery(queries.unreadAnnouncements.query, queries.unreadAnnouncements.args);
-  const pinned = useQuery(queries.pinnedAnnouncements.query, queries.pinnedAnnouncements.args) ?? [];
+  const pinned = useQuery(queries.pinnedAnnouncements.query, queries.pinnedAnnouncements.args);
   const upcoming = useQuery(queries.upcomingEvents.query, queries.upcomingEvents.args);
-  const startedBefore = useMemo(() => Date.now(), []);
-  const calendarEntries = useMemo(
-    () => upcoming?.filter((entry) => isUpcomingCalendarEntry(entry, inputs.upcomingWindow, startedBefore)),
-    [upcoming, startedBefore, inputs.upcomingWindow],
-  );
-  return {
-    day,
-    announcementCards: mergePinnedAnnouncements(unread, pinned),
-    calendarEntries,
-  };
-}
-
-function OperationalDashboardScreen({ user }: { user: AppUser }) {
-  const inputs = useDashboardInputs();
-  const queries = operationalDashboardQueries(inputs);
-  const schoolDay = getDashboardSchoolDay(queries.schoolDay.args.dateKey);
-  const { day, announcementCards, calendarEntries } = useSharedDashboardData(queries, inputs);
+  const myClubs = useQuery(queries.myClubs.query, queries.myClubs.args);
   const flexFridays = useQuery(queries.flexFridays.query, queries.flexFridays.args);
-  const nextFlexFriday = resolveNextFlexFriday(flexFridays ?? []);
+
+  const loading = [needsYou, inbox, unread, myClubs].some((data) => data === undefined);
+  const newEntries = homeInboxEntries(inbox ?? [], needsYou?.items.map((item) => item.href));
+  const announcements = unread ? mergePinnedAnnouncements(unread, pinned ?? []) : undefined;
+  const friday = nextFriday(flexFridays ?? []);
+  const layout = resolveHomeLayout(user.dashboardLayout);
+  const showsFlex = !!friday && layout.includes("flex-friday");
+  // Flex Friday has its own section, so it is not listed again under what is coming up.
+  const entries = upcoming?.filter((entry) =>
+    isUpcomingCalendarEntry(entry, upcomingWindow, now.getTime()) && !(showsFlex && entry.source === "FLEX_FRIDAY"));
+
+  const widgets: Record<HomeWidgetId, React.ReactNode> = {
+    "my-clubs": <ClubsWidget key="my-clubs" clubs={myClubs?.clubs} isStudent={isStudent} />,
+    announcements: <AnnouncementsWidget key="announcements" cards={announcements} />,
+    "flex-friday": friday ? (
+      isStudent ? <StudentFlex key="flex-friday" user={user} friday={friday} /> : <StaffFlex key="flex-friday" friday={friday} />
+    ) : null,
+    calendar: <ComingUpWidget key="calendar" entries={entries} />,
+    "fun-fact": <FunFact key="fun-fact" />,
+  };
+  const caughtUp = !needsYou?.items.length && !newEntries.length && !announcements?.length && !entries?.length && !friday && !myClubs?.clubs.some((club) => club.unreadChannels);
 
   return (
-    <Screen
-      header={<AppHeader title={greetingName(user) ? `Hi, ${greetingName(user)}` : "Home"} />}
-      contentContainerStyle={{ gap: spacing.xl }}
-    >
-      {day === undefined ? (
-        <Section title="School day"><HomeSkeleton /></Section>
+    <Screen header={<HomeHeader user={user} now={now} />} refreshControl={refreshControl} contentContainerStyle={{ gap: spacing.xl }}>
+      {loading ? (
+        <HomeSkeleton />
       ) : (
         <>
-          <WelcomeWidget user={user} day={day} schoolDay={schoolDay} />
-          <DayProgressWidget day={day} schoolDay={schoolDay} />
+          <SchoolDayCard user={user} days={days} onPress={() => router.navigate("/calendar?view=schedule")} />
+          {isStudent ? <Shortcuts /> : null}
+          <OnboardingCard />
+          <NeedsYouWidget />
+          <NewWidget entries={newEntries} />
+          {caughtUp ? <Empty phoenix title="You’re all caught up" /> : null}
+          {layout.map((id) => widgets[id])}
         </>
       )}
-
-      <AnnouncementsWidget cards={announcementCards} />
-      <ComingUpWidget entries={calendarEntries} />
-
-      <Section
-        title="Flex Friday"
-        action={<SectionLink label="Open Flex" onPress={() => router.push("/flex-friday")} />}
-      >
-        {flexFridays === undefined ? (
-          <HomeSkeleton />
-        ) : (
-          <HomeSurface>
-            {nextFlexFriday ? (
-              <HomeRow
-                title={shortDate(nextFlexFriday.date)}
-                subtitle={[
-                  sentenceCaseEnum(nextFlexFriday.type),
-                  `${nextFlexFriday._count?.sessions ?? 0} session${(nextFlexFriday._count?.sessions ?? 0) === 1 ? "" : "s"}`,
-                ].join(" · ")}
-                onPress={() => router.push("/flex-friday")}
-              />
-            ) : (
-              <HomeEmpty text="No Flex Friday scheduled." />
-            )}
-          </HomeSurface>
-        )}
-      </Section>
     </Screen>
   );
 }
 
-function StudentDashboardScreen({ user }: { user: AppUser }) {
-  const inputs = useDashboardInputs();
-  const queries = studentDashboardQueries(inputs);
-  const schoolDay = getDashboardSchoolDay(queries.schoolDay.args.dateKey);
-  const { day: liveDay, announcementCards, calendarEntries } = useSharedDashboardData(queries, inputs);
-  const myClubs = useQuery(queries.myClubs.query, queries.myClubs.args);
-  const flexCredits = useQuery(queries.flexCredits.query, queries.flexCredits.args);
-  const registrations = useQuery(queries.registrations.query, queries.registrations.args);
-  const schedule = useOfflineValue("dashboard-school-day", liveDay);
-  const [funFact, setFunFact] = useState(pickNavigationLoadingFact);
-  const [layout, setLayout] = useState<HomeWidgetId[]>([...DEFAULT_HOME_WIDGETS]);
-
-  useEffect(() => {
-    const resolved = resolveHomeLayout(user.dashboardLayout);
-    setLayout((current) =>
-      homeLayoutsEqual(current, resolved) ? current : resolved,
-    );
-  }, [user?.dashboardLayout]);
-
-  function renderWidget(id: HomeWidgetId) {
-    if (id === "schedule") {
-      return (
-        <Section
-          key={id}
-          title={schedule.value || schoolDay.isToday ? "Today" : schoolDay.label}
-          action={<SectionLink label="View week" onPress={() => router.push("/calendar")} />}
-        >
-          {schedule.isOffline && schedule.value === undefined ? (
-            <HomeSurface><HomeEmpty text="Reconnect to load your schedule." /></HomeSurface>
-          ) : schedule.value === undefined ? (
-            <HomeSkeleton />
-          ) : schedule.value === null ? (
-            <HomeSurface><HomeEmpty text="No schedule saved." /></HomeSurface>
-          ) : (
-            <ScheduleSummary day={schedule.value} />
-          )}
-        </Section>
-      );
-    }
-
-    if (id === "announcements") return <AnnouncementsWidget key={id} cards={announcementCards} />;
-
-    if (id === "calendar") return <ComingUpWidget key={id} entries={calendarEntries} />;
-
-    if (id === "flex") {
-      const summary = flexCredits === undefined || registrations === undefined
-        ? undefined
-        : { credits: flexCredits?.earned ?? 0, registrations: registrations.length };
-      return (
-        <Section
-          key={id}
-          title="Flex Friday"
-          action={<SectionLink label="Open Flex" onPress={() => router.push("/flex-friday")} />}
-        >
-          {summary === undefined ? (
-            <HomeSkeleton />
-          ) : (
-            <HomeSurface>
-              <HomeRow
-                title={`${summary.credits} credit${summary.credits === 1 ? "" : "s"}`}
-                subtitle={`${summary.registrations} registration${summary.registrations === 1 ? "" : "s"}`}
-                onPress={() => router.push("/flex-friday")}
-              />
-            </HomeSurface>
-          )}
-        </Section>
-      );
-    }
-
-    if (id === "clubs") {
-      const memberships = myClubs === undefined
-        ? undefined
-        : [
-            ...(myClubs.memberOf ?? []),
-            ...(myClubs.sponsoring ?? []).map((club) => ({ ...club, role: club.role ?? "SPONSOR" })),
-          ]
-            .filter((club, index, clubs) => clubs.findIndex((item) => item._id === club._id) === index)
-            .slice(0, 4);
-      return (
-        <Section
-          key={id}
-          title="Clubs"
-          action={<SectionLink label="Open clubs" onPress={() => router.push("/clubs")} />}
-        >
-          {memberships === undefined ? (
-            <HomeSkeleton />
-          ) : (
-            <HomeSurface>
-              {memberships.length ? memberships.map((club, index) => (
-                <HomeRow
-                  key={club._id}
-                  divider={index > 0}
-                  title={club.name}
-                  subtitle={club.role ? sentenceCaseEnum(club.role) : undefined}
-                  onPress={() => router.push(`/clubs/${club._id}`)}
-                />
-              )) : <HomeEmpty text="No clubs yet." />}
-            </HomeSurface>
-          )}
-        </Section>
-      );
-    }
-
-    return (
-      <Section
-        key={id}
-        title="Fun fact"
-        action={
-          <IconButton
-            icon={RefreshCw}
-            label="Show another fun fact"
-            size="sm"
-            variant="ghost"
-            onPress={() => setFunFact(pickNavigationLoadingFact())}
-          />
-        }
-      >
-        <LoadingFact fact={funFact} />
-      </Section>
-    );
-  }
-
+/** Your photo as the way to your profile, today's date, search and the inbox. */
+function HomeHeader({ user, now }: { user: AppUser; now: Date }) {
+  const { color } = useTheme();
+  const unread = useQuery(api.notifications.inbox.unreadCount, {})?.count ?? 0;
   return (
-    <Screen
-      contentContainerStyle={{ gap: spacing.xl }}
-      header={
-        <AppHeader
-          title={greetingName(user) ? `Hi, ${greetingName(user)}` : "Home"}
-          action={
-            <IconButton
-              icon={SlidersHorizontal}
-              label="Customize home"
-              onPress={() => router.push("/settings/home")}
-            />
-          }
-        />
+    <AppHeader
+      leading={
+        <PressableScale accessibilityLabel="Open your profile" hitSlop={6} onPress={() => router.navigate("/profile")}>
+          <Avatar person={user} size={40} />
+        </PressableScale>
       }
-    >
-      {schedule.isOffline || schedule.isStale ? <OfflineBanner stale={schedule.isStale} /> : null}
-      <WelcomeWidget user={user} day={schedule.value ?? undefined} schoolDay={schoolDay} />
-      <DayProgressWidget day={schedule.value ?? undefined} schoolDay={schoolDay} />
-      {layout.length ? layout.map((id) => renderWidget(id)) : <HomeEmpty text="No sections shown." />}
-    </Screen>
+      title={format(now, "EEEE, MMM d")}
+      action={
+        <>
+          <IconButton icon={Search} label="Search the app" variant="ghost" onPress={() => router.push("/search")} />
+          <View>
+            <IconButton icon={Bell} label={unread ? `Notifications, ${unread} unread` : "Notifications"} variant="ghost" onPress={() => router.navigate("/notifications")} />
+            {unread ? <View pointerEvents="none" style={{ position: "absolute", top: 8, right: 9, width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : null}
+          </View>
+        </>
+      }
+    />
   );
 }
 
-function ScheduleSummary({ day }: { day: ScheduleDay }) {
-  if (!day.hasPersonalSchedule) {
-    return <HomeSurface><HomeEmpty text="No schedule saved." /></HomeSurface>;
-  }
-
-  const dayBlocks = resolvedDayBlocks(day);
-  const isResolvedToday = day.dateKey === format(new Date(), "yyyy-MM-dd");
-  const omittedLabel = day.isSpecial && day.omittedPeriods.length
-    ? `Not meeting: ${day.omittedPeriods.map((period) => `Period ${period}`).join(", ")}`
-    : undefined;
-  const setupLabel = day.lunchNeedsResolution
-    ? "Choose whether Period 4 or Period 5 is lunch in My Week."
-    : undefined;
-
+/** Unread notifications, so nobody has to go looking for them. */
+function NewWidget({ entries }: { entries: ReturnType<typeof homeInboxEntries<FunctionReturnType<typeof api.notifications.inbox.list>[number]>> }) {
+  const clubs = useNotificationClubs();
+  const markRead = useMutation(api.notifications.inbox.markRead);
+  if (!entries.length) return null;
   return (
-    <View style={{ gap: spacing.md }}>
-      {day.isSpecial || setupLabel ? (
-        <View
-          style={{
-            minHeight: 44,
-            flexDirection: "row",
-            alignItems: "flex-start",
-            gap: spacing.sm,
-            paddingHorizontal: spacing.xs,
-          }}
-        >
-          <Badge
-            label={day.isSpecial ? "Special day" : "Setup needed"}
-            color="orange"
+    <Section
+      title="New"
+      action={<SectionLink label="See all notifications" onPress={() => router.navigate("/notifications")} />}
+    >
+      <RowGroup inset={rowInset(NOTIFICATION_INSET)}>
+        {entries.slice(0, 4).map((entry) => (
+          <NotificationRow
+            key={entry.item.id}
+            entry={entry}
+            isNew
+            clubs={clubs}
+            onPress={() => {
+              void markRead({ ids: entry.ids });
+              openAppHref(entry.item.href);
+            }}
           />
-          <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
-            <Txt variant="label" numberOfLines={1}>
-              {day.name}
-            </Txt>
-            {omittedLabel || setupLabel ? (
-              <Txt variant="caption" tone="muted">
-                {[omittedLabel, setupLabel].filter(Boolean).join(" · ")}
-              </Txt>
-            ) : null}
-          </View>
-        </View>
-      ) : null}
+        ))}
+      </RowGroup>
+    </Section>
+  );
+}
 
+type MyClubs = FunctionReturnType<typeof api.clubs.management.getMyClubs>["clubs"];
+
+/** This person's clubs, the ones with new messages first. */
+function ClubsWidget({ clubs, isStudent }: { clubs: MyClubs | undefined; isStudent: boolean }) {
+  const { color } = useTheme();
+  if (!clubs || (!clubs.length && !isStudent)) return null;
+  const shown = [...clubs].sort((left, right) => (right.unreadChannels ?? 0) - (left.unreadChannels ?? 0)).slice(0, 3);
+  return (
+    <Section title="Clubs" action={clubs.length ? <SectionLink label="See all clubs" onPress={() => router.navigate("/clubs")} /> : undefined}>
       <HomeSurface>
-        {dayBlocks.length ? dayBlocks.map((block, index) => {
-          const isCurrent = isCurrentBlock(block, isResolvedToday);
-          const courseSlug = block.entry?.course?.slug;
-          const subtitle = block.kind === "LUNCH"
-            ? `Period ${block.periodNumber} lunch`
-            : block.kind === "CUSTOM"
-              ? "School-day activity"
-              : block.entry?.course?.department ?? (block.entry ? undefined : "No class assigned");
+        {shown.length ? shown.map((club, index) => {
+          const unread = club.unreadChannels ?? 0;
           return (
             <HomeRow
-              key={block.key}
+              key={club._id}
               divider={index > 0}
-              leading={typeof block.periodNumber === "number"
-                ? <PeriodBadge periodNumber={block.periodNumber} emphasized={isCurrent} />
-                : undefined}
-              title={resolvedBlockTitle(block)}
-              subtitle={subtitle}
-              meta={formatClockTime(block.startTime)}
-              accessibilityLabel={courseSlug
-                ? `Period ${block.periodNumber}, ${block.entry?.className}. Open course details`
-                : undefined}
-              onPress={courseSlug
-                ? () => router.push(`/courses/${courseSlug}`)
-                : undefined}
+              leading={<ClubAvatar uri={club.logoUrl} name={club.name} size={40} />}
+              title={club.name}
+              accessibilityLabel={unread ? `${club.name}, new messages in ${unread} ${unread === 1 ? "channel" : "channels"}` : club.name}
+              trailing={unread ? <View style={{ width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : undefined}
+              onPress={() => router.push(`/clubs/${club._id}`)}
             />
           );
         }) : (
-          <HomeEmpty text="No school schedule today." />
+          <HomeRow title="Find a club" onPress={() => router.navigate("/clubs?view=discover")} />
         )}
       </HomeSurface>
-    </View>
+    </Section>
   );
 }
 
+type Friday = FunctionReturnType<typeof api.flexFriday.fridays.list>[number];
 
-function resolveNextFlexFriday(fridays: FunctionReturnType<typeof api.flexFriday.fridays.list>) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return fridays
-    .filter((friday) => friday.date >= today.getTime())
-    .sort((left, right) => left.date - right.date)[0];
-}
-
-function WelcomeWidget({ user, day, schoolDay }: { user: AppUser; day: ScheduleDay | undefined; schoolDay: SchoolDayLabel }) {
-  const { color } = useTheme();
-  const [now, setNow] = useState(new Date());
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const schoolStatus = useMemo(
-    () => resolveSchoolDayStatus(day, schoolDay, now),
-    [day, schoolDay, now],
-  );
-  const dayContext = getDashboardDayContext(day, schoolDay);
-  const hasPersonalSchedule = getAppPersona(user) !== "student" || Boolean(day?.hasPersonalSchedule);
-  const lastBlockEnd = dayContext.blocks.reduce(
-    (latest, block) => Math.max(latest, clockMinutes(block.endTime)),
-    -1,
-  );
-  const schoolIsOver =
-    dayContext.isToday &&
-    lastBlockEnd >= 0 &&
-    now.getHours() * 60 + now.getMinutes() >= lastBlockEnd;
-  const quietMessage = !hasPersonalSchedule || dayContext.blocks.length === 0
-    ? pickDailySchoolMessage("no-school", `${user?._id ?? "guest"}:${format(now, "yyyy-MM-dd")}`)
-    : schoolIsOver
-      ? pickDailySchoolMessage("school-over", `${user?._id ?? "guest"}:${format(now, "yyyy-MM-dd")}`)
-      : null;
-  
-  const firstName = greetingName(user);
-  const hour = now.getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-
+/** Where this student is going, or that they still have to pick. */
+function StudentFlex({ user, friday }: { user: AppUser; friday: Friday }) {
+  const registrationsQuery = studentFlexQueries.registrations();
+  const assignmentsQuery = studentFlexQueries.assignments();
+  const registrations = useQuery(registrationsQuery.query, registrationsQuery.args);
+  const assignments = useQuery(assignmentsQuery.query, assignmentsQuery.args);
+  const creditsQuery = studentFlexQueries.credits();
+  const credits = useQuery(creditsQuery.query, creditsQuery.args);
+  if (!registrations || !assignments) return null;
+  const { title, subtitle } = flexSummary(friday, [...registrations, ...assignments], (time) => formatClockTime(time, user.use24HourTime));
   return (
-    <Card style={{ padding: spacing.xl, gap: spacing.xl, marginBottom: spacing.xs, marginTop: spacing.xs }}>
-      <View style={{ flexDirection: "column", gap: spacing.xl }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: spacing.md }}>
-          {quietMessage ? (
-            <Txt variant="label" tone="muted">
-              {quietMessage}
-            </Txt>
-          ) : (
-            <>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-                <Clock size={20} color={color("primary")} opacity={0.6} />
-                <Txt style={{ fontSize: 32, fontWeight: "800", lineHeight: 38, fontVariant: ["tabular-nums"] }}>
-                  {format(now, "h:mm")}
-                </Txt>
-              </View>
-              <Txt variant="caption" tone="muted">
-                {format(now, "EEEE, MMM d")}
-              </Txt>
-            </>
-          )}
-        </View>
-
-        <View style={{ flex: 1, gap: spacing.md }}>
-          <Txt variant="title" style={{ fontSize: 28, lineHeight: 34 }}>
-            {greeting}{firstName ? `, ${firstName}` : ""}.
-          </Txt>
-          {!quietMessage ? (
-            <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
-              <Txt variant="overline" tone="muted">Current Status</Txt>
-              <Txt variant="section">{schoolStatus.title}</Txt>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.xs }}>
-                {schoolStatus.subtitle === "In progress" && (
-                  <Badge label="Active" color="green" />
-                )}
-                <Txt variant="caption" tone="muted">{schoolStatus.meta ?? schoolStatus.subtitle}</Txt>
-              </View>
-            </View>
-          ) : null}
-        </View>
-      </View>
-    </Card>
+    <Section title="Flex Friday">
+      <HomeSurface><HomeRow leading={<DateMark date={friday.date} />} title={title} subtitle={subtitle} value={credits ? `${credits.earned} of ${credits.required} credits` : undefined} onPress={() => router.push("/flex-friday")} /></HomeSurface>
+    </Section>
   );
 }
 
-function DayProgressWidget({ day, schoolDay }: { day: ScheduleDay | undefined; schoolDay: SchoolDayLabel }) {
-  const { color } = useTheme();
-  const [now, setNow] = useState(new Date());
-
-  useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 60000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const progress = useMemo(() => {
-    const dayContext = getDashboardDayContext(day, schoolDay);
-    if (!dayContext.isToday) return null;
-
-    const blocks = dayContext.blocks;
-    if (blocks.length === 0) return null;
-
-    const todayStr = format(new Date(), "yyyy-MM-dd");
-    
-    const startTimes = blocks.map((b) => new Date(`${todayStr}T${b.startTime}:00`)).filter((d) => !isNaN(d.getTime()));
-    const endTimes = blocks.map((b) => new Date(`${todayStr}T${b.endTime}:00`)).filter((d) => !isNaN(d.getTime()));
-
-    if (startTimes.length === 0 || endTimes.length === 0) return null;
-
-    const dayStart = new Date(Math.min(...startTimes.map((d) => d.getTime())));
-    const dayEnd = new Date(Math.max(...endTimes.map((d) => d.getTime())));
-
-    const totalMinutes = differenceInMinutes(dayEnd, dayStart);
-    const elapsedMinutes = differenceInMinutes(now, dayStart);
-
-    if (totalMinutes <= 0 || isNaN(totalMinutes)) return null;
-
-    if (now < dayStart) return { percent: 0, status: "Not started", remaining: totalMinutes };
-    if (now > dayEnd) return { percent: 100, status: "Done for the day", remaining: 0 };
-
-    const percent = Math.max(0, Math.min(100, (elapsedMinutes / totalMinutes) * 100));
-    const remaining = totalMinutes - elapsedMinutes;
-
-    return { percent, status: "In progress", remaining };
-  }, [day, schoolDay, now]);
-
-  if (!progress) return null;
-
+function StaffFlex({ friday }: { friday: Friday }) {
+  const sessions = friday._count?.sessions ?? 0;
   return (
-    <Card style={{ padding: spacing.lg, gap: spacing.lg, marginBottom: spacing.md }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-          <Timer size={18} color={color("mutedForeground")} />
-          <Txt variant="section">Day Progress</Txt>
-        </View>
-      </View>
-      
-      <View style={{ gap: spacing.md }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }}>
-          <View>
-            <Txt style={{ fontSize: 32, fontWeight: "800", lineHeight: 38, letterSpacing: -0.5 }}>
-              {Math.round(progress.percent)}%
-            </Txt>
-            <Txt variant="caption" tone="muted" style={{ marginTop: 2 }}>
-              {progress.percent >= 100 ? "School day complete" : `${progress.remaining} mins remaining`}
-            </Txt>
-          </View>
-          {progress.percent >= 100 && (
-            <CheckCircle2 size={32} color={color("primary")} />
-          )}
-        </View>
-        <Progress value={progress.percent} indicatorColor={progress.percent >= 100 ? "#10b981" : undefined} />
-      </View>
-    </Card>
+    <Section title="Flex Friday">
+      <HomeSurface>
+        <HomeRow
+          leading={<DateMark date={friday.date} />}
+          title={fridayAudience(friday)}
+          value={`${sessions} ${sessions === 1 ? "session" : "sessions"}`}
+          onPress={() => router.push("/flex-friday")}
+        />
+      </HomeSurface>
+    </Section>
+  );
+}
+
+function FunFact() {
+  const [fact, setFact] = useState(pickNavigationLoadingFact);
+  return (
+    <Section
+      title="Fun fact"
+      action={<IconButton icon={RefreshCw} label="Show another fun fact" size="sm" variant="ghost" onPress={() => setFact(pickNavigationLoadingFact())} />}
+    >
+      <LoadingFact fact={fact} wide />
+    </Section>
   );
 }

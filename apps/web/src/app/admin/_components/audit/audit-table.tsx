@@ -11,7 +11,7 @@ import {
   DataTablePagination,
   type ColumnDef,
 } from '@/components/ui/data-table';
-import { auditPageStep } from './audit-pagination';
+import { auditPageStep, MAX_AUDIT_SCANS } from './audit-pagination';
 import { AuditEventContent } from './audit-event-content';
 import { format, isSameDay } from 'date-fns';
 import {
@@ -119,6 +119,9 @@ const actionKinds: Record<AuditActionKind, [LucideIcon, string]> = {
 };
 
 function AuditAction({ event }: { event: AuditEventRecord }) {
+  const audit = useContext(AuditTableContext);
+  const count = audit?.auditRunCounts.get(event.id);
+  const open = audit?.openAuditRuns.has(event.id) ?? false;
   const category = auditCategory(event.entityType, event.action);
   const kind = auditActionKind(event.action);
   const [Icon, color] = kind ? actionKinds[kind] : [icons[category], tone.neutral];
@@ -132,6 +135,20 @@ function AuditAction({ event }: { event: AuditEventRecord }) {
       >
         {label}
       </span>
+      {count ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={`${open ? 'Hide' : 'Show'} all ${count} of these`}
+          onClick={(clicked) => {
+            clicked.stopPropagation();
+            audit?.toggleAuditRun(event.id);
+          }}
+          className="shrink-0 rounded-md bg-[var(--tint)] px-1.5 text-xs leading-5 tabular-nums text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+        >
+          {open ? 'Show less' : `${count}×`}
+        </button>
+      ) : null}
     </span>
   );
 }
@@ -321,10 +338,22 @@ export function AuditPagination({ audit, table }: AuditPagerProps) {
     if (step === 'advance') table.setPageIndex(pending.targetPage);
   }, [auditStatus, isAuditUpdating, isPending, loaded, loadMoreAuditEvents, pending, table]);
 
+  // Folding repeats can leave a page nearly empty. Fetch a little more, a few times at most.
+  const fills = useRef({ filterKey, count: 0 });
+  const short = loaded < pageSize && loaded !== audit.auditEvents.length;
+  useEffect(() => {
+    if (fills.current.filterKey !== filterKey) fills.current = { filterKey, count: 0 };
+    if (!short || auditStatus !== 'CanLoadMore' || isAuditUpdating || fills.current.count >= MAX_AUDIT_SCANS) return;
+    fills.current.count++;
+    loadMoreAuditEvents(AUDIT_FETCH_LIMIT);
+  }, [auditStatus, filterKey, isAuditUpdating, loadMoreAuditEvents, short]);
+
   const exactTotal = !isAuditUpdating && audit.auditCounts?.exact
     ? audit.auditCounts.total
     : null;
-  const totalRows = exhausted ? loaded : exactTotal == null ? null : Math.max(loaded, exactTotal);
+  // Folded runs make the server's event total the wrong number of rows.
+  const folded = loaded !== audit.auditEvents.length;
+  const totalRows = exhausted ? loaded : exactTotal == null || folded ? null : Math.max(loaded, exactTotal);
 
   return (
     <DataTablePagination

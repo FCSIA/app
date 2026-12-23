@@ -29,7 +29,7 @@ export function MyClubsWidget() {
                   ? `${club.unreadChannels}${club.unreadHasMore ? '+' : ''} unread ${club.unreadChannels === 1 && !club.unreadHasMore ? 'channel' : 'channels'}`
                   : club.unreadHasMore
                     ? 'Open club'
-                    : 'No unread channels'
+                    : undefined
               }
             />
           ))}

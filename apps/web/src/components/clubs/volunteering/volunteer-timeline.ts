@@ -1,6 +1,6 @@
 import { format, parseISO } from "date-fns";
 import type { TimelineEvent } from "@/components/ui/timeline";
-import { serviceDateLabel } from "./volunteer-format";
+import { serviceDateLabel } from "~/apps/shared/volunteer-format";
 
 export function volunteerTimeline(log: {
   serviceDate: string;

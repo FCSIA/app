@@ -195,7 +195,8 @@ export function resolveSchoolDay<TEntry extends CanonicalScheduleEntry>(
   const resolvedBlocks: Array<ResolvedDayBlock<TEntry>> = blocks.map((block) => {
     const periodNumber = block.periodNumber;
     if (periodNumber !== null) presentPeriods.add(periodNumber);
-    const isLunch = periodNumber === lunchNumber;
+    // Flex time has no period number, so it must not match a lunch nobody has picked yet.
+    const isLunch = periodNumber !== null && periodNumber === lunchNumber;
     const entry =
       weekday && periodNumber !== null && !isLunch
         ? input.entries.find(

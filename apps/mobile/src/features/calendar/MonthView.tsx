@@ -1,32 +1,39 @@
-import { MAX_EVENT_DESCRIPTION_CHARACTERS, MAX_EVENT_TITLE_CHARACTERS } from '~/apps/shared/limits';
 import { errorMessage } from "@/lib/errors";
 import { calendarEntryDays } from '~/apps/shared/calendar-date';
 import { displayName } from '~/apps/shared/user-name';
 import { useMemo, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
-import { ChevronLeft, ChevronRight, Plus, Trash2, UserPlus } from "lucide-react-native";
+import { Alert, View } from "react-native";
+import { ChevronLeft, ChevronRight, Ellipsis, Link2, ListFilter, Pencil, Plus, Trash2, UserPlus } from "lucide-react-native";
 import { useMutation, useQuery } from "@/lib/convex-react";
 import type { Id } from "~/apps/convex/src/_generated/dataModel";
+import { AppHeader, type HeaderMenu } from "@/components/app-header";
 import { DataBoundary } from "@/components/data-boundary";
+import { Screen } from "@/components/screen";
 import {
+  Avatar,
   Button,
   ChipGroup,
   IconButton,
   ListRow,
+  RowGroup,
   Sheet,
   TextField,
   Txt,
   useToast,
 } from "@/components/ui";
-import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { AgendaDay, AgendaRow } from "@/features/calendar/agenda";
+import { ReminderSheet, type EditableReminder } from "@/features/calendar/reminder-sheet";
+import { MonthGrid } from "@/features/calendar/month-grid";
+import { useCourseTitle } from "@/features/calendar/use-course-title";
 import { calendarQueries } from "@/lib/tab-queries";
 import { getAppPersona } from "@/lib/persona";
 import { useLiveCurrentUser } from "@/lib/auth";
 import { CALENDAR_SOURCES as sources, monthRange } from "@/lib/calendar-window";
-import { timeRange } from "@/lib/format";
+import { useClock } from "@/lib/clock";
 import { warning } from "@/lib/haptics";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
+import { usePullToRefresh } from "@/lib/use-pull-to-refresh";
 import { api } from "~/apps/convex/src/_generated/api";
 
 const sourceFilterLabels: Record<(typeof sources)[number], string> = {
@@ -39,21 +46,34 @@ const sourceFilterLabels: Record<(typeof sources)[number], string> = {
 };
 const sourceDisplayLabels = { ...sourceFilterLabels, CLUB: "Club" };
 
-export function MonthView() {
+/** The days an entry shows on. The person's own all-day entries start at local midnight, connected ones at UTC midnight. */
+function entryDays(
+  entry: { startAt: number; endAt?: number; allDay?: boolean; source: string },
+  range: { start: Date; end: Date },
+) {
+  if (!entry.allDay || entry.source === "EXTERNAL") {
+    return calendarEntryDays(entry.startAt, entry.endAt, entry.allDay === true, range.start, range.end);
+  }
+  const utcDay = (timestamp: number) => {
+    const date = new Date(timestamp);
+    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  };
+  return calendarEntryDays(utcDay(entry.startAt), entry.endAt && utcDay(entry.endAt), true, range.start, range.end);
+}
+
+export function MonthView({ menu }: { menu: HeaderMenu }) {
+  const refreshControl = usePullToRefresh();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const clock = useClock();
   const [offset, setOffset] = useState(0);
   const [query, setQuery] = useState("");
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [activeSources, setActiveSources] = useState<(typeof sources)[number][]>([
     ...sources,
   ]);
-  const [showCreate, setShowCreate] = useState(false);
+  const [reminderSheet, setReminderSheet] = useState<{ start: Date; reminder?: EditableReminder } | null>(null);
   const [showConnections, setShowConnections] = useState(false);
   const [connection, setConnection] = useState({ name: "Canvas", url: "" });
-  const [form, setForm] = useState({
-    title: "",
-    location: "",
-    description: "",
-  });
-  const [startAt, setStartAt] = useState<Date | undefined>(undefined);
   const [shareEntry, setShareEntry] = useState<any | null>(null);
   const [selectedFriendIds, setSelectedFriendIds] = useState<Id<"users">[]>([]);
   const [pendingInviteId, setPendingInviteId] = useState<Id<"calendarInvites"> | null>(null);
@@ -63,7 +83,7 @@ export function MonthView() {
   const range = monthRange(offset);
   const monthEntries = calendarQueries.month(offset, activeSources);
   const entries = useQuery(monthEntries.query, monthEntries.args);
-  const createEntry = useMutation(api.events.calendar.create);
+  const removeShared = useMutation(api.events.calendar.removeSharedEntry);
   const removeEntry = useMutation(api.events.calendar.remove);
   const externalCalendars = calendarQueries.externalCalendars();
   const subscriptions = useQuery(externalCalendars.query, externalCalendars.args) ?? [];
@@ -78,7 +98,7 @@ export function MonthView() {
   const pendingInvitesQuery = calendarQueries.pendingInvites();
   const pendingInvites = useQuery(pendingInvitesQuery.query, pendingInvitesQuery.args) ?? [];
   const { showToast } = useToast();
-  const { color } = useTheme();
+  const { color, cardBorder, cardShadow } = useTheme();
 
   const filteredEntries = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -93,37 +113,29 @@ export function MonthView() {
   const groupedEntries = useMemo(() => {
     const groups = new Map<string, any[]>();
     for (const entry of filteredEntries) {
-      for (const date of calendarEntryDays(entry.startAt, entry.endAt, entry.source === "EXTERNAL" && entry.allDay === true, range.start, range.end)) {
+      for (const date of entryDays(entry, range)) {
         const key = date.toDateString();
         groups.set(key, [...(groups.get(key) ?? []), entry]);
       }
     }
     return [...groups.entries()].sort(([left], [right]) => new Date(left).getTime() - new Date(right).getTime());
   }, [filteredEntries, range.start.getTime(), range.end.getTime()]);
+  const dayCounts = useMemo(
+    () => new Map(groupedEntries.map(([date, dateEntries]) => [date, dateEntries.length])),
+    [groupedEntries],
+  );
+  const visibleEntries = selectedDay ? groupedEntries.filter(([date]) => date === selectedDay) : groupedEntries;
 
-  async function submit() {
-    if (!form.title.trim() || !startAt) {
-      showToast({ title: "Add a title and valid date" });
-      return;
-    }
-    try {
-      await createEntry({
-        title: form.title,
-        description: form.description || undefined,
-        location: form.location || undefined,
-        startAt: startAt.getTime(),
-        source: "PERSONAL",
-      });
-      setForm({ title: "", location: "", description: "" });
-      setStartAt(undefined);
-      setShowCreate(false);
-      showToast({ title: "Added to calendar", tone: "success" });
-    } catch (error) {
-      showToast({
-        title: "Entry not added",
-        body: errorMessage(error),
-      });
-    }
+  /** Starts on the tapped day, so nobody has to pick the same date twice. */
+  function openCreate() {
+    const start = selectedDay ? new Date(selectedDay) : new Date();
+    start.setHours(new Date().getHours() + 1, 0, 0, 0);
+    setReminderSheet({ start });
+  }
+
+  function changeMonth(step: number) {
+    setSelectedDay(null);
+    setOffset((value) => value + step);
   }
 
   async function submitConnection() {
@@ -151,15 +163,17 @@ export function MonthView() {
 
   function confirmDelete(entry: any) {
     void warning();
-    Alert.alert(`Delete “${entry.title}”?`, undefined, [
+    // A friend's shared reminder only leaves this person's calendar.
+    const isShared = !!entry.inviteId;
+    Alert.alert(isShared ? `Remove “${entry.title}” from your calendar?` : `Delete “${entry.title}”?`, undefined, [
       { text: "Keep", style: "cancel" },
       {
-        text: "Delete",
+        text: isShared ? "Remove" : "Delete",
         style: "destructive",
         onPress: () =>
-          removeEntry({ entryId: entry._id }).catch((error) =>
+          (isShared ? removeShared({ inviteId: entry.inviteId }) : removeEntry({ entryId: entry._id })).catch((error) =>
             showToast({
-              title: "Entry not deleted",
+              title: isShared ? "Entry not removed" : "Entry not deleted",
               body: errorMessage(error),
             }),
           ),
@@ -222,7 +236,7 @@ export function MonthView() {
       });
     } catch (error) {
       showToast({
-        title: "Invite not updated",
+        title: "Invite not answered",
         body: errorMessage(error),
       });
     } finally {
@@ -231,14 +245,29 @@ export function MonthView() {
   }
 
   return (
-    <View style={{ gap: spacing.xl }}>
+    <Screen
+      header={
+        <AppHeader
+          menu={menu}
+          search={{ value: query, onChange: setQuery, placeholder: "Search this month" }}
+          action={
+            <>
+              <IconButton icon={ListFilter} label="Calendars to show" variant="ghost" onPress={() => setFiltersOpen(true)} />
+              <IconButton icon={Plus} label="Add to calendar" variant="ghost" onPress={openCreate} />
+            </>
+          }
+        />
+      }
+      refreshControl={refreshControl}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={{ gap: spacing.md }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
           <IconButton
             icon={ChevronLeft}
             label="Previous month"
             variant="ghost"
-            onPress={() => setOffset((value) => value - 1)}
+            onPress={() => changeMonth(-1)}
           />
           <Txt variant="section" style={{ flex: 1, textAlign: "center" }}>
             {range.start.toLocaleString(undefined, { month: "long", year: "numeric" })}
@@ -247,65 +276,39 @@ export function MonthView() {
             icon={ChevronRight}
             label="Next month"
             variant="ghost"
-            onPress={() => setOffset((value) => value + 1)}
+            onPress={() => changeMonth(1)}
           />
         </View>
 
-        <TextField value={query} onChangeText={setQuery} placeholder="Search this month" />
-
-        <View
-          style={{
-            gap: spacing.sm,
-          }}
-        >
-          <ChipGroup
-            values={sources}
-            selected={activeSources}
-            labels={sourceFilterLabels}
-            onToggle={toggleSource}
-          />
-          <Button
-            title="Add"
-            size="sm"
-            variant="tertiary"
-            icon={Plus}
-            onPress={() => setShowCreate(true)}
-            style={{ alignSelf: "flex-end" }}
-          />
-          <Button
-            title="Connect"
-            size="sm"
-            variant="tertiary"
-            onPress={() => setShowConnections(true)}
-            style={{ alignSelf: "flex-end" }}
-          />
-        </View>
+        <MonthGrid month={range.start} counts={dayCounts} selected={selectedDay} onSelect={setSelectedDay} />
       </View>
 
       {pendingInvites.length > 0 ? (
-        <View style={{ gap: spacing.sm }}>
-          <Txt variant="overline" tone="muted">
-            Calendar invitations
-          </Txt>
+        <View style={{ gap: spacing.md }}>
+          <Txt variant="section" accessibilityRole="header">Invitations</Txt>
           {pendingInvites.map((invite) => (
             <View
               key={invite._id}
               style={{
                 gap: spacing.md,
-                borderRadius: radii.xl,
-                borderWidth: StyleSheet.hairlineWidth,
+                borderRadius: radii.lg,
+                borderWidth: cardBorder,
+                boxShadow: cardShadow,
                 borderColor: color("border"),
                 backgroundColor: color("card"),
-                padding: spacing.md,
+                padding: spacing.lg,
               }}
             >
-              <View style={{ gap: spacing.xs }}>
-                <Txt variant="label" numberOfLines={2}>
-                  {invite.entry.title}
-                </Txt>
-                <Txt variant="caption" tone="muted" numberOfLines={2}>
-                  {timeRange(invite.entry.startAt, invite.entry.endAt).replace(" - ", "–")} · {displayName(invite.sender)}
-                </Txt>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+                <Avatar person={invite.sender} size={40} />
+                <View style={{ flex: 1, gap: spacing.xs }}>
+                  <Txt numberOfLines={2} style={{ fontWeight: "600" }}>
+                    {invite.entry.title}
+                  </Txt>
+                  <Txt variant="label" numberOfLines={2} style={{ fontWeight: "400" }}>
+                    {clock.range(invite.entry.startAt, invite.entry.endAt)} · {displayName(invite.sender)}
+                  </Txt>
+                </View>
               </View>
               <View style={{ flexDirection: "row", gap: spacing.sm }}>
                 <Button
@@ -332,72 +335,64 @@ export function MonthView() {
 
       <DataBoundary data={entries} emptyTitle="Nothing this month">
         {() =>
-          groupedEntries.length ? (
+          visibleEntries.length ? (
             <View style={{ gap: spacing.lg }}>
-              {groupedEntries.map(([date, dateEntries]) => (
+              {visibleEntries.map(([date, dateEntries]) => (
                 <CalendarDayGroup
                   key={date}
                   date={new Date(date)}
                   entries={dateEntries}
                   onDelete={confirmDelete}
+                  onEdit={(entry) => setReminderSheet({ start: new Date(entry.startAt), reminder: entry })}
                   onShare={canShareWithFriends ? openShare : undefined}
                 />
               ))}
             </View>
           ) : (
             <View style={{ alignItems: "center", paddingVertical: spacing.xl }}>
-              <Txt tone="muted">No matches.</Txt>
+              <Txt>{selectedDay && !query.trim() ? "Nothing on this day." : "No matches."}</Txt>
             </View>
           )
         }
       </DataBoundary>
 
-      <Sheet open={showCreate} onClose={() => setShowCreate(false)} title="Add to calendar">
-        <TextField
-          value={form.title}
-          onChangeText={(title) => setForm((current) => ({ ...current, title }))}
-          placeholder="Title"
-          maxLength={MAX_EVENT_TITLE_CHARACTERS}
-        />
-        <DateTimePicker
-          value={startAt}
-          onChange={setStartAt}
-          mode="datetime"
-          placeholder="Starts"
-        />
-        <TextField
-          value={form.location}
-          onChangeText={(location) => setForm((current) => ({ ...current, location }))}
-          placeholder="Location (optional)"
-        />
-        <TextField
-          value={form.description}
-          onChangeText={(description) =>
-            setForm((current) => ({ ...current, description }))
-          }
-          placeholder="Notes (optional)"
-          maxLength={MAX_EVENT_DESCRIPTION_CHARACTERS}
-          multiline
-        />
-        <Button title="Add" onPress={submit} />
+      <ReminderSheet
+        open={reminderSheet !== null}
+        reminder={reminderSheet?.reminder}
+        initialStart={reminderSheet?.start ?? new Date()}
+        onClose={() => setReminderSheet(null)}
+      />
+
+      <Sheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Calendars to show">
+        <ChipGroup values={sources} selected={activeSources} labels={sourceFilterLabels} onToggle={toggleSource} />
+        <RowGroup>
+          <ListRow
+            icon={Link2}
+            title="Connect a calendar"
+            onPress={() => {
+              setFiltersOpen(false);
+              setShowConnections(true);
+            }}
+          />
+        </RowGroup>
       </Sheet>
 
       <Sheet open={showConnections} onClose={() => setShowConnections(false)} title="Calendar connections">
-        <Txt tone="muted">Connect a private Canvas or other HTTPS ICS feed. Example: fultonschools.instructure.com.</Txt>
+        <Txt>Paste a calendar link, such as the one Canvas gives you.</Txt>
         {subscriptions.map((subscription) => (
           <View key={subscription._id} style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
             <View style={{ flex: 1 }}>
               <Txt variant="label">{subscription.displayName}</Txt>
               <Txt variant="caption" tone={subscription.status === "ERROR" ? "destructive" : "muted"} numberOfLines={2}>
-                {subscription.status === "ERROR" ? subscription.lastError ?? "Sync failed" : "Connected"}
+                {subscription.status === "ERROR" ? subscription.lastError ?? "Not updating" : "Connected"}
               </Txt>
             </View>
-            <Button title="Remove" size="sm" variant="tertiary" onPress={() => void removeConnection({ subscriptionId: subscription._id })} />
+            <Button title="Remove" size="sm" variant="destructive" onPress={() => void removeConnection({ subscriptionId: subscription._id })} />
           </View>
         ))}
         <TextField value={connection.name} onChangeText={(name) => setConnection((current) => ({ ...current, name }))} placeholder="Name" />
-        <TextField value={connection.url} onChangeText={(url) => setConnection((current) => ({ ...current, url }))} placeholder="HTTPS ICS feed URL" autoCapitalize="none" keyboardType="url" />
-        <Button title="Connect ICS feed" onPress={() => void submitConnection()} />
+        <TextField value={connection.url} onChangeText={(url) => setConnection((current) => ({ ...current, url }))} placeholder="Calendar link (ICS)" autoCapitalize="none" keyboardType="url" />
+        <Button title="Connect calendar" onPress={() => void submitConnection()} />
       </Sheet>
 
       <Sheet
@@ -410,19 +405,17 @@ export function MonthView() {
         title="Share reminder"
         scrollable
       >
-        <Txt tone="muted">
-          Invite accepted friends to add {shareEntry?.title ?? "this reminder"} to their calendar.
-        </Txt>
         {friends === undefined ? (
-          <Txt tone="muted">Loading friends…</Txt>
+          <Txt>Loading friends…</Txt>
         ) : friends.length === 0 ? (
-          <Txt tone="muted">Add accepted friends from Schedule to share reminders.</Txt>
+          <Txt>Add a friend first to share reminders.</Txt>
         ) : (
           friends.map((friend) => {
             const selected = selectedFriendIds.includes(friend._id);
             return (
               <ListRow
                 key={friend._id}
+                leading={<Avatar person={friend} size={36} />}
                 title={displayName(friend)}
                 trailing={
                   <Button
@@ -444,7 +437,7 @@ export function MonthView() {
           disabled={sharing || selectedFriendIds.length === 0}
         />
       </Sheet>
-    </View>
+    </Screen>
   );
 }
 
@@ -452,127 +445,80 @@ function CalendarDayGroup({
   date,
   entries,
   onDelete,
+  onEdit,
   onShare,
 }: {
   date: Date;
   entries: any[];
   onDelete: (entry: any) => void;
+  onEdit: (entry: any) => void;
   onShare?: (entry: any) => void;
 }) {
-  const { color } = useTheme();
-  const weekday = date.toLocaleDateString(undefined, { weekday: "short" }).toUpperCase();
-  const calendarDate = date
-    .toLocaleDateString(undefined, { month: "short", day: "numeric" })
-    .toUpperCase();
-
   return (
-    <View style={{ gap: spacing.sm }}>
-      <Txt variant="overline" tone="muted">
-        {weekday} · {calendarDate}
-      </Txt>
-      <View
-        style={{
-          overflow: "hidden",
-          borderRadius: radii.xl,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: color("border"),
-          backgroundColor: color("card"),
-        }}
-      >
-        {entries.map((entry, index) => (
-          <CalendarEntryRow
-            key={entry._id}
-            entry={entry}
-            last={index === entries.length - 1}
-            onDelete={() => onDelete(entry)}
-            onShare={onShare && !entry.inviteId ? () => onShare(entry) : undefined}
-          />
-        ))}
-      </View>
-    </View>
+    <AgendaDay date={date}>
+      {entries.map((entry) => (
+        <CalendarEntryRow
+          key={entry._id}
+          entry={entry}
+          onDelete={() => onDelete(entry)}
+          onEdit={entry.source === "PERSONAL" && !entry.inviteId ? () => onEdit(entry) : undefined}
+          onShare={onShare && !entry.inviteId ? () => onShare(entry) : undefined}
+        />
+      ))}
+    </AgendaDay>
   );
 }
 
 function CalendarEntryRow({
   entry,
-  last,
   onDelete,
+  onEdit,
   onShare,
 }: {
   entry: any;
-  last: boolean;
   onDelete: () => void;
+  onEdit?: () => void;
   onShare?: () => void;
 }) {
-  const { color } = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const clock = useClock();
+  const { title, course } = useCourseTitle()(entry);
   const source =
-    sourceDisplayLabels[entry.source as keyof typeof sourceDisplayLabels] ?? entry.source;
-  const details = [
-    entry.source === "EXTERNAL" && entry.allDay ? "All day" : timeRange(entry.startAt, entry.endAt).replace(" - ", "–"),
-    entry.location,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    course ?? sourceDisplayLabels[entry.source as keyof typeof sourceDisplayLabels] ?? entry.source;
+  const tag = entry.tags?.[0];
+  const showTag = tag && entry.source !== "FLEX_FRIDAY" && !["event", source.toLowerCase()].includes(tag.toLowerCase());
+  const choose = (action: () => void) => () => {
+    setMenuOpen(false);
+    action();
+  };
 
   return (
-    <View
-      style={{
-        minHeight: spacing.xl * 3,
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.md,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
-        borderColor: color("border"),
-      }}
-    >
-      <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
-        <Txt variant="caption" tone="muted" numberOfLines={1}>
-          {source}
-          {entry.tags?.[0] ? ` · ${entry.tags[0]}` : ""}
-        </Txt>
-        <Txt variant="label" numberOfLines={2}>
-          {entry.title}
-        </Txt>
-        {details ? (
-          <Txt variant="caption" tone="muted" numberOfLines={2}>
-            {details}
-          </Txt>
+    <>
+      <AgendaRow
+        source={entry.source}
+        title={title}
+        lines={[
+          [
+            entry.allDay ? "All day" : clock.range(entry.startAt, entry.endAt),
+            entry.location,
+            course,
+            showTag ? tag : null,
+          ].filter(Boolean).join(" · "),
+          entry.sharedBy ? `Shared by ${displayName(entry.sharedBy)}` : "eventId" in entry && entry.eventId ? null : entry.description,
+        ]}
+        trailing={entry.source === "PERSONAL" ? (
+          <IconButton icon={Ellipsis} label={`Options for ${entry.title}`} size="sm" variant="ghost" onPress={() => setMenuOpen(true)} />
         ) : null}
-        {entry.description ? (
-          <Txt variant="caption" tone="muted" numberOfLines={2}>
-            {entry.description}
-          </Txt>
-        ) : null}
-        {entry.sharedBy ? (
-          <Txt variant="caption" tone="muted" numberOfLines={1}>
-            Shared by {displayName(entry.sharedBy)}
-          </Txt>
-        ) : null}
-      </View>
+      />
       {entry.source === "PERSONAL" ? (
-        <View style={{ flexDirection: "row", gap: spacing.xs }}>
-          {onShare ? (
-            <IconButton
-              icon={UserPlus}
-              label={`Share ${entry.title}`}
-              size="sm"
-              variant="ghost"
-              onPress={onShare}
-            />
-          ) : null}
-          {!entry.inviteId ? (
-            <IconButton
-              icon={Trash2}
-              label={`Delete ${entry.title}`}
-              size="sm"
-              variant="ghost"
-              onPress={onDelete}
-            />
-          ) : null}
-        </View>
+        <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={entry.title}>
+          <RowGroup>
+            {onEdit ? <ListRow icon={Pencil} title="Edit" trailing={null} onPress={choose(onEdit)} /> : null}
+            {onShare ? <ListRow icon={UserPlus} title="Share with friends" trailing={null} onPress={choose(onShare)} /> : null}
+            <ListRow icon={Trash2} title={entry.inviteId ? "Remove from my calendar" : "Delete"} destructive trailing={null} onPress={choose(onDelete)} />
+          </RowGroup>
+        </Sheet>
       ) : null}
-    </View>
+    </>
   );
 }

@@ -66,6 +66,9 @@ so changing panel height does not move the centered layout horizontally.
 - `api.users.admin.deleteUsers`
 - `api.users.admin.assignRoles`
 - `api.users.admin.resetPassword`
+- `api.users.safety.listBlocked`, `block`, `unblock` (iPhone app)
+- `api.users.safety.myDeletionRequest`, `requestDeletion`, `cancelDeletionRequest`
+- `api.users.safety.listDeletionRequests` (super admins)
 
 ## Data Model
 

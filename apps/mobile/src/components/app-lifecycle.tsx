@@ -48,6 +48,8 @@ export function AppLifecycle() {
 
   useEffect(() => {
     if (Constants.appOwnership === "expo" || __DEV__) return;
+    // Screens stay private unless a personal demo build opts out in its own .env.local.
+    if (process.env.EXPO_PUBLIC_ALLOW_SCREEN_CAPTURE === "1") return;
     ScreenCapture.preventScreenCaptureAsync().catch(() => {});
     return () => {
       ScreenCapture.allowScreenCaptureAsync().catch(() => {});

@@ -450,6 +450,23 @@ export const schema = defineSchema({
     .index("by_userId", ["userId"])
     .index("by_courseId", ["courseId"]),
 
+  // People someone chose not to see in club chat or hear from as a friend.
+  userBlocks: defineTable({
+    blockerId: v.id("users"),
+    blockedId: v.id("users"),
+    createdAt: v.number(),
+  })
+    .index("by_blockerId_and_blockedId", ["blockerId", "blockedId"])
+    .index("by_blockedId", ["blockedId"]),
+
+  // The school makes accounts, so a super admin finishes each deletion.
+  accountDeletionRequests: defineTable({
+    userId: v.id("users"),
+    requestedAt: v.number(),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_requestedAt", ["requestedAt"]),
+
   studentScheduleFriends: defineTable({
     requesterId: v.id("users"),
     addresseeId: v.id("users"),

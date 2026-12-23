@@ -1,5 +1,12 @@
 import { clubSummary, userSummary } from "../summaries";
-import { ADMIN_MODERATION_HREF, REPORT_HREF, adminFeedbackHref } from "../../../shared/routes";
+import {
+  ADMIN_MODERATION_HREF,
+  REPORT_HREF,
+  adminFeedbackHref,
+  announcementHref,
+  clubChannelHref,
+  eventHref,
+} from "../../../shared/routes";
 import {
   isSuperAdmin,
   MODERATION_READER_ROLES,
@@ -57,6 +64,7 @@ const userRefValidator = v.object({
   firstName: v.string(),
   lastName: v.string(),
   preferredName: v.optional(v.string()),
+  avatarUrl: v.optional(v.string()),
   uniqueId: v.string(),
 });
 
@@ -85,6 +93,7 @@ const reportValidator = schema.doc("moderationReports").extend({
         firstName: v.string(),
         lastName: v.string(),
         preferredName: v.optional(v.string()),
+        avatarUrl: v.optional(v.string()),
       }),
     }),
   ),
@@ -139,6 +148,7 @@ async function serializeReport(
           firstName: author?.firstName ?? "School",
           lastName: author?.lastName ?? "staff",
           preferredName: author?.preferredName,
+          avatarUrl: author?.avatarUrl,
         },
       };
     })),
@@ -387,6 +397,89 @@ export const getReport = query({
     const id = ctx.db.normalizeId("moderationReports", args.reportId);
     const report = id ? await ctx.db.get(id) : null;
     return report && report.contentType !== "GENERAL" ? summarizeReport(ctx, report) : null;
+  },
+});
+
+const MAX_REPORTED_TEXT_CHARACTERS = 2_000;
+
+/**
+ * What a report is about, so the reviewer can judge it without hunting for it.
+ * Only for the staff who decide on reports: a reported message may come from a
+ * private channel, and teachers can list reports without acting on them.
+ */
+export const getReportedContent = query({
+  args: { reportId: v.string() },
+  returns: v.union(
+    v.object({
+      text: v.string(),
+      place: v.union(v.string(), v.null()),
+      attachmentNames: v.array(v.string()),
+      isDeleted: v.boolean(),
+      /** Null when the viewer cannot open the place it was posted. */
+      href: v.union(v.string(), v.null()),
+      /** Set when the viewer may delete the reported message. */
+      deletableMessageId: v.union(v.id("clubChannelMessages"), v.null()),
+    }),
+    v.null(),
+  ),
+  handler: async (ctx, args) => {
+    const viewer = await viewerWithRoles(ctx, STAFF_ROLES);
+    if (!viewer) return null;
+    const id = ctx.db.normalizeId("moderationReports", args.reportId);
+    const report = id ? await ctx.db.get(id) : null;
+    if (!report) return null;
+
+    if (report.contentType === "CLUB_CHANNEL_MESSAGE") {
+      const messageId = ctx.db.normalizeId("clubChannelMessages", report.contentId);
+      const message = messageId ? await ctx.db.get(messageId) : null;
+      if (!message) return null;
+      const [gate, attachments] = await Promise.all([
+        resolveChannel(ctx, viewer, message.channelId, { requireActiveClub: false }),
+        ctx.db
+          .query("clubChannelMessageAttachments")
+          .withIndex("by_messageId_and_createdAt", (q) => q.eq("messageId", message._id))
+          .take(10),
+      ]);
+      const isDeleted = message.deletedAt !== undefined;
+      const canOpen = gate.status === "resolved" && gate.club.isActive && gate.access.canView;
+      const canDelete = canOpen && !isDeleted && gate.context.permissions.moderateMessages;
+      return {
+        text: isDeleted
+          ? ""
+          : [message.body, message.pollQuestion].filter(Boolean).join("\n").slice(0, MAX_REPORTED_TEXT_CHARACTERS),
+        place: gate.status === "resolved" ? `#${gate.channel.name} in ${gate.club.name}` : null,
+        attachmentNames: isDeleted ? [] : attachments.map((file) => file.fileName),
+        isDeleted,
+        href: canOpen
+          ? clubChannelHref(gate.club._id, gate.channel._id, { messageId: message._id })
+          : null,
+        deletableMessageId: canDelete ? message._id : null,
+      };
+    }
+
+    if (report.contentType === "ANNOUNCEMENT" || report.contentType === "EVENT") {
+      const isAnnouncement = report.contentType === "ANNOUNCEMENT";
+      const announcementId = isAnnouncement ? ctx.db.normalizeId("announcements", report.contentId) : null;
+      const eventId = isAnnouncement ? null : ctx.db.normalizeId("events", report.contentId);
+      const announcement = announcementId ? await ctx.db.get(announcementId) : null;
+      const event = eventId ? await ctx.db.get(eventId) : null;
+      const title = announcement?.title ?? event?.title;
+      if (title === undefined) return null;
+      return {
+        text: [title, announcement?.body ?? event?.description]
+          .filter(Boolean)
+          .join("\n")
+          .slice(0, MAX_REPORTED_TEXT_CHARACTERS),
+        place: null,
+        attachmentNames: [],
+        isDeleted: false,
+        href: announcement ? announcementHref(announcement._id) : event ? eventHref(event._id) : null,
+        deletableMessageId: null,
+      };
+    }
+
+    // A filtered name is already quoted in the report itself.
+    return null;
   },
 });
 

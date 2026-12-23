@@ -18,6 +18,7 @@ import {
   type ScheduleSearchResult,
 } from "./_lib";
 import { logAuditEvent } from "../audit/_lib";
+import { isBlockedBetween } from "../users/_safety";
 import { clubUserRefValidator, toClubUserRef } from "../clubs/serialize";
 
 const profileFriendValidator = v.object({
@@ -304,6 +305,11 @@ export const sendRequest = mutation({
     requireStudentUser(user);
     if (args.friendId === user._id) throw new ConvexError("You cannot friend yourself.");
     const target = await getStudentTarget(ctx, args.friendId);
+
+    // The wording doesn't give away who blocked whom.
+    if (await isBlockedBetween(ctx, user._id, args.friendId)) {
+      throw new ConvexError("You can't send this person a friend request.");
+    }
 
     const existing = await getFriendshipBetween(ctx, user._id, args.friendId);
     if (existing) {

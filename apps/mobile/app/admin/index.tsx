@@ -1,26 +1,26 @@
 import { ADMIN_ROLES, hasAnyRole, SUPER_ADMIN_ROLES } from "~/apps/shared/roles";
-import { View } from "react-native";
-import { router, type Href } from "expo-router";
+import { type Href } from "expo-router";
 import {
-  CalendarDays,
-  ChevronRight,
+  Ticket,
+  ChartLine,
   ClipboardList,
-  FileUp,
-  History,
+  ContactRound,
+  FileText,
+  MessageSquareText,
   Megaphone,
-  ShieldCheck,
+  MessageSquareWarning,
   Presentation,
-  Star,
+  Sparkles,
   Users,
   type LucideIcon,
 } from "lucide-react-native";
 import { AdminRouteGuard } from "@/components/admin-route-guard";
 import { AppHeader } from "@/components/app-header";
 import { Screen } from "@/components/screen";
-import { PressableScale, Txt } from "@/components/ui";
-import { useLiveCurrentUser } from "@/lib/auth";
-import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { ListRow, RowGroup } from "@/components/ui";
+import { canReviewFeedback, useLiveCurrentUser } from "@/lib/auth";
+import { openPage } from "@/lib/open-page";
+import { spacing } from "@/lib/tokens";
 
 type WorkspaceDestination = {
   title: string;
@@ -47,16 +47,16 @@ function AdminWorkspace() {
   const people: WorkspaceDestination[] = [
     {
       title: "People",
-      detail: "Accounts, access, and password resets",
+      detail: "Accounts, roles and password resets",
       href: "/admin/users",
       icon: Users,
     },
     ...(isSuperAdmin
       ? [destination({
-          title: "Student roster",
-          detail: "Import or export student records",
+          title: "Roster",
+          detail: "Add, update or export accounts by CSV",
           href: "/admin/roster",
-          icon: FileUp,
+          icon: ContactRound,
         })]
       : []),
   ];
@@ -66,7 +66,7 @@ function AdminWorkspace() {
       ? [
           destination({
             title: "School day",
-            detail: "Blocks used by student schedules",
+            detail: "Bell times and special days",
             href: "/admin/school-day",
             icon: ClipboardList,
           }),
@@ -82,7 +82,7 @@ function AdminWorkspace() {
       title: "Events",
       detail: "Publish and manage school events",
       href: "/events",
-      icon: CalendarDays,
+      icon: Ticket,
     },
   ];
 
@@ -97,24 +97,40 @@ function AdminWorkspace() {
       title: "Moderation",
       detail: "Resolve reports and manage safety rules",
       href: "/admin/moderation",
-      icon: ShieldCheck,
+      icon: MessageSquareWarning,
     },
+    ...(canReviewFeedback(user)
+      ? [destination({
+          title: "Feedback",
+          detail: "Read and answer what people sent",
+          href: "/admin/feedback",
+          icon: MessageSquareText,
+        })]
+      : []),
   ];
 
   const system: WorkspaceDestination[] = [
+    ...(isSuperAdmin
+      ? [destination({
+          title: "Analytics",
+          detail: "How the app is being used",
+          href: "/admin/analytics",
+          icon: ChartLine,
+        })]
+      : []),
     ...(isAdmin
       ? [destination({
           title: "Wrapped",
           detail: "Snapshot readiness and generation",
           href: "/admin/wrapped",
-          icon: Star,
+          icon: Sparkles,
         })]
       : []),
     {
       title: "Audit log",
       detail: "Review administrative activity",
       href: "/admin/audit",
-      icon: History,
+      icon: FileText,
     },
   ];
 
@@ -138,52 +154,17 @@ function WorkspaceGroup({
   title: string;
   destinations: WorkspaceDestination[];
 }) {
-  const { color } = useTheme();
-
   return (
-    <View style={{ gap: spacing.sm }}>
-      <Txt variant="overline" tone="muted">
-        {title}
-      </Txt>
-      <View
-        style={{
-          overflow: "hidden",
-          borderRadius: radii.lg,
-          backgroundColor: color("secondary"),
-        }}
-      >
-        {destinations.map((destination, index) => (
-          <PressableScale
-            key={destination.title}
-            accessibilityLabel={`${destination.title}. ${destination.detail}`}
-            onPress={() => router.push(destination.href)}
-            style={{ minHeight: 72, paddingHorizontal: spacing.md }}
-          >
-            <View
-              style={{
-                flex: 1,
-                minHeight: 72,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.md,
-                borderBottomWidth: index < destinations.length - 1 ? 1 : 0,
-                borderBottomColor: color("border"),
-              }}
-            >
-              <destination.icon size={20} color={color("primary")} strokeWidth={1.9} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Txt variant="section" numberOfLines={1}>
-                  {destination.title}
-                </Txt>
-                <Txt variant="caption" tone="muted" numberOfLines={2}>
-                  {destination.detail}
-                </Txt>
-              </View>
-              <ChevronRight size={20} color={color("mutedForeground")} />
-            </View>
-          </PressableScale>
-        ))}
-      </View>
-    </View>
+    <RowGroup title={title}>
+      {destinations.map((destination) => (
+        <ListRow
+          key={destination.title}
+          icon={destination.icon}
+          title={destination.title}
+          accessibilityLabel={`${destination.title}. ${destination.detail}`}
+          onPress={() => openPage(destination.href)}
+        />
+      ))}
+    </RowGroup>
   );
 }

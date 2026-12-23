@@ -31,7 +31,7 @@ import {
   Txt,
 } from "@/components/ui";
 import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { fonts, radii, spacing } from "@/lib/tokens";
 import {
   normalizeExternalChatLink,
   sanitizeChatMarkdown,
@@ -48,6 +48,8 @@ type RichChatInputProps = {
   markdown: string;
   editable: boolean;
   nativeID?: string;
+  /** Opens the keyboard when this changes, such as the id of the message being answered. */
+  focusOn?: string;
   suggestions: ChatMentionSuggestion[];
   onMentionIntent?: () => void;
   toolbarActions?: ReactNode;
@@ -62,6 +64,7 @@ export function RichChatInput({
   markdown,
   editable,
   nativeID,
+  focusOn,
   suggestions,
   onMentionIntent,
   toolbarActions,
@@ -90,6 +93,13 @@ export function RichChatInput({
     nativePlainTextRef.current = plainText;
     inputRef.current?.setValue(nextMarkdown);
   }, [markdown, plainText]);
+
+  // A sheet takes the keyboard back while it closes, so wait until it has gone.
+  useEffect(() => {
+    if (!focusOn) return;
+    const timer = setTimeout(() => inputRef.current?.focus(), 350);
+    return () => clearTimeout(timer);
+  }, [focusOn]);
 
   const emitChange = useCallback(
     (nextPlainText: string, nextMarkdown: string) => {
@@ -179,23 +189,12 @@ export function RichChatInput({
                   gap: spacing.sm,
                 }}
               >
-                <Txt
-                  variant="label"
-                  tone="primary"
-                  style={{ fontWeight: "800" }}
-                >
-                  {suggestion.displayText}
-                </Txt>
-                <View style={{ minWidth: 0, flex: 1 }}>
-                  <Txt variant="label" numberOfLines={1}>
-                    {suggestion.label}
+                <Txt numberOfLines={1} style={{ flexShrink: 1 }}>{suggestion.displayText}</Txt>
+                {suggestion.detail ? (
+                  <Txt variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1, textAlign: "right" }}>
+                    {suggestion.detail}
                   </Txt>
-                  {suggestion.detail ? (
-                    <Txt variant="caption" tone="muted" numberOfLines={1}>
-                      {suggestion.detail}
-                    </Txt>
-                  ) : null}
-                </View>
+                ) : null}
               </PressableScale>
             ))
           ) : (
@@ -218,7 +217,7 @@ export function RichChatInput({
         style={{
           width: "100%",
           overflow: "hidden",
-          borderRadius: radii.md,
+          borderRadius: radii.xl,
           borderWidth: StyleSheet.hairlineWidth,
           borderColor:
             focused || activePanel ? color("primary") : color("border"),
@@ -333,8 +332,10 @@ export function RichChatInput({
               borderWidth: 0,
               backgroundColor: "transparent",
               color: color("foreground"),
+              fontFamily: fonts.regular,
               paddingHorizontal: spacing.xs,
-              paddingVertical: spacing.sm,
+              // Centers a single line in the 44-point box.
+              paddingVertical: 11.5,
               fontSize: 15,
               lineHeight: 21,
             }}
@@ -502,8 +503,8 @@ export function ComposerToolButton({
       haptic={false}
       onPress={onPress}
       style={{
-        minHeight: 40,
-        borderRadius: radii.sm,
+        minHeight: 44,
+        borderRadius: radii.pill,
         backgroundColor: color("muted"),
         paddingHorizontal: spacing.md,
         flexDirection: "row",
@@ -512,7 +513,7 @@ export function ComposerToolButton({
         opacity: disabled ? 0.45 : 1,
       }}
     >
-      <Icon size={17} color={color("foreground")} strokeWidth={2} />
+      <Icon size={17} color={color("foreground")} strokeWidth={1.75} />
       <Txt variant="label" numberOfLines={1}>
         {label}
       </Txt>
@@ -555,7 +556,7 @@ function CompactControl({
       <Icon
         size={18}
         color={active ? color("primary") : color("mutedForeground")}
-        strokeWidth={2.1}
+        strokeWidth={1.75}
       />
     </PressableScale>
   );
@@ -596,7 +597,7 @@ function FormatButton({
       <Icon
         size={17}
         color={active ? color("primary") : color("mutedForeground")}
-        strokeWidth={2.2}
+        strokeWidth={1.75}
       />
     </PressableScale>
   );

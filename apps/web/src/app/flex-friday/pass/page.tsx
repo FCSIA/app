@@ -231,7 +231,7 @@ function PassCard({
       <CardContent className="p-5">
         <div className="mb-4 flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            <div className="mb-1 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
               <CalendarDays size={12} />
               Flex Friday
               {group.type ? (
@@ -252,7 +252,7 @@ function PassCard({
         </div>
 
         <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             {sortedPasses.length} workshop{sortedPasses.length === 1 ? '' : 's'}
           </p>
           {sortedPasses.map((pass) => (

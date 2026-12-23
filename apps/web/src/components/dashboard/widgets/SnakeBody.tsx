@@ -1,9 +1,9 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { advanceSnake, snakeSnapshot, type SnakeGame, type SnakeSnapshot } from "./snake-game";
-import { startSnakeClock } from "./snake-clock";
-import { snakePoints } from "./snake-motion";
+import { advanceSnake, snakeSnapshot, type SnakeGame, type SnakeSnapshot } from "~/apps/shared/snake/snake-game";
+import { startSnakeClock } from "~/apps/shared/snake/snake-clock";
+import { snakePoints } from "~/apps/shared/snake/snake-motion";
 
 const rotation = { right: 0, down: 90, left: 180, up: 270 };
 

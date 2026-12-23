@@ -1,4 +1,6 @@
+import type { RosterCsvPreview } from "~/apps/shared/roster/roster-csv";
 import { errorMessage } from "../../lib/errors";
+
 export const MAX_STUDENT_IMPORT_ROWS = 200;
 
 export type StudentPathway =
@@ -21,13 +23,27 @@ export type CsvIssue = {
   message: string;
 };
 
-export type StudentCsvPreview = {
-  rows: StudentImportRow[];
+export type CsvPreview<T> = {
+  rows: T[];
   totalRows: number;
   invalidRows: number;
   issues: CsvIssue[];
   blockingIssues: CsvIssue[];
 };
+export type StudentCsvPreview = CsvPreview<StudentImportRow>;
+
+/** The website's roster checks, where one bad row holds back the whole file. */
+export function strictPreview<T>(review: RosterCsvPreview<T>): CsvPreview<T> {
+  const rowIssues = review.rows.flatMap((row) => row.issues.map((message) => ({ row: row.line, message })));
+  const issues = [...review.issues.map((message) => ({ message })), ...rowIssues];
+  return {
+    rows: review.rows.flatMap((row) => (row.value === undefined || row.issues.length ? [] : [row.value])),
+    totalRows: review.rows.length,
+    invalidRows: review.rows.filter((row) => row.issues.length).length,
+    issues,
+    blockingIssues: issues,
+  };
+}
 
 type CanonicalHeader = keyof StudentImportRow;
 type CsvRecord = { cells: string[]; line: number };
@@ -252,9 +268,10 @@ export function buildCredentialsCsv(
     email: string;
     temporaryPassword: string;
   }[],
+  idColumn: "student_id" | "administrator_id" = "student_id",
 ) {
   return buildCsv(
-    ["first_name", "last_name", "student_id", "email", "temporary_password"],
+    ["first_name", "last_name", idColumn, "email", "temporary_password"],
     credentials.map((student) => [
       student.firstName,
       student.lastName,

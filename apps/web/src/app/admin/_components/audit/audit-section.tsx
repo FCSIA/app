@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { CircleHelp, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DataTableCount, DataTableSection } from '@/components/data/data-table-section';
@@ -44,13 +44,23 @@ function auditCountLabel(audit: ReturnType<typeof useAdminAudit>) {
         ? 'event'
         : 'events';
   if (total != null)
-    return shown >= total
-      ? `${total.toLocaleString()} ${unit(total)}`
-      : `${shown.toLocaleString()} of ${total.toLocaleString()} ${unit(total)} loaded`;
+    return `${total.toLocaleString()} ${unit(total)}`;
   return audit.auditStatus === 'Exhausted'
     ? `${shown.toLocaleString()} ${unit(shown)}`
     : `${shown.toLocaleString()} ${unit(shown)} loaded`;
 }
+
+const SEARCH_HELP = [
+  ['person:', 'Who did it'],
+  ['action:', 'What they did'],
+  ['type: record:', 'What it was done to'],
+  ['text:', 'Words in the details'],
+  ['source:system', 'Done by the app, or source:person'],
+  ['after:2026-10-01', 'From this day on, in UTC'],
+  ['before:2026-10-02', 'Up to and including this day'],
+  ['"two words"', 'An exact phrase'],
+  ['-word', 'Leaves a word out'],
+] as const;
 
 export function AuditSection() {
   const audit = useAdminAudit();
@@ -85,14 +95,14 @@ export function AuditSection() {
               </PopoverTrigger>
               <PopoverContent align="end" className="w-80 text-sm">
                 <p className="font-medium">Search activity</p>
-                <p className="mt-2 text-muted-foreground">
-                  Combine person:, action:, type:, record:, text:, source:person
-                  or source:system. Quote phrases and use - to exclude a term.
-                </p>
-                <p className="mt-2 text-muted-foreground">
-                  after:2026-10-01 before:2026-10-02 includes both dates in UTC.
-                  Column date filters use your local time.
-                </p>
+                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-muted-foreground">
+                  {SEARCH_HELP.map(([term, meaning]) => (
+                    <Fragment key={term}>
+                      <dt className="font-mono text-xs leading-5 text-foreground">{term}</dt>
+                      <dd>{meaning}</dd>
+                    </Fragment>
+                  ))}
+                </dl>
               </PopoverContent>
             </Popover>
             <div className="md:hidden">

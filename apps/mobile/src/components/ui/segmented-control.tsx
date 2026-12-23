@@ -11,6 +11,8 @@ import { Txt } from "@/components/ui/typography";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
 
+const INSET = 4;
+
 export type Segment<T extends string> = {
   label: string;
   value: T;
@@ -37,7 +39,7 @@ export function SegmentedControl<T extends string>({
   );
   const thumbStyle = useAnimatedStyle(() => {
     const segmentWidth = segments.length
-      ? Math.max(0, width.value - 8) / segments.length
+      ? Math.max(0, width.value - INSET * 2) / segments.length
       : 0;
     const offset = index * segmentWidth;
     return {
@@ -63,9 +65,9 @@ export function SegmentedControl<T extends string>({
     <View
       onLayout={onLayout}
       style={{
-        minHeight: compact ? 44 : 48,
+        minHeight: compact ? 36 : 44,
         borderRadius: radii.pill,
-        padding: 4,
+        padding: INSET,
         backgroundColor: color("secondary"),
         flexDirection: "row",
         overflow: "hidden",
@@ -76,9 +78,9 @@ export function SegmentedControl<T extends string>({
         style={[
           {
             position: "absolute",
-            top: 4,
-            bottom: 4,
-            left: 4,
+            top: INSET,
+            bottom: INSET,
+            left: INSET,
             borderRadius: radii.pill,
             backgroundColor: color("card"),
           },
@@ -93,11 +95,11 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             haptic
-            hitSlop={compact ? { top: 4, bottom: 4 } : undefined}
+            hitSlop={compact ? { top: 8, bottom: 8 } : INSET}
             onPress={() => onChange(segment.value)}
             style={{
               flex: 1,
-              minHeight: compact ? 36 : 40,
+              minHeight: compact ? 28 : 36,
               alignItems: "center",
               justifyContent: "center",
               paddingHorizontal: spacing.xs,
@@ -111,6 +113,7 @@ export function SegmentedControl<T extends string>({
                   : color("mutedForeground"),
               }}
               numberOfLines={1}
+              maxFontSizeMultiplier={1.15}
             >
               {segment.label}
             </Txt>

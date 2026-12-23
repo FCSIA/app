@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readRouteList, SAVED_ROUTES_KEY } from "./saved-routes";
+import { SAVED_ROUTES_KEY } from "~/apps/shared/route-finder/saved-routes";
+import { readRouteList } from "./saved-routes";
 
 afterEach(() => vi.unstubAllGlobals());
 

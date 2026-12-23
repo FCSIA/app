@@ -3,7 +3,7 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { useMutation } from "@/lib/convex-react";
 import { FormScreen } from "@/components/screen";
-import { Button, Field, TextField, Txt } from "@/components/ui";
+import { Button, Field, PasswordField, Txt } from "@/components/ui";
 import { api } from "~/apps/convex/src/_generated/api";
 import { MIN_PASSWORD_LENGTH } from "~/apps/shared/limits";
 
@@ -44,20 +44,18 @@ export default function ForcedPasswordChangeScreen() {
       </Txt>
       <Field.Root>
         <Field.Label required>Temporary password</Field.Label>
-        <TextField
+        <PasswordField
           value={currentPassword}
           onChangeText={setCurrentPassword}
-          secureTextEntry
           autoComplete="current-password"
           accessibilityLabel="Temporary password"
         />
       </Field.Root>
       <Field.Root>
         <Field.Label required>New password</Field.Label>
-        <TextField
+        <PasswordField
           value={newPassword}
           onChangeText={setNewPassword}
-          secureTextEntry
           autoComplete="new-password"
           accessibilityLabel="New password"
         />
@@ -65,10 +63,9 @@ export default function ForcedPasswordChangeScreen() {
       </Field.Root>
       <Field.Root>
         <Field.Label required>Confirm new password</Field.Label>
-        <TextField
+        <PasswordField
           value={confirmPassword}
           onChangeText={setConfirmPassword}
-          secureTextEntry
           autoComplete="new-password"
           accessibilityLabel="Confirm new password"
         />

@@ -20,9 +20,9 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import type { Floor } from "./building-data";
-import { labelFor } from "./router";
-import { searchRooms } from "./room-search";
+import type { Floor } from "~/apps/shared/route-finder/building-data";
+import { labelFor } from "~/apps/shared/route-finder/router";
+import { searchRooms } from "~/apps/shared/route-finder/room-search";
 
 export type RoomChoice = { room: string; floor: Floor };
 

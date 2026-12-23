@@ -3,7 +3,8 @@ import { format } from 'date-fns';
 export const AUDIT_FETCH_LIMIT = 50;
 
 export function formatRoleLabel(role: string) {
-  return role.replace(/_/g, ' ');
+  const words = role.replace(/_/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export function formatPathwayLabel(pathway?: string | null) {

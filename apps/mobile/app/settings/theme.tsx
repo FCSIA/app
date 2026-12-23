@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { View, StyleSheet } from "react-native";
 import { Check, RotateCcw } from "lucide-react-native";
 import {
+  blackOrWhiteOn,
+  contrastRatio,
   hexToHslToken,
   hsl,
   hslTokenToRgb,
@@ -13,19 +15,24 @@ import {
   type ThemeName,
   type ThemeTokens,
 } from "@ia/design-tokens";
-import { Screen } from "@/components/screen";
-import { Button, PressableScale, Section, TextField, Txt, Switch, ListRow, useToast } from "@/components/ui";
+import { AppDetailHeader } from "@/components/screen";
+import { SwipePages } from "@/components/swipe-pages";
+import { Button, PressableScale, TextField, Txt, Switch, ListRow, useToast } from "@/components/ui";
+import { useCurrentUser } from "@/lib/auth";
+import { useMutation } from "@/lib/convex-react";
+import { errorMessage } from "@/lib/errors";
 import { useGifAutoplay } from "@/lib/gif-playback";
 import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { layout, radii, spacing } from "@/lib/tokens";
+import { api } from "~/apps/convex/src/_generated/api";
 
 const names = THEME_NAMES;
 const editableColors = [
   { key: "background", label: "Background" },
-  { key: "card", label: "Surface" },
+  { key: "card", label: "Cards" },
   { key: "foreground", label: "Text" },
-  { key: "primary", label: "Primary" },
-  { key: "accent", label: "Accent" },
+  { key: "primary", label: "Buttons" },
+  { key: "accent", label: "Highlights" },
 ] as const;
 
 const themeLabels: Record<ThemeName, string> = {
@@ -51,11 +58,9 @@ const swatches = [
 ] as const;
 
 export default function ThemeScreen() {
-  const { autoplay, setAutoplay } = useGifAutoplay();
   const theme = useTheme();
-  const { width } = useWindowDimensions();
   const { showToast } = useToast();
-  const isWide = width >= 720;
+  const [openColor, setOpenColor] = useState<string | null>(editableColors[0].key);
   const [draftHex, setDraftHex] = useState<Record<string, string>>(() => makeDraft(theme.customTokens));
   const customPreview = useMemo(() => {
     const next = { ...theme.customTokens };
@@ -66,6 +71,8 @@ export default function ThemeScreen() {
     applyReadablePairs(next);
     return next;
   }, [draftHex, theme.customTokens]);
+
+  const problem = unreadableText(customPreview);
 
   function selectTheme(name: ThemeName) {
     theme.setTheme(name);
@@ -89,24 +96,17 @@ export default function ThemeScreen() {
   }
 
   return (
-    <Screen
-      title="Appearance"
-      contentContainerStyle={{ gap: spacing.xl }}
-    >
-      <Section title="Animations">
-        <ListRow title="Autoplay GIFs" subtitle="Play automatically on this device. Turn off to start paused. Reduced motion starts paused; individual play buttons still work." trailing={
-          <Switch label="Autoplay GIFs" value={autoplay} onValueChange={(next) => {
-            void setAutoplay(next).catch(() => showToast({ title: 'Could not save playback preference', tone: 'warning' }));
-          }} />
-        } />
-      </Section>
-      <Section title="Theme">
+    <SwipePages
+      header={(menu) => <AppDetailHeader title="Appearance" menu={menu} />}
+      pages={[
+        { id: "theme", title: "Theme", content: (
         <View
           accessibilityRole="radiogroup"
           style={{
             overflow: "hidden",
             borderRadius: radii.lg,
-            borderWidth: 1,
+            borderWidth: theme.cardBorder,
+            boxShadow: theme.cardShadow,
             borderColor: theme.color("border"),
             backgroundColor: theme.color("card"),
           }}
@@ -122,17 +122,17 @@ export default function ThemeScreen() {
                 accessibilityState={{ checked: selected, selected }}
                 onPress={() => selectTheme(name)}
                 style={{
-                  minHeight: 64,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.sm,
+                  minHeight: layout.rowMinHeight,
+                  paddingHorizontal: spacing.lg,
+                  paddingVertical: spacing.md,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: spacing.md,
-                  borderTopWidth: index === 0 ? 0 : 1,
+                  borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
                   borderTopColor: theme.color("border"),
                 }}
               >
-                <Txt numberOfLines={1} style={{ flex: 1, fontWeight: "700" }}>
+                <Txt numberOfLines={1} style={{ flex: 1 }}>
                   {themeLabels[name]}
                 </Txt>
                 <View
@@ -156,32 +156,29 @@ export default function ThemeScreen() {
             );
           })}
         </View>
-      </Section>
-
-      <Section title="Custom colors">
-        <Txt tone="muted">Choose a swatch or enter a hex value. Save to apply the theme.</Txt>
-        <View>
+        ) },
+        { id: "custom", title: "Colors", content: (
+          <>
+                <View>
           {editableColors.map((item, index) => (
             <ColorEditor
               key={item.key}
               label={item.label}
               value={draftHex[item.key]}
               preview={hexToRgb(draftHex[item.key]) ?? hsl(customPreview[item.key])}
-              isWide={isWide}
+              open={openColor === item.key}
               separated={index > 0}
-              border={theme.color("border")}
-              errorBorder={theme.color("destructive")}
-              selectedBorder={theme.color("primary")}
+              onOpen={() => setOpenColor(openColor === item.key ? null : item.key)}
               onChange={(value) => updateDraft(item.key, value)}
-              onSwatch={(value) => updateDraft(item.key, value)}
             />
           ))}
         </View>
 
         <ThemePreview tokens={customPreview} />
+        {problem ? <Txt tone="destructive" accessibilityLiveRegion="polite">{problem}</Txt> : null}
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-          <Button title="Save custom" onPress={saveCustom} style={{ flexGrow: 1, minWidth: 180 }} />
+          <Button title="Save colors" disabled={!!problem} onPress={saveCustom} style={{ flexGrow: 1, minWidth: 180 }} />
           <Button
             title="Reset"
             variant="tertiary"
@@ -190,82 +187,110 @@ export default function ThemeScreen() {
             style={{ minWidth: 112 }}
           />
         </View>
-      </Section>
-    </Screen>
+          </>
+        ) },
+        { id: "display", title: "Display", content: <DisplaySettings /> },
+      ]}
+    />
   );
 }
 
+function DisplaySettings() {
+  const { autoplay, setAutoplay } = useGifAutoplay();
+  const use24HourTime = useCurrentUser()?.use24HourTime ?? false;
+  const updateTimeFormat = useMutation(api.users.me.updateTimeFormat);
+  const { showToast } = useToast();
+  const [savingClock, setSavingClock] = useState(false);
+
+  async function changeClock(next: boolean) {
+    setSavingClock(true);
+    try {
+      await updateTimeFormat({ use24HourTime: next });
+    } catch (error) {
+      showToast({ title: "Clock not changed", body: errorMessage(error), tone: "warning" });
+    } finally {
+      setSavingClock(false);
+    }
+  }
+
+  return (
+    <View style={{ gap: spacing.md }}>
+      <ListRow title="24-hour clock" trailing={
+        <Switch label="24-hour clock" value={use24HourTime} disabled={savingClock} onValueChange={(next) => void changeClock(next)} />
+      } />
+      <ListRow title="Autoplay GIFs" trailing={
+        <Switch label="Autoplay GIFs" value={autoplay} onValueChange={(next) => {
+          void setAutoplay(next).catch(() => showToast({ title: "Playback setting not saved", tone: "warning" }));
+        }} />
+      } />
+    </View>
+  );
+}
+
+/** One color on one line. Its swatches open underneath when it is the one being changed. */
 function ColorEditor({
   label,
   value,
   preview,
-  isWide,
+  open,
   separated,
-  border,
-  errorBorder,
-  selectedBorder,
+  onOpen,
   onChange,
-  onSwatch,
 }: {
   label: string;
   value: string;
   preview: string;
-  isWide: boolean;
+  open: boolean;
   separated: boolean;
-  border: string;
-  errorBorder: string;
-  selectedBorder: string;
+  onOpen: () => void;
   onChange: (value: string) => void;
-  onSwatch: (value: string) => void;
 }) {
+  const { color } = useTheme();
   const isValid = parseHex(value) !== null;
   const normalizedValue = normalizeHexInput(value).toLowerCase();
 
   return (
-    <View
-      style={{
-        flexDirection: isWide ? "row" : "column",
-        alignItems: isWide ? "flex-start" : "stretch",
-        gap: spacing.lg,
-        paddingVertical: spacing.lg,
-        borderTopWidth: separated ? 1 : 0,
-        borderTopColor: border,
-      }}
-    >
-      <View style={{ width: isWide ? 232 : "100%", flexDirection: "row", alignItems: "flex-start", gap: spacing.md }}>
-        <ColorPreview color={preview} border={border} size={44} />
-        <View style={{ flex: 1, gap: spacing.xs }}>
+    <View style={{ paddingVertical: spacing.sm, borderTopWidth: separated ? 1 : 0, borderTopColor: color("border") }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+        <PressableScale
+          accessibilityLabel={`${label} color`}
+          accessibilityState={{ expanded: open }}
+          onPress={onOpen}
+          style={{ flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: spacing.md }}
+        >
+          <ColorPreview color={preview} border={color("border")} size={26} />
           <Txt variant="label">{label}</Txt>
+        </PressableScale>
+        <View style={{ width: 118 }}>
           <TextField
             accessibilityLabel={`${label} hex value`}
             accessibilityHint="Enter three or six hexadecimal digits."
+            density="compact"
             value={value}
             onChangeText={onChange}
+            onFocus={open ? undefined : onOpen}
             placeholder="#f97316"
             autoCapitalize="none"
             autoCorrect={false}
-            style={{ minHeight: 44, borderColor: isValid ? border : errorBorder }}
+            style={{ borderColor: color(isValid ? "border" : "destructive") }}
           />
-          {!isValid ? (
-            <Txt variant="caption" tone="destructive">
-              Enter 3 or 6 hex digits.
-            </Txt>
-          ) : null}
         </View>
       </View>
-
-      <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap" }}>
-        {swatches.map((swatch) => (
-          <ColorSwatch
-            key={swatch}
-            color={swatch}
-            selected={normalizedValue === swatch}
-            border={border}
-            selectedBorder={selectedBorder}
-            onPress={() => onSwatch(swatch)}
-          />
-        ))}
-      </View>
+      {!isValid ? <Txt variant="caption" tone="destructive">Enter 3 or 6 hex digits.</Txt> : null}
+      {open ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+          {swatches.map((swatch) => (
+            <ColorSwatch
+              key={swatch}
+              color={swatch}
+              selected={normalizedValue === swatch}
+              border={color("border")}
+              selectedBorder={color("primary")}
+              onPress={() => onChange(swatch)}
+            />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -290,7 +315,7 @@ function ThemePreview({ tokens }: { tokens: ThemeTokens }) {
           borderWidth: 1,
           borderColor: hsl(tokens.border),
           backgroundColor: hsl(tokens.card),
-          padding: spacing.md,
+          padding: spacing.lg,
           gap: spacing.md,
         }}
       >
@@ -298,7 +323,7 @@ function ThemePreview({ tokens }: { tokens: ThemeTokens }) {
           <Txt variant="label" style={{ color: hsl(tokens.cardForeground) }}>
             Preview
           </Txt>
-          <Txt style={{ color: hsl(tokens.cardForeground) }}>Tomorrow's schedule is ready.</Txt>
+          <Txt style={{ color: hsl(tokens.cardForeground) }}>Tomorrow’s schedule is ready.</Txt>
           <Txt variant="caption" style={{ color: hsl(tokens.mutedForeground) }}>
             Four classes · First period at 8:55 AM
           </Txt>
@@ -307,7 +332,7 @@ function ThemePreview({ tokens }: { tokens: ThemeTokens }) {
           style={{
             alignSelf: "flex-start",
             minHeight: 44,
-            borderRadius: radii.md,
+            borderRadius: radii.pill,
             backgroundColor: hsl(tokens.primary),
             paddingHorizontal: spacing.lg,
             alignItems: "center",
@@ -356,7 +381,7 @@ function ColorSwatch({
       accessibilityLabel={`Use ${color}`}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+      style={{ width: "20%", height: 44, alignItems: "center", justifyContent: "center" }}
     >
       <View
         style={{
@@ -419,11 +444,20 @@ function applyReadablePairs(tokens: ThemeTokens) {
 }
 
 function readableForeground(token: string) {
-  const hex = hslTokenToHex(token);
-  const rgb = parseHex(hex);
-  if (!rgb) return "0 0% 100%";
-  const luminance = (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255;
-  return luminance > 0.58 ? "150 10% 10%" : "0 0% 100%";
+  const rgb = parseHex(hslTokenToHex(token));
+  return rgb && blackOrWhiteOn(rgb) === "black" ? "150 10% 10%" : "0 0% 100%";
+}
+
+/** Says which colors would leave words unreadable, so they can't be saved by accident. */
+function unreadableText(tokens: ThemeTokens) {
+  const clashes = (["background", "card"] as const).filter((key) => {
+    const text = parseHex(hslTokenToHex(tokens.foreground));
+    const behind = parseHex(hslTokenToHex(tokens[key]));
+    return text && behind && contrastRatio(text, behind) < 4.5;
+  });
+  if (!clashes.length) return null;
+  const where = clashes.map((key) => (key === "card" ? "cards" : "the background")).join(" and ");
+  return `Text is too hard to read on ${where}. Make one lighter or darker.`;
 }
 
 function readableMuted(foreground: string, background: string) {

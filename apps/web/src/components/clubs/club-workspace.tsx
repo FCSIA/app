@@ -72,10 +72,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useCurrentUser } from "@/lib/auth";
 import { CARD_SURFACE_FOREGROUND } from "@/lib/surface-classes";
 import { DisclosureTitle } from "@/components/ui/pressable";
-import {
-  formatMuteRemaining,
-  useMutedChannels,
-} from "@/components/notifications/channel-notification-settings";
+import { useMutedChannels } from "@/components/notifications/channel-notification-settings";
+import { formatMuteRemaining } from "~/apps/shared/channel-notifications";
 import { ancestorIds } from "@/lib/club-units";
 import { cn } from "@/lib/utils";
 import type {

@@ -29,20 +29,18 @@ export const SCHEDULE_WEEKDAYS: ScheduleWeekday[] = [
 ];
 
 export const BASE_BLOCKS = [
-  { label: "Period 1", periodNumber: 1, startTime: "08:10", endTime: "08:55" },
-  { label: "Period 2", periodNumber: 2, startTime: "09:00", endTime: "09:45" },
-  { label: "Period 3", periodNumber: 3, startTime: "09:50", endTime: "10:35" },
-  { label: "Period 4", periodNumber: 4, startTime: "10:40", endTime: "11:25" },
-  { label: "Lunch", periodNumber: null, startTime: "11:25", endTime: "11:55" },
-  { label: "Period 5", periodNumber: 5, startTime: "11:55", endTime: "12:40" },
-  { label: "Period 6", periodNumber: 6, startTime: "12:45", endTime: "13:30" },
-  { label: "Period 7", periodNumber: 7, startTime: "13:35", endTime: "14:20" },
-  { label: "Period 8", periodNumber: 8, startTime: "14:30", endTime: "15:15" },
+  { label: "Period 1", periodNumber: 1, startTime: "08:55", endTime: "09:45" },
+  { label: "Period 2", periodNumber: 2, startTime: "09:49", endTime: "10:39" },
+  { label: "Period 3", periodNumber: 3, startTime: "10:43", endTime: "11:33" },
+  { label: "Period 4", periodNumber: 4, startTime: "11:37", endTime: "12:27" },
+  { label: "Flex / Success Skills", periodNumber: null, startTime: "12:31", endTime: "12:36" },
+  { label: "Period 5", periodNumber: 5, startTime: "12:40", endTime: "13:30" },
+  { label: "Period 6", periodNumber: 6, startTime: "13:34", endTime: "14:24" },
+  { label: "Period 7", periodNumber: 7, startTime: "14:28", endTime: "15:18" },
+  { label: "Period 8", periodNumber: 8, startTime: "15:22", endTime: "16:15" },
 ] as const;
 
-export const REGULAR_TEMPLATE_BLOCKS = BASE_BLOCKS.filter(
-  (block) => block.periodNumber !== null,
-);
+export const REGULAR_TEMPLATE_BLOCKS = BASE_BLOCKS;
 
 const INTRO_BY_PATHWAY: Record<Pathway, string[]> = {
   ENGINEERING: [

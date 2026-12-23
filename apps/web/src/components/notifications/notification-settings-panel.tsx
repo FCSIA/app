@@ -7,6 +7,7 @@ import { useQuery } from '@/lib/convex-react';
 import { api } from '~/apps/convex/src/_generated/api';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { Tooltip } from '@/components/ui/tooltip';
 import { useShape } from '@/lib/shape-context';
 import { buildNotificationChannelTree, type NotificationChannelNode } from './notification-channel-tree';
 import type { FunctionReturnType } from 'convex/server';
@@ -21,6 +22,7 @@ import {
   ChevronUp,
   Hash,
   FolderOpen,
+  Info,
   Megaphone,
   MessageSquareText,
   ShieldAlert,
@@ -149,12 +151,14 @@ export function NotificationSettingsPanel() {
             <div className="flex items-center gap-2">
               <AtSign className="size-4 text-primary-ink" aria-hidden />
               <h2 className="text-sm font-semibold text-foreground">Club notifications</h2>
+              {involvedClubs.length > 0 ? (
+                <Tooltip content="Mentions follow your general setting until you change a channel. Turning off a club pauses its alerts.">
+                  <Button type="button" variant="ghost" size="icon-compact" aria-label="How club notifications work">
+                    <Info />
+                  </Button>
+                </Tooltip>
+              ) : null}
             </div>
-            {involvedClubs.length > 0 ? (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Channel mentions follow <a className="underline" href="#notification-global-CLUB_CHANNEL_MENTION">your general mention setting</a> until you change a channel. Turning off a club pauses its alerts.
-              </p>
-            ) : null}
           </div>
           {clubsLoading ? (
             <p className="text-sm text-muted-foreground">Loading...</p>

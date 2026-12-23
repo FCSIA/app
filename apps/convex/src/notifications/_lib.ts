@@ -1,5 +1,7 @@
 import { preferenceScopeKey } from "../../../shared/notifications";
 import { v } from "convex/values";
+import { createDocLoader, type DocLoader } from "../../lib/docLoader";
+import { userSummary } from "../summaries";
 import { preferenceIsOn } from "./deliveryPreference";
 import type { QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -21,6 +23,17 @@ export const notificationValidator = v.object({
   body: v.string(),
   href: v.string(),
   subject: notificationSubjectValidator,
+  /** Who it is from, for messages and friends, so clients can show their photo. */
+  person: v.union(
+    v.object({
+      _id: v.id("users"),
+      firstName: v.string(),
+      lastName: v.string(),
+      preferredName: v.optional(v.string()),
+      avatarUrl: v.optional(v.string()),
+    }),
+    v.null(),
+  ),
   isRead: v.boolean(),
   createdAt: v.string(),
 });
@@ -63,14 +76,32 @@ export async function toNotifications(ctx: QueryCtx, rows: Doc<"notificationDeli
   }
   const reports = await Promise.all([...reportIds].map((id) => ctx.db.get(id)));
   const feedbackIds = new Set(reports.flatMap((report) => report?.contentType === "GENERAL" ? [report._id] : []));
-  return rows.map((row) => toNotification(
+  const loader = createDocLoader(ctx);
+  return Promise.all(rows.map(async (row) => toNotification(
     row.category === "CONTENT_MODERATED" && row.subject.kind === "moderationReport" && feedbackIds.has(row.subject.reportId)
       ? { ...row, category: "FEEDBACK" }
       : row,
-  ));
+    await notificationPerson(loader, row),
+  )));
 }
 
-export function toNotification(row: Doc<"notificationDeliveries">) {
+/** The person behind a notification: who wrote the message, or the other friend. */
+async function notificationPerson(loader: DocLoader, { subject, userId }: Doc<"notificationDeliveries">) {
+  let personId: Id<"users"> | undefined;
+  if (subject.kind === "friendSchedule") {
+    personId = subject.friendUserId;
+  } else if (subject.kind === "clubMessage") {
+    const message = await loader.get(subject.messageId);
+    if (message && !message.deletedAt) personId = message.authorId;
+  } else if (subject.kind === "friendRequest") {
+    const friendship = await loader.get(subject.friendshipId);
+    if (friendship) personId = friendship.requesterId === userId ? friendship.addresseeId : friendship.requesterId;
+  }
+  const person = personId ? await loader.get(personId) : null;
+  return person ? userSummary(person) : null;
+}
+
+function toNotification(row: Doc<"notificationDeliveries">, person: Awaited<ReturnType<typeof notificationPerson>>) {
   return {
     id: row._id,
     category: row.category,
@@ -78,6 +109,7 @@ export function toNotification(row: Doc<"notificationDeliveries">) {
     body: row.body,
     href: row.href,
     subject: normalizeSubject(row.subject),
+    person,
     isRead: row.isRead,
     createdAt: new Date(row.createdAt).toISOString(),
   };

@@ -55,6 +55,12 @@ const StableViewport = memo(
 const ScrollbarVisibleContext = createContext(true);
 const SCROLL_LINGER_MS = 600;
 
+/** Shades the side a horizontal area can still scroll toward. */
+const SIDE_CUES = cn(
+  "before:pointer-events-none before:absolute before:inset-y-0 before:left-[var(--pin-l,0px)] before:z-20 before:w-6 before:bg-linear-to-r before:from-black/15 before:to-transparent before:opacity-0 before:transition-opacity data-more-left:before:opacity-100 dark:before:from-black/45 data-pinned:before:hidden",
+  "after:pointer-events-none after:absolute after:inset-y-0 after:right-[var(--pin-r,0px)] after:z-20 after:w-6 after:bg-linear-to-l after:from-black/15 after:to-transparent after:opacity-0 after:transition-opacity data-more-right:after:opacity-100 dark:after:from-black/45 data-pinned:after:hidden",
+);
+
 type ScrollAreaOrientation = "vertical" | "horizontal" | "both";
 
 interface ScrollAreaProps
@@ -77,6 +83,13 @@ function updateViewportEdges(viewport: HTMLDivElement) {
   const atEnd = viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 1;
   viewport.dataset.atScrollStart = String(atStart);
   viewport.dataset.atScrollEnd = String(atEnd);
+  const root = viewport.parentElement;
+  if (!root) return;
+  root.toggleAttribute("data-more-left", viewport.scrollLeft > 1);
+  root.toggleAttribute(
+    "data-more-right",
+    viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 1,
+  );
 }
 
 const ScrollArea = forwardRef<
@@ -180,7 +193,7 @@ const ScrollArea = forwardRef<
             role="group"
             data-slot="scroll-area"
             aria-roledescription="scroll area"
-            className={cn("relative overflow-hidden", className)}
+            className={cn("relative overflow-hidden", orientation !== "vertical" && SIDE_CUES, className)}
             {...props}
           >
             <div
@@ -204,7 +217,7 @@ const ScrollArea = forwardRef<
               ref={ref}
               data-slot="scroll-area"
               type="always"
-              className={cn("relative overflow-hidden", className)}
+              className={cn("relative overflow-hidden", orientation !== "vertical" && SIDE_CUES, className)}
               onPointerEnter={handlePointerEnter}
               onPointerLeave={handlePointerLeave}
               {...props}

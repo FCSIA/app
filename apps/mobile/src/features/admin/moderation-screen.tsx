@@ -1,20 +1,22 @@
 import { errorMessage } from "@/lib/errors";
+import { REPORTED_CONTENT_LABELS } from "~/apps/shared/labels";
 import { isStaff } from "~/apps/shared/roles";
 import { displayName } from '~/apps/shared/user-name';
 import { useMemo, useRef, useState } from "react";
 import { Alert, View } from "react-native";
+import { router, type Href } from "expo-router";
 import { useMutation, useStreamPaginatedQuery, useQuery, useTransientQuery } from "@/lib/convex-react";
 import type { FunctionReturnType } from "convex/server";
 import { Flag, Plus, ShieldAlert, Trash2 } from "lucide-react-native";
-import { Screen } from "@/components/screen";
+import { AppDetailHeader, Screen } from "@/components/screen";
 import {
-  Badge,
+  Avatar,
   Button,
   Empty,
   IconButton,
   PressableScale,
+  RowGroup,
   Section,
-  SegmentedControl,
   Sheet,
   SkeletonList,
   TextField,
@@ -23,7 +25,7 @@ import {
 } from "@/components/ui";
 import { useLiveCurrentUser } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
-import { radii, spacing } from "@/lib/tokens";
+import { layout, radii, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 import type { Id } from "~/apps/convex/src/_generated/dataModel";
 
@@ -82,7 +84,7 @@ export function ModerationScreen() {
       setReviewNote("");
     } catch (error) {
       showToast({
-        title: "Report wasn't updated",
+        title: "Report not updated",
         body: errorMessage(error),
         tone: "warning",
       });
@@ -96,7 +98,7 @@ export function ModerationScreen() {
     if (!reviewNote.trim()) return;
     Alert.alert(
       "Dismiss this report?",
-      "It will leave the pending queue with your review note attached.",
+      "It moves to Dismissed with your note.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Dismiss", style: "destructive", onPress: () => void submitReview("DISMISSED") },
@@ -105,8 +107,9 @@ export function ModerationScreen() {
   }
 
   return (
-    <Screen title="Moderation">
-      <SegmentedControl segments={statuses} value={status} onChange={setStatus} />
+    <Screen
+      header={<AppDetailHeader title="Moderation" menu={{ label: "Choose which reports to see", options: statuses, value: status, onChange: setStatus }} />}
+    >
 
       <Section title="Reports">
         {queueStatus === "LoadingFirstPage" ? (
@@ -114,8 +117,8 @@ export function ModerationScreen() {
         ) : reports.length === 0 ? (
           <Empty
             icon={Flag}
-            title={hasMore ? "More reports are available" : `No ${status.toLowerCase()} reports`}
-            body={!hasMore && status === "PENDING" ? "The review queue is clear." : undefined}
+            title={hasMore ? "No reports on this page" : `No ${status.toLowerCase()} reports`}
+            body={hasMore ? "Load more to keep looking." : undefined}
           />
         ) : (
           <ReportList reports={reports} onOpen={openReport} />
@@ -132,18 +135,16 @@ export function ModerationScreen() {
 
       <KeywordRules />
 
-      <Sheet open={selectedId !== null} onClose={closeReport} title="Review report" snapPoints={["72%", "90%"]}>
+      <Sheet open={selectedId !== null} onClose={closeReport} title={selectedReport ? `Reported ${contentLabel(selectedReport).toLowerCase()}` : "Report"} snapPoints={["72%", "90%"]}>
         {selectedReport ? (
           <>
-            <View style={{ gap: spacing.sm }}>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                <Badge label={humanize(selectedReport.contentType)} variant="dot" />
-                {selectedReport.isEscalated ? <Badge label="Escalated" color="amber" /> : null}
-              </View>
-              <Txt variant="section">{selectedReport.reason}</Txt>
+            <ReportedContent report={selectedReport} onOpen={closeReport} />
+            <View style={{ gap: layout.textGap }}>
               <Txt variant="caption" tone="muted">
-                {reportContext(selectedReport)}
+                {selectedReport.submitter ? displayName(selectedReport.submitter) : "Someone"} reported this {formatDateTime(selectedReport.createdAt)}
+                {selectedReport.isEscalated ? " · Escalated" : ""}
               </Txt>
+              <Txt>{selectedReport.reason}</Txt>
             </View>
 
             <View style={{ gap: spacing.xs }}>
@@ -153,15 +154,13 @@ export function ModerationScreen() {
                 editable={!updatingId && canReview}
                 multiline
                 numberOfLines={4}
-                placeholder="Record what you reviewed and why"
+                placeholder="What you checked and decided"
                 value={reviewNote}
                 onChangeText={setReviewNote}
                 style={{ minHeight: 104 }}
               />
-              {canReview ? (
-                <Txt variant="caption" tone={reviewNote.trim() ? "muted" : "destructive"}>
-                  A note is required before closing a report.
-                </Txt>
+              {canReview && !reviewNote.trim() ? (
+                <Txt>Add a note to close the report.</Txt>
               ) : null}
             </View>
 
@@ -189,37 +188,101 @@ export function ModerationScreen() {
             ) : null}
           </>
         ) : selectedId ? (
-          <Txt tone="muted">{selectedReport === null ? "Report unavailable." : "Loading report…"}</Txt>
+          <Txt>{selectedReport === null ? "This report was removed." : "Loading report…"}</Txt>
         ) : null}
       </Sheet>
     </Screen>
   );
 }
 
-function ReportList({ reports, onOpen }: { reports: Report[]; onOpen: (report: Report) => void }) {
+/** The item itself, so a report can be judged without hunting for it. */
+function ReportedContent({ report, onOpen }: { report: Report; onOpen: () => void }) {
   const { color } = useTheme();
+  const { showToast } = useToast();
+  const content = useTransientQuery(api.moderation.reports.getReportedContent, { reportId: report._id });
+  const deleteMessage = useMutation(api.clubs.channels.deleteMessage);
+  const [deleting, setDeleting] = useState(false);
+  if (content === undefined) return <SkeletonList count={1} />;
+  if (content === null) return null;
+
+  const author = report.reportedUser ? displayName(report.reportedUser) : null;
+  const { href, deletableMessageId } = content;
+  const kind = contentLabel(report).toLowerCase();
+
+  async function remove(messageId: Id<"clubChannelMessages">) {
+    setDeleting(true);
+    try {
+      await deleteMessage({ messageId });
+      showToast({ title: "Message deleted", tone: "success" });
+    } catch (error) {
+      showToast({ title: "Message not deleted", body: errorMessage(error), tone: "warning" });
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
-    <View
-      style={{
-        overflow: "hidden",
-        borderRadius: radii.lg,
-        backgroundColor: color("secondary"),
-      }}
-    >
-      {reports.map((report, index) => (
-        <ButtonlessReportRow
-          key={report._id}
-          report={report}
-          last={index === reports.length - 1}
-          onPress={() => onOpen(report)}
-        />
+    <View style={{ gap: spacing.sm, borderRadius: radii.lg, backgroundColor: color("secondary"), padding: spacing.lg }}>
+      {author || content.place ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+          {author ? <Avatar person={report.reportedUser} size={36} /> : null}
+          <View style={{ flex: 1 }}>
+            {author ? <Txt variant="label">{author}</Txt> : null}
+            {content.place ? <Txt variant="caption" tone="muted">{content.place}</Txt> : null}
+          </View>
+        </View>
+      ) : null}
+      {content.isDeleted ? (
+        <Txt>This {kind} was deleted.</Txt>
+      ) : content.text ? (
+        <Txt selectable>{content.text}</Txt>
+      ) : null}
+      {content.attachmentNames.map((name, index) => (
+        <Txt key={`${index}-${name}`} variant="caption" tone="muted">Attached: {name}</Txt>
       ))}
+      {!content.isDeleted && (href || deletableMessageId) ? (
+        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          {href ? (
+            <Button
+              title={deletableMessageId ? "Open in chat" : `Open ${kind}`}
+              size="sm"
+              variant="tertiary"
+              onPress={() => {
+                onOpen();
+                router.push(href as Href);
+              }}
+            />
+          ) : null}
+          {deletableMessageId ? (
+            <Button
+              title="Delete message"
+              size="sm"
+              icon={Trash2}
+              variant="destructive"
+              loading={deleting}
+              onPress={() =>
+                Alert.alert("Delete this message?", "It’s removed for everyone in the channel. This can’t be undone.", [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Delete", style: "destructive", onPress: () => void remove(deletableMessageId) },
+                ])
+              }
+            />
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
 
-function ButtonlessReportRow({ report, last, onPress }: { report: Report; last: boolean; onPress: () => void }) {
+function ReportList({ reports, onOpen }: { reports: Report[]; onOpen: (report: Report) => void }) {
+  return (
+    <RowGroup inset={spacing.lg}>
+      {reports.map((report) => <ReportRow key={report._id} report={report} onPress={() => onOpen(report)} />)}
+    </RowGroup>
+  );
+}
+
+function ReportRow({ report, onPress }: { report: Report; onPress: () => void }) {
   const { color } = useTheme();
 
   return (
@@ -228,22 +291,20 @@ function ButtonlessReportRow({ report, last, onPress }: { report: Report; last: 
       accessibilityLabel={`Review report: ${report.reason}`}
       onPress={onPress}
       style={{
-        minHeight: 74,
+        minHeight: 60,
         justifyContent: "center",
-        gap: spacing.xs,
-        paddingHorizontal: spacing.md,
+        gap: layout.textGap,
+        paddingHorizontal: spacing.lg,
         paddingVertical: spacing.md,
-        borderBottomWidth: last ? 0 : 1,
-        borderBottomColor: color("border"),
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm }}>
-        <Txt variant="label" numberOfLines={2} style={{ flex: 1, fontSize: 14 }}>
+        <Txt variant="label" numberOfLines={2} style={{ flex: 1 }}>
           {report.reason}
         </Txt>
-        {report.isEscalated ? <ShieldAlert size={16} color={color("destructive")} /> : null}
+        {report.isEscalated ? <ShieldAlert size={16} color={color("destructive")} strokeWidth={1.75} /> : null}
       </View>
-      <Txt variant="caption" tone="muted" numberOfLines={2}>
+      <Txt variant="label" numberOfLines={2} style={{ fontWeight: "400" }}>
         {reportContext(report)}
       </Txt>
     </PressableScale>
@@ -270,10 +331,10 @@ function KeywordRules() {
     try {
       await addRule({ keyword: normalizedKeyword });
       setKeyword("");
-      showToast({ title: "Safety rule added", tone: "success" });
+      showToast({ title: "Word added", tone: "success" });
     } catch (error) {
       showToast({
-        title: "Rule wasn't added",
+        title: "Word not added",
         body: errorMessage(error),
         tone: "warning",
       });
@@ -287,10 +348,10 @@ function KeywordRules() {
     setRemovingId(ruleId);
     try {
       await removeRule({ ruleId });
-      showToast({ title: "Safety rule removed", tone: "success" });
+      showToast({ title: "Word removed", tone: "success" });
     } catch (error) {
       showToast({
-        title: "Rule wasn't removed",
+        title: "Word not removed",
         body: errorMessage(error),
         tone: "warning",
       });
@@ -300,23 +361,23 @@ function KeywordRules() {
   }
 
   function confirmRemove(ruleId: Id<"moderationKeywordRules">, value: string) {
-    Alert.alert("Remove safety rule?", `“${value}” will no longer be flagged by the local rule.`, [
+    Alert.alert(`Remove “${value}”?`, "New preferred names can use it again.", [
       { text: "Cancel", style: "cancel" },
       { text: "Remove", style: "destructive", onPress: () => void removeKeyword(ruleId) },
     ]);
   }
 
   return (
-    <Section title="Safety rules">
-      <Txt variant="caption" tone="muted">
-        Add local terms that should be flagged in club channels.
+    <Section title="Blocked words">
+      <Txt>
+        A preferred name with one of these is hidden and reported here. Chat messages aren’t checked.
       </Txt>
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
         <TextField
-          accessibilityLabel="New safety rule"
+          accessibilityLabel="New blocked word"
           autoCapitalize="none"
           autoCorrect={false}
-          placeholder="Term or phrase"
+          placeholder="Word or phrase"
           value={keyword}
           onChangeText={setKeyword}
           onSubmitEditing={() => void addKeyword()}
@@ -335,53 +396,35 @@ function KeywordRules() {
       {rules === undefined ? (
         <SkeletonList count={2} />
       ) : rules.length === 0 ? (
-        <Txt variant="caption" tone="muted">No local rules.</Txt>
+        <Txt>No blocked words yet.</Txt>
       ) : (
-        <View style={{ gap: spacing.xs }}>
+        <RowGroup inset={spacing.lg}>
           {rules.map((rule) => (
-            <View
-              key={rule._id}
-              style={{
-                minHeight: 50,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.md,
-                paddingLeft: spacing.md,
-                borderRadius: radii.md,
-                backgroundColor: "transparent",
-              }}
-            >
-              <Txt variant="body" style={{ flex: 1 }}>{rule.keyword}</Txt>
+            <View key={rule._id} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingLeft: spacing.lg, paddingRight: spacing.xs }}>
+              <Txt style={{ flex: 1 }}>{rule.keyword}</Txt>
               <IconButton
                 icon={Trash2}
                 label={`Remove ${rule.keyword}`}
+                variant="ghost"
                 disabled={!!removingId && removingId !== rule._id}
                 onPress={() => confirmRemove(rule._id, rule.keyword)}
               />
             </View>
           ))}
-        </View>
+        </RowGroup>
       )}
     </Section>
   );
 }
 
-function reportContext(report: Report) {
-  const submitter = report.submitter
-    ? displayName(report.submitter)
-    : "Unknown submitter";
-  const target = report.reportedUser
-    ? ` · Reported ${displayName(report.reportedUser)}`
-    : report.club
-      ? ` · ${report.club.name}`
-      : "";
-  return `${humanize(report.contentType)} · ${submitter}${target} · ${formatDateTime(report.createdAt)}`;
+function contentLabel(report: Report) {
+  return REPORTED_CONTENT_LABELS[report.contentType] ?? "Content";
 }
 
-function humanize(value: string) {
-  return value
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (character) => character.toUpperCase());
+/** What was reported, whose it is, and when: "Club message by Morgan Patel · Dec 23, 1:51 AM". */
+function reportContext(report: Report) {
+  const author = report.reportedUser ? ` by ${displayName(report.reportedUser)}` : "";
+  return `${contentLabel(report)}${author} · ${formatDateTime(report.createdAt)}`;
 }
 
 function formatDateTime(value: number | undefined) {

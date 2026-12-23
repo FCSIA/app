@@ -4,9 +4,8 @@ import * as ImagePicker from "expo-image-picker";
 import type { Href } from "expo-router";
 import { Camera } from "lucide-react-native";
 import { appMenuSections, isTabItem } from "@/components/app-menu-items";
-import { RoundLink } from "@/components/round-link";
 import { Screen } from "@/components/screen";
-import { Avatar, Button, Card, PressableScale, Txt, useToast } from "@/components/ui";
+import { Avatar, Button, Card, IconButton, PressableScale, Txt, useToast } from "@/components/ui";
 import { DeveloperBadge } from "@/components/ui/developer-badge";
 import { SettingsSections } from "@/features/profile/settings-sections";
 import { canAccessAdminWorkspace, canReviewFeedback, useLiveCurrentUser } from "@/lib/auth";
@@ -39,6 +38,8 @@ export default function ProfileScreen() {
     canReviewFeedback: canReviewFeedback(user),
   });
   const pages = groups.flatMap((group) => group.items.filter((item) => !isTabItem(item)));
+  // One row for students. Staff have more pages, so theirs split into two even rows.
+  const pagesPerRow = pages.length > 7 ? Math.ceil(pages.length / 2) : pages.length;
 
   async function pickAvatar() {
     let prepared: PreparedAvatarImage | undefined;
@@ -111,8 +112,12 @@ export default function ProfileScreen() {
 
       {hasStudentRole(user) ? <StudentStats /> : null}
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: spacing.lg }}>
-        {pages.map((item) => <RoundLink key={item.label} label={item.label} href={item.href} icon={item.icon} />)}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: spacing.md }}>
+        {pages.map((item) => (
+          <View key={item.label} style={{ width: `${100 / pagesPerRow}%`, alignItems: "center" }}>
+            <IconButton icon={item.icon} label={item.label} size="lg" onPress={() => openPage(item.href)} />
+          </View>
+        ))}
       </View>
 
       <SettingsSections />

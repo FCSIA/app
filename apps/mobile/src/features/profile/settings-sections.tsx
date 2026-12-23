@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Alert, Linking, View } from "react-native";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import { Ban, Bell, KeyRound, LayoutList, LogOut, Palette, ShieldCheck, Trash2, UserPen } from "lucide-react-native";
+import { Ban, Bell, LayoutList, Lock, LogOut, Palette, ShieldCheck, Trash2, UserPen } from "lucide-react-native";
 import { Button, ListRow, PasswordField as PasswordInput, RowGroup, Sheet, TextField, Txt, useToast } from "@/components/ui";
 import { OnboardingEntry } from "@/features/onboarding/onboarding";
 import { useCurrentUser } from "@/lib/auth";
@@ -64,7 +64,7 @@ export function SettingsSections() {
         <ListRow icon={Palette} title="Appearance" onPress={() => router.push("/settings/theme")} />
         <ListRow icon={LayoutList} title="Home sections" onPress={() => router.push("/settings/home")} />
         <ListRow icon={Bell} title="Notifications" onPress={() => router.push("/settings/notifications")} />
-        <ListRow icon={KeyRound} title="Password" onPress={() => setPasswordOpen(true)} />
+        <ListRow icon={Lock} title="Password" onPress={() => setPasswordOpen(true)} />
         <ListRow icon={Ban} title="Blocked people" onPress={() => router.push("/settings/blocked")} />
         <OnboardingEntry />
       </RowGroup>

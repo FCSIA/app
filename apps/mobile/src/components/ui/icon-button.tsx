@@ -8,7 +8,7 @@ type IconButtonProps = {
   icon: LucideIcon;
   label: string;
   onPress: (event?: GestureResponderEvent) => void;
-  size?: "xs" | "sm" | "md";
+  size?: "xs" | "sm" | "md" | "lg";
   variant?: "default" | "primary" | "ghost" | "destructive";
   disabled?: boolean;
 };
@@ -22,7 +22,7 @@ export function IconButton({
   disabled,
 }: IconButtonProps) {
   const { color } = useTheme();
-  const dimension = size === "xs" ? 32 : size === "sm" ? 36 : 40;
+  const dimension = { xs: 32, sm: 36, md: 40, lg: 44 }[size];
   const backgroundColor =
     variant === "primary"
       ? color("primary")
@@ -54,7 +54,7 @@ export function IconButton({
       }}
     >
       <Icon
-        size={size === "md" ? 20 : 18}
+        size={size === "md" || size === "lg" ? 20 : 18}
         color={iconColor}
         strokeWidth={1.75}
       />

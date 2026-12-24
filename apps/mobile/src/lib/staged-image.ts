@@ -34,12 +34,18 @@ export async function pickImages({ limit, maxBytes }: { limit: number; maxBytes:
 export async function uploadImage<Intent>(
   image: SelectedImage,
   { uploadUrl, uploadIntentId }: { uploadUrl: string; uploadIntentId: Intent },
+  /** Called with how much has been sent, from 0 to 1. */
+  onProgress?: (fraction: number) => void,
 ) {
-  const response = await new File(image.uri).upload(uploadUrl, {
+  const task = new File(image.uri).createUploadTask(uploadUrl, {
     httpMethod: "POST",
     headers: { "Content-Type": image.mimeType },
     mimeType: image.mimeType,
+    onProgress: ({ bytesSent, totalBytes }) => {
+      if (totalBytes > 0) onProgress?.(Math.min(1, bytesSent / totalBytes));
+    },
   });
+  const response = await task.uploadAsync().finally(() => task.release());
   if (response.status < 200 || response.status >= 300) throw new Error("The image could not be uploaded.");
   const { storageId } = JSON.parse(response.body) as { storageId: Id<"_storage"> };
   return { storageId, uploadIntentId };

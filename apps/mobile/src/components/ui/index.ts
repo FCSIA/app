@@ -28,3 +28,5 @@ export * from "./date-time-picker";
 export * from "./ia-loading-mark";
 export * from "./loading-fact";
 export * from "./title-menu";
+export * from "./more-options";
+export * from "./work-progress";

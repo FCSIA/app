@@ -36,7 +36,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { Section } from "@/components/ui/section";
 import { Separator } from "@/components/ui/separator";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { SkeletonList } from "@/components/ui/skeleton";
+import { SkeletonDetail, SkeletonList, SkeletonPosts, SkeletonRows } from "@/components/ui/skeleton";
 import { Stat } from "@/components/ui/stat";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
@@ -372,6 +372,9 @@ export default function DesignSystemScreen() {
 
       <Section title="Loading">
         <SkeletonList count={2} />
+        <SkeletonRows count={3} />
+        <SkeletonPosts count={1} />
+        <SkeletonDetail />
       </Section>
 
       <Section title="Empty">

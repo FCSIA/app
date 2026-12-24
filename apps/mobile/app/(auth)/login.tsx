@@ -10,6 +10,7 @@ import { useConvexAuth } from "@/lib/convex-react";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
 import { iaOrbitForTheme } from "@/components/ui/ia-orbit";
+import { readSchoolId } from "~/apps/shared/forgiving-input";
 
 const SESSION_PICKUP_TIMEOUT_MS = 10_000;
 const MAX_SESSION_REFETCHES = 3;
@@ -86,7 +87,7 @@ export default function LoginScreen() {
 
   async function signIn() {
     if (!canSubmit || loading) return;
-    const username = uniqueId.trim().toUpperCase();
+    const username = readSchoolId(uniqueId);
     setLoadingFact(pickNavigationLoadingFact());
     setLoading(true);
     // The server already accepted this account and only the pickup timed out:

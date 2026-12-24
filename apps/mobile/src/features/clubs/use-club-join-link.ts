@@ -5,23 +5,21 @@ import { errorMessage } from "@/lib/errors";
 import { api } from "~/apps/convex/src/_generated/api";
 import type { Id } from "~/apps/convex/src/_generated/dataModel";
 
-/** Joins the club with a code and says how it went. */
+/** Joins the club with a code. Resolves to what went wrong, or null once joined. */
 export function useRedeemClubCode(clubId: Id<"clubs">) {
   const redeem = useMutation(api.clubs.invitations.redeemJoinCode);
   const { showToast } = useToast();
 
-  return async (code: string) => {
+  return async (code: string): Promise<string | null> => {
     try {
       const result = await redeem({ clubId, code: code.trim().toUpperCase() });
       if (result.kind === "memberLimitReached") {
-        showToast({ title: "Club is full", body: "Someone has to leave before you can join." });
-        return false;
+        return "This club is full. Someone has to leave before you can join.";
       }
       showToast({ title: result.kind === "alreadyMember" ? "Already a member" : "Joined club", tone: "success" });
-      return true;
+      return null;
     } catch (error) {
-      showToast({ title: "You didn’t join the club", body: errorMessage(error) });
-      return false;
+      return errorMessage(error);
     }
   };
 }
@@ -51,7 +49,9 @@ export function useClubJoinLink({
     if (!canAccessWorkspace) {
       if (!joinCode || used.current.has(joinCode)) return;
       used.current.add(joinCode);
-      void redeemClubCode(joinCode);
+      void redeemClubCode(joinCode).then((problem) => {
+        if (problem) showToast({ title: "You didn’t join the club", body: problem });
+      });
       return;
     }
     if (!unitId || !unitCode || used.current.has(`${unitId}:${unitCode}`)) return;

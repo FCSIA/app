@@ -10,6 +10,7 @@ import {
   Switch,
   useToast,
 } from "@/components/ui";
+import { withTopicSetting } from "@/features/notifications/topic-setting";
 import { spacing } from "@/lib/tokens";
 import { nativePushUnavailableReason, registerNativePushToken } from "@/lib/push";
 import { api } from "~/apps/convex/src/_generated/api";
@@ -29,7 +30,10 @@ export default function NotificationSettingsScreen() {
   const convex = useConvex();
   const preferences = useQuery(api.notifications.preferences.list, {});
   const nativeTokens = useQuery(api.notifications.pushExpo.listMine, {});
-  const upsertPreference = useMutation(api.notifications.preferences.upsert);
+  const upsertPreference = useMutation(api.notifications.preferences.upsert).withOptimisticUpdate((store, args) => {
+    const current = store.getQuery(api.notifications.preferences.list, {});
+    if (current) store.setQuery(api.notifications.preferences.list, {}, withTopicSetting(current, args.category, args.enabled));
+  });
   const sendTestPush = useAction(api.notifications.pushExpo.sendTestToMe);
   const [pushLoading, setPushLoading] = useState(false);
   const [testLoading, setTestLoading] = useState(false);

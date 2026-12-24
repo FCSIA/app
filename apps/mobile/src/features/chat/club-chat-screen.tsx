@@ -37,6 +37,8 @@ import { MessageActionsSheet } from "./message-actions-sheet";
 import {
   createClientMessageIdentity,
   optimisticallyInsertPostedMessage,
+  optimisticallyToggleMessageReaction,
+  optimisticallyVoteInPoll,
 } from "~/apps/shared/chat/optimistic-message";
 import { ChatTimeline } from "./timeline";
 import { isPdfAttachment } from "~/apps/shared/chat/attachments";
@@ -146,9 +148,35 @@ export function ClubChatScreen({
   );
   const updateMessage = useMutation(api.clubs.channels.updateMessage);
   const deleteMessage = useMutation(api.clubs.channels.deleteMessage);
-  const toggleReaction = useMutation(api.clubs.channels.toggleReaction);
   const setPinned = useMutation(api.clubs.channels.setPinned);
-  const votePoll = useMutation(api.clubs.channels.votePoll);
+  const toggleReactionMutation = useMutation(api.clubs.channels.toggleReaction);
+  const votePollMutation = useMutation(api.clubs.channels.votePoll);
+  const messageLocation = useMemo(
+    () => ({
+      clubId: clubId as Id<"clubs">,
+      channelId: channelId as Id<"clubChannels">,
+      threadId: threadRootId as Id<"clubChannelMessages"> | undefined,
+    }),
+    [channelId, clubId, threadRootId],
+  );
+  const toggleReaction = useMemo(
+    () =>
+      toggleReactionMutation.withOptimisticUpdate((localStore, args) => {
+        if (!liveUser) return;
+        optimisticallyToggleMessageReaction(localStore, args, {
+          ...messageLocation,
+          currentUserId: liveUser._id,
+        });
+      }),
+    [liveUser, messageLocation, toggleReactionMutation],
+  );
+  const votePoll = useMemo(
+    () =>
+      votePollMutation.withOptimisticUpdate((localStore, args) =>
+        optimisticallyVoteInPoll(localStore, args, messageLocation),
+      ),
+    [messageLocation, votePollMutation],
+  );
   const reportMessage = useMutation(
     api.moderation.reports.submitClubChannelMessage,
   );

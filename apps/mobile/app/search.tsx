@@ -1,7 +1,7 @@
 import { useDeferredValue, useState, type ComponentProps } from "react";
 import { View } from "react-native";
 import { router, type Href } from "expo-router";
-import { BookOpen, Hash, Megaphone, Search, Ticket } from "lucide-react-native";
+import { BookOpen, Hash, History, Megaphone, Search, Ticket } from "lucide-react-native";
 import { appMenuSections, isTabItem } from "@/components/app-menu-items";
 import { Screen } from "@/components/screen";
 import {
@@ -13,6 +13,7 @@ import {
   RowGroup,
 } from "@/components/ui";
 import { useAnnouncementFeedClock } from "@/features/announcements/use-announcement-feed-clock";
+import { useRecentSearches } from "@/features/search/use-recent-searches";
 import { PersonSheet, type SheetPerson } from "@/features/friends/person-sheet";
 import { canAccessAdminWorkspace, canReviewFeedback, useCurrentUser } from "@/lib/auth";
 import { useQuery } from "@/lib/convex-react";
@@ -36,6 +37,7 @@ export default function SearchScreen() {
   const [person, setPerson] = useState<SheetPerson | null>(null);
   const search = useDeferredValue(query.trim());
   const isSearching = search.length >= 2;
+  const { recent, remember, clear } = useRecentSearches();
 
   const found = useQuery(api.search.global.palette, isSearching ? { search } : "skip");
   const clubs = useQuery(api.clubs.management.getAll, {});
@@ -151,9 +153,24 @@ export default function SearchScreen() {
         </View>
       }
     >
+      {!query.trim() && recent.length ? (
+        <RowGroup title="Recent" action={<Button title="Clear" accessibilityLabel="Clear recent searches" size="sm" variant="ghost" inset={0} onPress={clear} />}>
+          {recent.map((item) => <ListRow key={item} icon={History} title={item} trailing={null} onPress={() => setQuery(item)} />)}
+        </RowGroup>
+      ) : null}
       {sections.map((section) => (
         <RowGroup key={section.title} title={section.title}>
-          {section.items.map(({ key, ...item }) => <ListRow key={key} {...item} />)}
+          {section.items.map(({ key, onPress, ...item }) => (
+            <ListRow
+              key={key}
+              {...item}
+              onPress={() => {
+                // Only a search that led somewhere is worth offering again.
+                if (isSearching) remember(search);
+                onPress?.();
+              }}
+            />
+          ))}
         </RowGroup>
       ))}
       {!sections.length && !isLoading ? <Empty icon={Search} title="Nothing found" /> : null}

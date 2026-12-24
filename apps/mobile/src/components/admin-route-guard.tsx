@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { Redirect } from "expo-router";
+import { SkeletonRows } from "@/components/ui";
 import { useConvexAuth } from "@/lib/convex-react";
 import { canAccessAdminWorkspace, useLiveCurrentUser, type AppUser } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
+import { spacing } from "@/lib/tokens";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export function AdminRouteGuard({ allow = canAccessAdminWorkspace, children }: {
   /** Who may open the page; any staff member unless it says otherwise. */
@@ -13,6 +16,7 @@ export function AdminRouteGuard({ allow = canAccessAdminWorkspace, children }: {
   const auth = useConvexAuth();
   const user = useLiveCurrentUser();
   const { color } = useTheme();
+  const insets = useSafeAreaInsets();
 
   if (auth.isLoading || (auth.isAuthenticated && user === undefined)) {
     return (
@@ -21,12 +25,12 @@ export function AdminRouteGuard({ allow = canAccessAdminWorkspace, children }: {
         accessibilityLabel="Checking admin access"
         style={{
           flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
+          paddingTop: insets.top + 72,
+          paddingHorizontal: spacing.lg,
           backgroundColor: color("background"),
         }}
       >
-        <ActivityIndicator color={color("primary")} />
+        <SkeletonRows />
       </View>
     );
   }

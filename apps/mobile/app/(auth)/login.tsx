@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, View, useWindowDimensions, type KeyboardEvent, type TextInput } from "react-native";
+import { Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, View, useWindowDimensions, type KeyboardEvent, type TextInput } from "react-native";
 import { Redirect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pickNavigationLoadingFact } from "@ia/fun-facts";
 import { Button, LoadingFact, PasswordField, TextField, Txt } from "@/components/ui";
+import { FieldProblem } from "@/features/clubs/club-management-controls";
 import { LoginVisual } from "@/features/login/login-visual";
 import { authClient } from "@/lib/auth-client";
 import { useConvexAuth } from "@/lib/convex-react";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
 import { iaOrbitForTheme } from "@/components/ui/ia-orbit";
+import { readSchoolId } from "~/apps/shared/forgiving-input";
 
 const SESSION_PICKUP_TIMEOUT_MS = 10_000;
 const MAX_SESSION_REFETCHES = 3;
@@ -40,6 +42,7 @@ export default function LoginScreen() {
   const [uniqueId, setUniqueId] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [loadingFact, setLoadingFact] = useState(pickNavigationLoadingFact);
   // The school ID whose sign-in the server accepted, and a counter that
   // restarts the wait each time this screen asks Convex to pick it up.
@@ -61,7 +64,7 @@ export default function LoginScreen() {
     if (!pickupAttempt || auth.isAuthenticated) return;
     const timeout = setTimeout(() => {
       setLoading(false);
-      Alert.alert("You’re not signed in", "Your account didn’t finish loading. Try again.");
+      setProblem("Your account didn’t finish loading. Try again.");
     }, SESSION_PICKUP_TIMEOUT_MS);
     return () => clearTimeout(timeout);
   }, [auth.isAuthenticated, pickupAttempt]);
@@ -86,7 +89,8 @@ export default function LoginScreen() {
 
   async function signIn() {
     if (!canSubmit || loading) return;
-    const username = uniqueId.trim().toUpperCase();
+    const username = readSchoolId(uniqueId);
+    setProblem(null);
     setLoadingFact(pickNavigationLoadingFact());
     setLoading(true);
     // The server already accepted this account and only the pickup timed out:
@@ -102,14 +106,18 @@ export default function LoginScreen() {
       } as any);
       if (result.error) {
         setLoading(false);
-        Alert.alert("You’re not signed in", result.error.message ?? "Check your ID and password.");
+        setProblem(
+          result.error.code === "INVALID_USERNAME_OR_PASSWORD"
+            ? "That School ID or password isn’t right."
+            : (result.error.message ?? "Check your School ID and password."),
+        );
         return;
       }
       setSignedInAs(username);
       awaitSessionPickup();
     } catch {
       setLoading(false);
-      Alert.alert("You’re not signed in", "Check your connection and try again.");
+      setProblem("Can’t reach IA App. Check your connection and try again.");
     }
   }
 
@@ -156,7 +164,10 @@ export default function LoginScreen() {
                 autoCorrect={false}
                 placeholder="School ID"
                 value={uniqueId}
-                onChangeText={setUniqueId}
+                onChangeText={(value) => {
+                  setUniqueId(value);
+                  setProblem(null);
+                }}
                 returnKeyType="next"
                 submitBehavior="submit"
                 onSubmitEditing={() => passwordRef.current?.focus()}
@@ -168,11 +179,15 @@ export default function LoginScreen() {
                 autoComplete="current-password"
                 placeholder="Password"
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(value) => {
+                  setPassword(value);
+                  setProblem(null);
+                }}
                 returnKeyType="go"
                 onSubmitEditing={() => void signIn()}
                 style={{ minHeight: 50 }}
               />
+              {problem ? <FieldProblem>{problem}</FieldProblem> : null}
               <Button title="Sign in" variant="inverse" size="lg" loading={loading} disabled={!canSubmit} onPress={() => void signIn()} />
               {loading ? <LoadingFact fact={loadingFact} /> : null}
             </View>

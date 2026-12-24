@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { useQuery } from "@/lib/convex-react";
 import { DataBoundary } from "@/components/data-boundary";
 import { AppDetailHeader, Screen } from "@/components/screen";
-import { CompactSearchField, FilterChip, ListRow, RowGroup, Sheet } from "@/components/ui";
+import { CompactSearchField, FilterChip, ListRow, RowGroup, Sheet, SkeletonRows } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { spacing } from "@/lib/tokens";
@@ -101,7 +101,7 @@ export default function CoursesScreen() {
         ))}
       </View>
 
-      <DataBoundary data={courses} emptyTitle="No courses match these filters">
+      <DataBoundary data={courses} emptyTitle="No courses match these filters" skeleton={<SkeletonRows count={9} picture={false} />}>
         {(items) => (
           <RowGroup inset={spacing.lg}>
             {items.map((course: any) => <CourseRow key={course.id} course={course} />)}

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { addDays, set, startOfDay } from "date-fns";
-import { Button, DateTimePicker, Sheet, SwitchRow, TextField, Txt, useToast } from "@/components/ui";
-import { ClubFormField } from "@/features/clubs/club-management-controls";
+import { Button, DateTimePicker, Sheet, SwitchRow, TextField, useToast } from "@/components/ui";
+import { ClubFormField, FieldProblem } from "@/features/clubs/club-management-controls";
 import { useMutation } from "@/lib/convex-react";
 import { errorMessage } from "@/lib/errors";
+import { useFieldChecks } from "@/lib/use-field-checks";
 import { api } from "~/apps/convex/src/_generated/api";
 import type { Doc } from "~/apps/convex/src/_generated/dataModel";
 import { MAX_EVENT_DESCRIPTION_CHARACTERS, MAX_EVENT_TITLE_CHARACTERS } from "~/apps/shared/limits";
@@ -52,6 +53,10 @@ function ReminderForm({ reminder, initialStart, onClose }: Omit<ReminderSheetPro
   );
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
+  const { error, checkAll } = useFieldChecks({ title: !title.trim() && "Give it a title." });
+  const startAt = allDay ? startOfDay(start).getTime() : start.getTime();
+  const endAt = allDay ? startOfDay(addDays(end, 1)).getTime() : end.getTime();
+  const timeProblem = endAt <= startAt ? "It must end after it starts." : undefined;
 
   /** Moving the start keeps the length, as on the website. */
   function moveStart(next: Date) {
@@ -68,10 +73,7 @@ function ReminderForm({ reminder, initialStart, onClose }: Omit<ReminderSheetPro
   }
 
   async function save() {
-    if (!title.trim()) return setProblem("Give it a title.");
-    const startAt = allDay ? startOfDay(start).getTime() : start.getTime();
-    const endAt = allDay ? startOfDay(addDays(end, 1)).getTime() : end.getTime();
-    if (endAt <= startAt) return setProblem("It must end after it starts.");
+    if (!checkAll() || timeProblem) return;
     setSaving(true);
     setProblem("");
     const fields = {
@@ -94,19 +96,20 @@ function ReminderForm({ reminder, initialStart, onClose }: Omit<ReminderSheetPro
 
   return (
     <>
-      <ClubFormField label="Title">
-        <TextField accessibilityLabel="Title" placeholder="What is it?" maxLength={MAX_EVENT_TITLE_CHARACTERS} value={title} onChangeText={setTitle} />
+      <ClubFormField label="Title" error={error("title")}>
+        <TextField accessibilityLabel="Title" state={error("title") ? "invalid" : "default"} placeholder="What is it?" maxLength={MAX_EVENT_TITLE_CHARACTERS} value={title} onChangeText={setTitle} />
       </ClubFormField>
       <SwitchRow label="All day" value={allDay} onValueChange={changeAllDay} />
       <DateTimePicker label="Starts" mode={allDay ? "date" : "datetime"} value={start} onChange={moveStart} />
       <DateTimePicker label="Ends" mode={allDay ? "date" : "datetime"} value={end} onChange={setEnd} />
+      {timeProblem ? <FieldProblem>{timeProblem}</FieldProblem> : null}
       <ClubFormField label="Where" hint="Optional">
         <TextField accessibilityLabel="Where" placeholder="Room or place" value={location} onChangeText={setLocation} />
       </ClubFormField>
       <ClubFormField label="Notes" hint="Optional">
         <TextField accessibilityLabel="Notes" placeholder="Anything to remember" maxLength={MAX_EVENT_DESCRIPTION_CHARACTERS} value={description} onChangeText={setDescription} multiline />
       </ClubFormField>
-      {problem ? <Txt accessibilityRole="alert" variant="caption" tone="destructive">{problem}</Txt> : null}
+      {problem ? <FieldProblem>{problem}</FieldProblem> : null}
       <Button title={reminder ? "Save" : "Add"} loading={saving} onPress={() => void save()} />
     </>
   );

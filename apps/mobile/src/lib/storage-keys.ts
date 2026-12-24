@@ -8,9 +8,15 @@ export const STORAGE_KEYS = {
   chatDraftPrefix: "ia_chat_draft",
   expoPushToken: "ia_expo_push_token",
   offlineCachePrefix: "ia_offline_",
+  recentSearches: "ia_recent_searches",
 } as const;
 
 /** Saved data that must not outlive the sign-in it was made under. */
 export function isPrivateToAccount(key: string) {
-  return key.startsWith(STORAGE_KEYS.chatDraftPrefix) || key === RECENT_ROUTES_KEY || key === SAVED_ROUTES_KEY;
+  return (
+    key.startsWith(STORAGE_KEYS.chatDraftPrefix) ||
+    key === STORAGE_KEYS.recentSearches ||
+    key === RECENT_ROUTES_KEY ||
+    key === SAVED_ROUTES_KEY
+  );
 }

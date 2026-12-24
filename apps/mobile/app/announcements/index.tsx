@@ -5,7 +5,7 @@ import { AnnouncementCard } from "@/components/announcement-card";
 import { AppHeader } from "@/components/app-header";
 import { DataBoundary } from "@/components/data-boundary";
 import { Screen } from "@/components/screen";
-import { Button, Empty, IconButton, Txt } from "@/components/ui";
+import { Button, Empty, IconButton, Txt, SkeletonPosts } from "@/components/ui";
 import { ComposeAnnouncementSheet } from "@/features/announcements/compose-sheet";
 import {
   announcementSections,
@@ -73,7 +73,7 @@ export default function AnnouncementsScreen() {
         contentContainerStyle={{ gap: spacing.lg }}
         keyboardShouldPersistTaps="handled"
       >
-        <DataBoundary data={isLoading ? undefined : true}>
+        <DataBoundary data={isLoading ? undefined : true} skeleton={<SkeletonPosts />}>
           {() =>
             sections.length ? (
               <View style={{ gap: spacing.xl }}>
@@ -137,7 +137,7 @@ function PastAnnouncements({ now, query }: { now: number; query: string }) {
   const isLoading = pages.some((page) => page.status === "LoadingFirstPage");
 
   return (
-    <DataBoundary data={isLoading ? undefined : items} emptyTitle="No past announcements">
+    <DataBoundary data={isLoading ? undefined : items} emptyTitle="No past announcements" skeleton={<SkeletonPosts count={2} />}>
       {(past) => (
         <View style={{ gap: 6 }}>
           {past.map((item) => (

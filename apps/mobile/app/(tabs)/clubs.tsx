@@ -171,7 +171,7 @@ function ClubRow({ club, isSponsor, showAbout }: { club: any; isSponsor: boolean
         </View>
         {description ? <Txt variant="label" numberOfLines={2} style={{ fontWeight: "400" }}>{description}</Txt> : null}
       </View>
-      {isSponsor ? <Badge label="Sponsor" /> : !showAbout && club.role === "LEADER" ? <Badge label="Leader" /> : null}
+      {isSponsor || (!showAbout && club.role === "LEADER") ? <View><Badge label={isSponsor ? "Sponsor" : "Leader"} /></View> : null}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         {limit === null
           ? <UsersRound size={15} color={color("mutedForeground")} strokeWidth={1.75} />

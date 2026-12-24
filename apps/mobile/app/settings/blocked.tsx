@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Ban } from "lucide-react-native";
 import { DataBoundary } from "@/components/data-boundary";
 import { Screen } from "@/components/screen";
@@ -11,8 +10,10 @@ import { rowInset } from "@/lib/tokens";
 
 export default function BlockedPeopleScreen() {
   const blocked = useQuery(api.users.safety.listBlocked, {});
-  const unblock = useMutation(api.users.safety.unblock);
-  const [pending, setPending] = useState<string | null>(null);
+  const unblock = useMutation(api.users.safety.unblock).withOptimisticUpdate((store, { userId }) => {
+    const people = store.getQuery(api.users.safety.listBlocked, {});
+    if (people) store.setQuery(api.users.safety.listBlocked, {}, people.filter((person) => person._id !== userId));
+  });
   const { showToast } = useToast();
 
   return (
@@ -34,13 +35,9 @@ export default function BlockedPeopleScreen() {
                         accessibilityLabel={`Unblock ${name}`}
                         size="sm"
                         variant="secondary"
-                        loading={pending === person._id}
-                        disabled={pending !== null}
                         onPress={() => {
-                          setPending(person._id);
                           void unblock({ userId: person._id })
-                            .catch((error) => showToast({ title: `${name} wasn’t unblocked`, body: errorMessage(error), tone: "warning" }))
-                            .finally(() => setPending(null));
+                            .catch((error) => showToast({ title: `${name} wasn’t unblocked`, body: errorMessage(error), tone: "warning" }));
                         }}
                       />
                     }

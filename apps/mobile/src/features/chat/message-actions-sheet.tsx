@@ -180,7 +180,7 @@ export function MessageActionsSheet({
                   onPress={() => onTogglePin(message)}
                 />
               ) : null}
-              <ListRow icon={Flag} title="Report" trailing={null} onPress={() => onReport(message)} />
+              {!mine ? <ListRow icon={Flag} title="Report" trailing={null} onPress={() => onReport(message)} /> : null}
               {!mine && message.author ? (
                 <ListRow icon={Ban} title={`Block ${chatAuthorName(message)}`} trailing={null} onPress={() => onBlock(message)} />
               ) : null}

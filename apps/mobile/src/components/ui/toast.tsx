@@ -27,9 +27,17 @@ type Toast = {
   tone?: "default" | "success" | "warning";
 };
 
+/** The window position of the button a hint belongs to. */
+type HintAnchor = { centerX: number; top: number; bottom: number };
+
 type ToastContextValue = {
+  /** Names an icon in a small label beside it, for a moment. */
+  showHint: (label: string, anchor: HintAnchor) => void;
   showToast: (toast: Omit<Toast, "id">) => void;
 };
+
+const HINT_MS = 1600;
+const HINT_HEIGHT = 32;
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
@@ -37,6 +45,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+
+  const [hint, setHint] = useState<{ label: string; anchor: HintAnchor } | null>(null);
+  const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const showHint = useCallback((label: string, anchor: HintAnchor) => {
+    clearTimeout(hintTimer.current);
+    setHint({ label, anchor });
+    hintTimer.current = setTimeout(() => setHint(null), HINT_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(hintTimer.current), []);
 
   const dismissToast = useCallback((id: number) => {
     const timer = timers.current.get(id);
@@ -59,7 +76,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     timers.current.clear();
   }, []);
 
-  const value = useMemo(() => ({ showToast }), [showToast]);
+  const value = useMemo(() => ({ showHint, showToast }), [showHint, showToast]);
 
   return (
     <ToastContext.Provider value={value}>
@@ -79,7 +96,35 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />
         ))}
       </View>
+      {hint ? <Hint key={`${hint.label}-${hint.anchor.centerX}`} {...hint} minTop={insets.top} /> : null}
     </ToastContext.Provider>
+  );
+}
+
+function Hint({ label, anchor, minTop }: { label: string; anchor: HintAnchor; minTop: number }) {
+  const { color } = useTheme();
+  const screen = useWindowDimensions();
+  const [width, setWidth] = useState(0);
+  const above = anchor.top - HINT_HEIGHT - spacing.sm;
+  return (
+    <View
+      pointerEvents="none"
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={{
+        position: "absolute",
+        top: above < minTop ? anchor.bottom + spacing.sm : above,
+        // Centered on the icon, but never past the edge of the screen.
+        left: Math.max(spacing.sm, Math.min(anchor.centerX - width / 2, screen.width - width - spacing.sm)),
+        opacity: width ? 1 : 0,
+        minHeight: HINT_HEIGHT,
+        justifyContent: "center",
+        paddingHorizontal: spacing.md,
+        borderRadius: radii.pill,
+        backgroundColor: color("foreground"),
+      }}
+    >
+      <Txt variant="caption" numberOfLines={1} style={{ color: color("background"), fontWeight: "600" }}>{label}</Txt>
+    </View>
   );
 }
 

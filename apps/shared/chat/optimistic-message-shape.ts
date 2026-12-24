@@ -124,3 +124,22 @@ export function votedPoll<Poll extends PollShape>(poll: Poll, optionId: string):
     totalVotes: Math.max(0, poll.totalVotes + (removing ? -1 : previous ? 0 : 1)),
   };
 }
+
+/** What a message becomes when it is deleted: its place in the chat stays, everything in it goes. */
+export function deletedMessage<Message extends object>(message: Message, now = Date.now()) {
+  return {
+    ...message,
+    body: "",
+    bodyMarkdown: undefined,
+    bodyRich: undefined,
+    isPinned: false,
+    pinnedAt: null,
+    pollQuestion: undefined,
+    pollOptions: undefined,
+    poll: null,
+    attachments: [],
+    reactions: [],
+    isDeleted: true,
+    deletedAt: new Date(now).toISOString(),
+  };
+}

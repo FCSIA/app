@@ -14,8 +14,6 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import { useLiveCurrentUser } from "@/lib/auth";
-import { useConvexAuth } from "@/lib/convex-react";
 
 const ICON = require("../../assets/ia-orbit-dark.png");
 /** The icon with the phoenix taken out, and the phoenix by itself. */
@@ -60,8 +58,8 @@ const CLOSE = 800;
 const GONE = 1_330;
 const RISE = 980;
 const TOTAL_MS = 1_640;
-/** The longest to hold for the first page, so that loading it does not make the flight stutter. */
-const MAX_WAIT_MS = 800;
+/** How long all of that takes on screen. The moments above keep their proportions. */
+const PLAY_MS = 1_150;
 
 /**
  * Plays once each time the app starts. The icon shoots in at the bottom, set
@@ -72,8 +70,13 @@ const MAX_WAIT_MS = 800;
 export function LaunchAnimation({ children }: { children: ReactNode }) {
   const reduceMotion = useReducedMotion();
   const [finished, setFinished] = useState(false);
-  const [ready, setReady] = useState(false);
+  /** The icon and the far phoenix come first. The close one is so large that the others would wait behind it, so it loads in the air. */
   const [loaded, setLoaded] = useState(0);
+  const [gaveUp, setGaveUp] = useState(false);
+  /** Building the app takes longer than drawing the icon, so it happens while the phoenix is in the air. */
+  const [started, setStarted] = useState(false);
+  const ready = loaded >= 2 || gaveUp;
+  const nearLoaded = useSharedValue(false);
   const { width, height } = useWindowDimensions();
   const iconY = height - ICON_BOTTOM - ICON_SIZE / 2;
   const iconTop = iconY - ICON_SIZE / 2;
@@ -83,36 +86,23 @@ export function LaunchAnimation({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Never leave someone on the launch image if the artwork fails to load.
-    const timer = setTimeout(() => setReady(true), 2_500);
+    const timer = setTimeout(() => setGaveUp(true), 1_000);
     return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    if (loaded >= 3) setReady(true);
-  }, [loaded]);
-
-  // Opening the first page is heavy enough to stutter the flight, so let it finish first.
-  const { isLoading, isAuthenticated } = useConvexAuth();
-  const user = useLiveCurrentUser();
-  const pageKnown = !isLoading && (!isAuthenticated || user !== undefined);
-  const [pageOpened, setPageOpened] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setPageOpened(true), pageKnown ? 120 : MAX_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [pageKnown]);
-
-  useEffect(() => {
-    if (!ready || !pageOpened) return;
+    if (!ready) return;
     SplashScreen.hideAsync().catch(() => {});
+    setStarted(true);
     const done = (completed?: boolean) => {
       "worklet";
       if (completed) runOnJS(setFinished)(true);
     };
     clock.value = reduceMotion
       ? withDelay(250, withTiming(TOTAL_MS, { duration: 250 }, done))
-      : withTiming(TOTAL_MS, { duration: TOTAL_MS, easing: Easing.linear }, done);
+      : withTiming(TOTAL_MS, { duration: PLAY_MS, easing: Easing.linear }, done);
     return () => cancelAnimation(clock);
-  }, [ready, pageOpened, reduceMotion, clock]);
+  }, [ready, reduceMotion, clock]);
 
   const rise = useDerivedValue(() => 1 - Math.pow(1 - smooth(clock.value, RISE, TOTAL_MS), 1.6));
   /** The phoenix's place on the screen. Both clipped copies below follow it, so they meet at the icon's edge. */
@@ -227,7 +217,7 @@ export function LaunchAnimation({ children }: { children: ReactNode }) {
           </Animated.View>
         </Animated.View>
       )}
-      <Animated.View key="app" style={[{ flex: 1, overflow: "hidden" }, app]}>{children}</Animated.View>
+      <Animated.View key="app" style={[{ flex: 1, overflow: "hidden" }, app]}>{started ? children : null}</Animated.View>
       {finished ? null : (
         <Pressable
           key="phoenix"
@@ -240,8 +230,8 @@ export function LaunchAnimation({ children }: { children: ReactNode }) {
           <Animated.View pointerEvents="none" style={[{ overflow: "hidden" }, sky]}>
             <Animated.View style={[styles.center, birdBox, { left: (width - fullSize) / 2, top: -fullSize / 2 }, birdOutside]}>
               <Animated.View style={[styles.center, StyleSheet.absoluteFill, flat]}>{phoenixImage}</Animated.View>
-              <FlightSheet sheet={FAR} shownFrom={FAR.from} shownTo={SHEETS_CHANGE} clock={clock} size={fullSize} onLoad={countLoaded} />
-              <FlightSheet sheet={NEAR} shownFrom={SHEETS_CHANGE} shownTo={TOTAL_MS} clock={clock} size={fullSize} onLoad={countLoaded} />
+              <FlightSheet sheet={FAR} clock={clock} nearLoaded={nearLoaded} size={fullSize} onLoad={countLoaded} />
+              {started ? <FlightSheet sheet={NEAR} clock={clock} nearLoaded={nearLoaded} size={fullSize} onLoad={() => { nearLoaded.value = true; }} /> : null}
             </Animated.View>
           </Animated.View>
         </Pressable>
@@ -253,21 +243,24 @@ export function LaunchAnimation({ children }: { children: ReactNode }) {
 /** Shows one frame of a sheet at a time by sliding it behind a window the size of a frame. */
 function FlightSheet({
   sheet,
-  shownFrom,
-  shownTo,
   clock,
+  nearLoaded,
   size,
   onLoad,
 }: {
   sheet: typeof FAR;
-  shownFrom: number;
-  shownTo: number;
   clock: SharedValue<number>;
+  nearLoaded: SharedValue<boolean>;
   size: number;
   onLoad: () => void;
 }) {
   const { from, to, frames } = sheet;
-  const shown = useAnimatedStyle(() => ({ opacity: clock.value >= shownFrom && clock.value < shownTo ? 1 : 0.01 }));
+  const near = sheet === NEAR;
+  const shown = useAnimatedStyle(() => {
+    // The far one holds its last frame if the close one is late.
+    const close = clock.value >= SHEETS_CHANGE && nearLoaded.value;
+    return { opacity: clock.value >= FAR.from && close === near ? 1 : 0.01 };
+  });
   const frame = useAnimatedStyle(() => {
     const index = Math.round(interpolate(clock.value, [from, to], [0, frames - 1], "clamp"));
     return {

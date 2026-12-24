@@ -30,3 +30,37 @@ export function markAnnouncement(store: OptimisticLocalStore, announcementId: Id
     }
   }
 }
+
+type Author = { _id: Id<"users"> };
+
+/** Adds a comment to the open announcement while it is being sent. */
+export function showNewComment(
+  store: OptimisticLocalStore,
+  { announcementId, body, author }: { announcementId: Id<"announcements">; body: string; author: Author },
+) {
+  const { feed } = api.announcements;
+  const now = Date.now();
+  for (const { args, value } of store.getAllQueries(feed.get)) {
+    if (value?.announcement._id !== announcementId) continue;
+    type Comment = (typeof value.comments)[number];
+    const comment = {
+      _id: `sending:${now}` as Id<"comments">,
+      _creationTime: now,
+      announcementId,
+      authorId: author._id,
+      body,
+      createdAt: now,
+      author: author as unknown as Comment["author"],
+    } satisfies Comment;
+    store.setQuery(feed.get, args, { ...value, comments: [...value.comments, comment] });
+  }
+}
+
+export function hideComment(store: OptimisticLocalStore, commentId: Id<"comments">) {
+  const { feed } = api.announcements;
+  for (const { args, value } of store.getAllQueries(feed.get)) {
+    if (value?.comments.some((comment) => comment._id === commentId)) {
+      store.setQuery(feed.get, args, { ...value, comments: value.comments.filter((comment) => comment._id !== commentId) });
+    }
+  }
+}

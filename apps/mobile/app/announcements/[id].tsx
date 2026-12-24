@@ -20,6 +20,7 @@ import { DeveloperBadge } from "@/components/ui/developer-badge";
 import { AnnouncementMedia } from "@/features/announcements/announcement-media";
 import { announcementAudience } from "@/features/announcements/model";
 import { AnnouncementIconAction } from "@/features/announcements/ui";
+import { hideComment, showNewComment } from "@/features/announcements/optimistic";
 import { useAnnouncementActions } from "@/features/announcements/use-announcement-actions";
 import { useAnnouncementFeedClock } from "@/features/announcements/use-announcement-feed-clock";
 import { RichMessageBody } from "@/features/chat/rich-message-body";
@@ -228,20 +229,27 @@ function ReviewCard({ announcement }: { announcement: Detail["announcement"] }) 
 
 function Comments({ announcementId, comments }: { announcementId: Id<"announcements">; comments: Detail["comments"] }) {
   const user = useCurrentUser();
-  const addComment = useMutation(api.announcements.comments.add);
-  const removeComment = useMutation(api.announcements.comments.remove);
+  const addComment = useMutation(api.announcements.comments.add).withOptimisticUpdate((store, args) => {
+    if (user) showNewComment(store, { ...args, author: user });
+  });
+  const removeComment = useMutation(api.announcements.comments.remove).withOptimisticUpdate((store, { commentId }) =>
+    hideComment(store, commentId),
+  );
   const { showToast } = useToast();
   const [comment, setComment] = useState("");
   const [posting, setPosting] = useState(false);
 
   async function submit() {
-    if (!comment.trim() || posting) return;
+    const body = comment.trim();
+    if (!body || posting) return;
     setPosting(true);
+    setComment("");
     try {
-      await addComment({ announcementId, body: comment.trim() });
-      setComment("");
-      await success();
+      await addComment({ announcementId, body });
+      void success();
     } catch (error) {
+      // Give the words back unless something new has been typed since.
+      setComment((current) => current || body);
       showToast({ title: "Comment wasn’t posted", body: errorMessage(error), tone: "warning" });
     } finally {
       setPosting(false);

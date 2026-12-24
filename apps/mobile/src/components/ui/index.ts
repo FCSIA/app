@@ -2,6 +2,7 @@ export * from "./avatar";
 export * from "./badge";
 export * from "./button";
 export * from "./card";
+export * from "./school-photo-card";
 export * from "./chip";
 export * from "./collapsible";
 export * from "./compact-list";

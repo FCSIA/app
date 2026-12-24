@@ -38,6 +38,8 @@ import {
   createClientMessageIdentity,
   optimisticallyInsertPostedMessage,
   optimisticallyToggleMessageReaction,
+  optimisticallyDeleteMessage,
+  optimisticallyPinMessage,
   optimisticallyVoteInPoll,
 } from "~/apps/shared/chat/optimistic-message";
 import { ChatTimeline } from "./timeline";
@@ -147,8 +149,8 @@ export function ClubChatScreen({
     [clubId, liveUser, postMessageMutation],
   );
   const updateMessage = useMutation(api.clubs.channels.updateMessage);
-  const deleteMessage = useMutation(api.clubs.channels.deleteMessage);
-  const setPinned = useMutation(api.clubs.channels.setPinned);
+  const deleteMessageMutation = useMutation(api.clubs.channels.deleteMessage);
+  const setPinnedMutation = useMutation(api.clubs.channels.setPinned);
   const toggleReactionMutation = useMutation(api.clubs.channels.toggleReaction);
   const votePollMutation = useMutation(api.clubs.channels.votePoll);
   const messageLocation = useMemo(
@@ -176,6 +178,20 @@ export function ClubChatScreen({
         optimisticallyVoteInPoll(localStore, args, messageLocation),
       ),
     [messageLocation, votePollMutation],
+  );
+  const deleteMessage = useMemo(
+    () =>
+      deleteMessageMutation.withOptimisticUpdate((localStore, { messageId }) =>
+        optimisticallyDeleteMessage(localStore, messageId, messageLocation),
+      ),
+    [deleteMessageMutation, messageLocation],
+  );
+  const setPinned = useMemo(
+    () =>
+      setPinnedMutation.withOptimisticUpdate((localStore, args) =>
+        optimisticallyPinMessage(localStore, args, messageLocation),
+      ),
+    [messageLocation, setPinnedMutation],
   );
   const reportMessage = useMutation(
     api.moderation.reports.submitClubChannelMessage,
@@ -557,7 +573,7 @@ export function ClubChatScreen({
 
   const deleteSelectedMessage = useCallback(
     async (message: ChatMessage) => {
-      const completed = await runPending(
+      await runPending(
         pendingKey.delete(message._id),
         () =>
           deleteMessage({
@@ -565,9 +581,8 @@ export function ClubChatScreen({
           }),
         "Message wasn’t deleted",
       );
-      if (completed) showToast({ title: "Message deleted", tone: "success" });
     },
-    [deleteMessage, runPending, showToast],
+    [deleteMessage, runPending],
   );
 
   const confirmDelete = useCallback(

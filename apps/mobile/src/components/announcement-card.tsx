@@ -12,6 +12,8 @@ import { layout, radii, spacing } from "@/lib/tokens";
 import { useTheme } from "@/lib/theme";
 
 const PICTURE = 40;
+/** Kept clear on the first line for the save button in the corner. */
+const SAVE_ROOM = 32;
 
 /** A post: who it is from and when, then what it says. */
 export function AnnouncementCard({ announcement }: { announcement: any }) {
@@ -32,8 +34,7 @@ export function AnnouncementCard({ announcement }: { announcement: any }) {
         borderColor: color("border"),
         backgroundColor: color("card"),
         paddingHorizontal: layout.cardPadding,
-        paddingTop: layout.cardPadding,
-        paddingBottom: spacing.xs,
+        paddingVertical: layout.cardPadding,
       }}
     >
       <PressableScale
@@ -46,7 +47,7 @@ export function AnnouncementCard({ announcement }: { announcement: any }) {
           ? <ClubAvatar uri={announcement.club.logoUrl} name={announcement.club.name} size={PICTURE} />
           : <Avatar person={announcement.author} size={PICTURE} />}
         <View style={{ flex: 1, minWidth: 0, gap: layout.textGap }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingRight: SAVE_ROOM }}>
             <Txt variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>{from}</Txt>
             {announcement.club ? null : <DeveloperBadge user={announcement.author} size={12} />}
             <Txt variant="label" tone="muted" numberOfLines={1} style={{ fontWeight: "400" }}>{details}</Txt>
@@ -60,16 +61,16 @@ export function AnnouncementCard({ announcement }: { announcement: any }) {
           </View>
           <Txt variant="section" numberOfLines={2}>{announcement.title}</Txt>
           <Txt numberOfLines={3}>{announcement.body}</Txt>
+          {comments ? (
+            <View accessible accessibilityLabel={comments === 1 ? "1 comment" : `${comments} comments`} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingTop: spacing.xs }}>
+              <MessageCircle size={16} color={color("mutedForeground")} strokeWidth={1.75} />
+              <Txt variant="caption" tone="muted">{comments}</Txt>
+            </View>
+          ) : null}
         </View>
       </PressableScale>
 
-      <View style={{ minHeight: 44, paddingLeft: PICTURE + spacing.md, marginRight: -spacing.sm, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        {comments ? (
-          <View accessible accessibilityLabel={comments === 1 ? "1 comment" : `${comments} comments`} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <MessageCircle size={18} color={color("mutedForeground")} strokeWidth={1.75} />
-            <Txt variant="caption" tone="muted">{comments}</Txt>
-          </View>
-        ) : <View />}
+      <View style={{ position: "absolute", top: layout.cardPadding - 10, right: layout.cardPadding - 10 }}>
         <AnnouncementIconAction
           icon={Bookmark}
           filled={announcement.isBookmarked}

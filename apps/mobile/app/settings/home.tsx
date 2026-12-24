@@ -1,4 +1,3 @@
-import { useRef, useState } from "react";
 import { View } from "react-native";
 import { ArrowDown, ArrowUp } from "lucide-react-native";
 import { Screen } from "@/components/screen";
@@ -12,26 +11,20 @@ import { api } from "~/apps/convex/src/_generated/api";
 
 export default function HomeSettingsScreen() {
   const user = useLiveCurrentUser();
-  const updateLayout = useMutation(api.users.me.updateDashboardLayout);
-  // The order being saved, shown until the server has it.
-  const [pending, setPending] = useState<HomeWidgetId[] | null>(null);
-  const savingRef = useRef(false);
+  const updateLayout = useMutation(api.users.me.updateDashboardLayout).withOptimisticUpdate((store, args) => {
+    const me = store.getQuery(api.users.me.me, {});
+    if (me) store.setQuery(api.users.me.me, {}, { ...me, dashboardLayout: args.layout });
+  });
   const { showToast } = useToast();
-  const layout = pending ?? resolveHomeLayout(user?.dashboardLayout);
-  const saving = pending !== null || !user;
+  const layout = resolveHomeLayout(user?.dashboardLayout);
   const hidden = HOME_WIDGETS.filter((id) => !layout.includes(id));
 
   async function save(next: HomeWidgetId[]) {
-    if (savingRef.current || !user) return;
-    savingRef.current = true;
-    setPending(next);
+    if (!user) return;
     try {
       await updateLayout({ layout: mergeHomeLayout(next, user.dashboardLayout) });
     } catch (error) {
       showToast({ title: "Home not updated", body: errorMessage(error), tone: "warning" });
-    } finally {
-      savingRef.current = false;
-      setPending(null);
     }
   }
 
@@ -44,9 +37,9 @@ export default function HomeSettingsScreen() {
             title={HOME_WIDGET_LABELS[id]}
             trailing={
               <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-                <IconButton icon={ArrowUp} label={`Move ${HOME_WIDGET_LABELS[id]} up`} size="sm" variant="ghost" disabled={saving || index === 0} onPress={() => void save(moveHomeWidget(layout, index, index - 1))} />
-                <IconButton icon={ArrowDown} label={`Move ${HOME_WIDGET_LABELS[id]} down`} size="sm" variant="ghost" disabled={saving || index === layout.length - 1} onPress={() => void save(moveHomeWidget(layout, index, index + 1))} />
-                <Switch label={`Show ${HOME_WIDGET_LABELS[id]}`} value disabled={saving || layout.length === 1} onValueChange={() => void save(layout.filter((widget) => widget !== id))} />
+                <IconButton icon={ArrowUp} label={`Move ${HOME_WIDGET_LABELS[id]} up`} size="sm" variant="ghost" disabled={!user || index === 0} onPress={() => void save(moveHomeWidget(layout, index, index - 1))} />
+                <IconButton icon={ArrowDown} label={`Move ${HOME_WIDGET_LABELS[id]} down`} size="sm" variant="ghost" disabled={!user || index === layout.length - 1} onPress={() => void save(moveHomeWidget(layout, index, index + 1))} />
+                <Switch label={`Show ${HOME_WIDGET_LABELS[id]}`} value disabled={!user || layout.length === 1} onValueChange={() => void save(layout.filter((widget) => widget !== id))} />
               </View>
             }
           />
@@ -55,7 +48,7 @@ export default function HomeSettingsScreen() {
           <ListRow
             key={id}
             title={HOME_WIDGET_LABELS[id]}
-            trailing={<Switch label={`Show ${HOME_WIDGET_LABELS[id]}`} value={false} disabled={saving} onValueChange={() => void save([...layout, id])} />}
+            trailing={<Switch label={`Show ${HOME_WIDGET_LABELS[id]}`} value={false} disabled={!user} onValueChange={() => void save([...layout, id])} />}
           />
         ))}
       </RowGroup>

@@ -7,7 +7,7 @@ import {
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { api } from "~/apps/convex/src/_generated/api";
 import type { Id } from "~/apps/convex/src/_generated/dataModel";
-import { createOptimisticMessageShape, votedPoll } from "./optimistic-message-shape";
+import { createOptimisticMessageShape, deletedMessage, votedPoll } from "./optimistic-message-shape";
 
 export { createClientMessageIdentity } from "./optimistic-message-shape";
 
@@ -210,6 +210,28 @@ export function optimisticallyVoteInPoll(
   updateLoadedMessages(localStore, context, (message) =>
     message._id === args.messageId && message.poll
       ? { ...message, poll: votedPoll(message.poll, args.optionId) }
+      : message,
+  );
+}
+
+export function optimisticallyDeleteMessage(
+  localStore: OptimisticLocalStore,
+  messageId: Id<"clubChannelMessages">,
+  context: MessageLocation,
+) {
+  updateLoadedMessages(localStore, context, (message) =>
+    message._id === messageId ? deletedMessage(message) : message,
+  );
+}
+
+export function optimisticallyPinMessage(
+  localStore: OptimisticLocalStore,
+  { messageId, pinned }: { messageId: Id<"clubChannelMessages">; pinned: boolean },
+  context: MessageLocation,
+) {
+  updateLoadedMessages(localStore, context, (message) =>
+    message._id === messageId
+      ? { ...message, isPinned: pinned, pinnedAt: pinned ? new Date().toISOString() : null }
       : message,
   );
 }

@@ -4,6 +4,7 @@ import {
   createOptimisticMessageShape,
   votedPoll,
   type OptimisticMessageShapeAuthor,
+  deletedMessage,
 } from "./optimistic-message-shape";
 
 const author = {
@@ -89,5 +90,14 @@ describe("votedPoll", () => {
 
   test("ignores a choice that no longer exists", () => {
     expect(votedPoll(poll, "gone")).toBe(poll);
+  });
+});
+
+test("a deleted message keeps its place and author but none of its content", () => {
+  const message = { _id: "m1", author: "Alex", body: "secret", isPinned: true, attachments: ["photo"], replyCount: 2 };
+  expect(deletedMessage(message, 0)).toMatchObject({
+    _id: "m1", author: "Alex", replyCount: 2,
+    body: "", isPinned: false, attachments: [], reactions: [], poll: null,
+    isDeleted: true, deletedAt: "1970-01-01T00:00:00.000Z",
   });
 });

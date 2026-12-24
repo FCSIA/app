@@ -20,7 +20,7 @@ export function WorkProgress({ step }: { step: WorkStep | null }) {
         <Txt variant="label">{`${step.label}…`}</Txt>
         {percent === undefined ? null : <Txt variant="label" style={{ fontVariant: ["tabular-nums"] }}>{`${percent}%`}</Txt>}
       </View>
-      <Progress value={percent ?? 100} height={6} />
+      <Progress value={percent ?? 100} />
     </View>
   );
 }

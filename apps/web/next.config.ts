@@ -66,6 +66,10 @@ const buildCommit = (
 ).slice(0, 7);
 
 const nextConfig: NextConfig = {
+  // CI checks these types in its typecheck-web task, at the same time as this
+  // build. Every other build, including Vercel's, still checks them here.
+  typescript: { ignoreBuildErrors: process.env.WEB_TYPES_CHECKED_SEPARATELY === '1' },
+
   env: {
     NEXT_PUBLIC_APP_COMMIT: buildCommit,
   },

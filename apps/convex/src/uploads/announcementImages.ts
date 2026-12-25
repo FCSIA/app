@@ -1,11 +1,11 @@
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import { internalMutation,type MutationCtx } from "../_generated/server";
-import { MAX_ANNOUNCEMENT_IMAGES,MAX_ANNOUNCEMENT_IMAGE_BYTES } from "../../../shared/limits";
+import { internalMutation, type MutationCtx } from "../_generated/server";
+import { MAX_ANNOUNCEMENT_IMAGES, MAX_ANNOUNCEMENT_IMAGE_BYTES } from "../../../shared/limits";
 import {
-consumeStagedImages,
-discardStagedImage,
-validateStagedImageMetadata
+  consumeStagedImages,
+  discardStagedImage,
+  validateStagedImageMetadata,
 } from "./_stagedImage";
 
 export function validateAnnouncementImageMetadata(metadata: { contentType?: string; size: number }) {

@@ -364,31 +364,6 @@ export const listFeedbackPage = query({
   },
 });
 
-// Older mobile clients still use the bounded response shape. The current
-// queues use listPage and listFeedbackPage for an explicit continuation.
-export const list = query({
-  args: reportListArgs,
-  returns: v.array(reportValidator),
-  handler: async (ctx, args) => {
-    if (!await viewerWithRoles(ctx, MODERATION_READER_ROLES)) return [];
-    const { page } = await reportStream(ctx, "MODERATION", args)
-      .paginate({ numItems: 200, cursor: null, maximumRowsRead: 600 });
-    return Promise.all(page.map((report) => serializeReport(ctx, report)));
-  },
-});
-
-export const listFeedback = query({
-  args: {},
-  returns: v.array(reportValidator),
-  handler: async (ctx) => {
-    const user = await getMaybeCurrentAppUser(ctx);
-    if (!user || !canReviewFeedback(user)) return [];
-    const { page } = await reportStream(ctx, "FEEDBACK", {})
-      .paginate({ numItems: 200, cursor: null, maximumRowsRead: 600 });
-    return Promise.all(page.map((report) => serializeReport(ctx, report)));
-  },
-});
-
 export const getReport = query({
   args: { reportId: v.string() },
   returns: v.union(reportSummaryValidator, v.null()),

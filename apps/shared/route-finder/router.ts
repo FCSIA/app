@@ -9,16 +9,16 @@
 // runs entirely in the browser.
 
 import {
-CORRIDORS,
-FLOORS,
-ROOM_DOORS,
-ROOM_LABELS,
-STAIR_POSITIONS,
-UPPER_FLOOR_ONLY_STAIRS,
-type Floor,
-type HorizontalCorridor,
-type Point,
-type VerticalCorridor,
+  CORRIDORS,
+  FLOORS,
+  ROOM_DOORS,
+  ROOM_LABELS,
+  STAIR_POSITIONS,
+  UPPER_FLOOR_ONLY_STAIRS,
+  type Floor,
+  type HorizontalCorridor,
+  type Point,
+  type VerticalCorridor,
 } from "./building-data";
 
 type Corridor = HorizontalCorridor | VerticalCorridor;

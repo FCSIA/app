@@ -47,6 +47,10 @@ async function fixture() {
   return { t, ...ids, alice: t.withIdentity({ subject: "NAME001" }), bob: t.withIdentity({ subject: "NAME002" }), admin: t.withIdentity({ subject: "NAMEADMIN" }) };
 }
 
+async function listReports(caller: Awaited<ReturnType<typeof fixture>>["admin"], args: { status?: "PENDING" | "RESOLVED" }) {
+  return (await caller.query(api.moderation.reports.listPage, { ...args, paginationOpts: { cursor: null, numItems: 20 } })).page;
+}
+
 describe("preferred profile names", () => {
   test("normalizes, persists only on the signed-in account, and restores the regular name when cleared", async () => {
     const { t, alice, aliceId, bobId } = await fixture();
@@ -99,7 +103,7 @@ describe("preferred profile names", () => {
       for (const filter of [{ actor: name }, { query: name }]) {
         const expected = expect.arrayContaining([expect.objectContaining({ actor: expect.objectContaining({ preferredName: "Ally Rivera" }) })]);
         expect(await admin.query(api.audit.events.list, filter)).toEqual(expected);
-        expect((await admin.query(api.audit.events.listPage, { ...filter, paginationOpts: { numItems: 20, cursor: null } })).page).toEqual(expected);
+        expect((await admin.query(api.audit.events.listFilteredPage, { ...filter, paginationOpts: { numItems: 20, cursor: null } })).page).toEqual(expected);
       }
     }
   });
@@ -125,12 +129,12 @@ describe("preferred profile names", () => {
     const stored = await t.run(ctx => ctx.db.get(aliceId));
     expect(stored?.searchText).not.toContain("shit");
     expect((await bob.query(api.search.global.palette, { search: "shit" })).people).toHaveLength(0);
-    const reports = await admin.query(api.moderation.reports.list, { status: "PENDING" });
+    const reports = await listReports(admin, { status: "PENDING" });
     expect(reports).toHaveLength(1);
-    expect(reports[0]).toMatchObject({ contentType: "PREFERRED_NAME", contentId: aliceId, submitterId: aliceId, reportedUserId: aliceId, isEscalated: false });
+    expect(await t.run(ctx => ctx.db.get(reports[0]._id))).toMatchObject({ contentType: "PREFERRED_NAME", contentId: aliceId, submitterId: aliceId, reportedUserId: aliceId, isEscalated: false });
     expect(reports[0].reason).toContain("Shit Smith");
     expect(reports[0].githubIssueSyncState).toBeUndefined();
-    expect(await bob.query(api.moderation.reports.list, {})).toEqual([]);
+    expect(await listReports(bob, {})).toEqual([]);
     const audit = await t.run(ctx => ctx.db.query("auditEvents").withIndex("by_createdAt").take(10));
     expect(audit).toEqual([expect.objectContaining({ actorId: aliceId, action: "AUTO_MODERATION_FLAGGED", entityType: "Report", entityId: reports[0]._id })]);
     const notices = await alice.query(api.notifications.inbox.list, {});
@@ -138,9 +142,9 @@ describe("preferred profile names", () => {
     expect(notices[0].body).not.toContain("Shit");
     await expect(bob.mutation(api.moderation.reports.update, { reportId: reports[0]._id, status: "DISMISSED", reviewNote: "No" })).rejects.toThrow("Forbidden");
     await admin.mutation(api.moderation.reports.update, { reportId: reports[0]._id, status: "RESOLVED", reviewNote: "Reviewed" });
-    expect(await admin.query(api.moderation.reports.list, { status: "PENDING" })).toEqual([]);
+    expect(await listReports(admin, { status: "PENDING" })).toEqual([]);
     await alice.mutation(api.users.me.updatePreferredName, { preferredName: "Ally" });
-    expect((await admin.query(api.moderation.reports.list, { status: "RESOLVED" }))[0].reason).toContain("Shit Smith");
+    expect((await listReports(admin, { status: "RESOLVED" }))[0].reason).toContain("Shit Smith");
   });
 
   test("uses active school rules, skips removed rules, and preserves innocent substrings and Unicode names", async () => {
@@ -163,7 +167,7 @@ describe("preferred profile names", () => {
       expect(saved.preferredName).not.toBe(name);
       expect(saved.preferredName).toMatch(/^\*+/);
       expect((await t.run(ctx => ctx.db.get(aliceId)))?.searchText).not.toContain(name.toLowerCase());
-      expect(await admin.query(api.moderation.reports.list, { status: "PENDING" })).toHaveLength(1);
+      expect(await listReports(admin, { status: "PENDING" })).toHaveLength(1);
     },
   );
 
@@ -173,7 +177,7 @@ describe("preferred profile names", () => {
       await alice.mutation(api.users.me.updatePreferredName, { preferredName: "shit " + index });
     }
     await expect(alice.mutation(api.users.me.updatePreferredName, { preferredName: "shit again" })).rejects.toThrow("Too many name changes");
-    expect(await admin.query(api.moderation.reports.list, {})).toHaveLength(5);
+    expect(await listReports(admin, {})).toHaveLength(5);
     expect((await alice.mutation(api.users.me.updatePreferredName, { preferredName: "" })).preferredName).toBeUndefined();
   });
 
@@ -182,7 +186,7 @@ describe("preferred profile names", () => {
     await t.run(ctx => ctx.db.insert("notificationPreferences", { userId: aliceId, category: "CONTENT_MODERATED", scopeKey: "global", enabled: false, level: "OFF", locked: false, createdAt: 1, updatedAt: 1 }));
     await alice.mutation(api.users.me.updatePreferredName, { preferredName: "shit" });
     expect(await alice.query(api.notifications.inbox.list, {})).toEqual([]);
-    expect(await admin.query(api.moderation.reports.list, {})).toHaveLength(1);
+    expect(await listReports(admin, {})).toHaveLength(1);
   });
 
   test("refuses to save unchecked names when the active rule set exceeds the read bound", async () => {

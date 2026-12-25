@@ -285,8 +285,8 @@ describe('audit history and context', () => {
       let cursor: string | null = null;
       const actual: string[] = [];
       for (let page = 0; page < 4; page++) {
-        const result: FunctionReturnType<typeof api.audit.events.listPage> =
-          await f.adminClient.query(api.audit.events.listPage, {
+        const result: FunctionReturnType<typeof api.audit.events.listFilteredPage> =
+          await f.adminClient.query(api.audit.events.listFilteredPage, {
             ...filter, paginationOpts: { cursor, numItems: 2 },
           });
         actual.push(...result.page.map((event) => event.id));
@@ -626,7 +626,7 @@ describe('audit index integrity', () => {
     expect(auditPersonName(unknown)).toBe('Unknown (not recorded)');
     expect(matchesAuditSearch(unknown, parseAuditSearch('source:system').terms)).toBe(false);
     expect(auditPersonName({ ...unknown, meta: { auditSource: 'system' } })).toBe('System');
-    const result = await f.adminClient.query(api.audit.events.listPage, { actorId: 'invalid-id', paginationOpts: { numItems: 10, cursor: null } });
+    const result = await f.adminClient.query(api.audit.events.listFilteredPage, { actorId: 'invalid-id', paginationOpts: { numItems: 10, cursor: null } });
     expect(result).toMatchObject({ page: [], isDone: true });
   });
   test('merges legacy record spellings through indexed pagination without changing history', async () => {
@@ -636,8 +636,8 @@ describe('audit index integrity', () => {
       const second = await ctx.db.insert('auditEvents', { actorId: f.admin, action: 'FLEX_FRIDAY_CREATED', entityType: 'FlexFriday', entityId: 'friday', createdAt: 9 });
       return [second, first];
     });
-    const first = await f.adminClient.query(api.audit.events.listPage, { entityType: 'FlexFriday', recordId: 'friday', paginationOpts: { numItems: 1, cursor: null } });
-    const second = await f.adminClient.query(api.audit.events.listPage, { entityType: 'FlexFriday', recordId: 'friday', paginationOpts: { numItems: 1, cursor: first.continueCursor } });
+    const first = await f.adminClient.query(api.audit.events.listFilteredPage, { entityType: 'FlexFriday', recordId: 'friday', paginationOpts: { numItems: 1, cursor: null } });
+    const second = await f.adminClient.query(api.audit.events.listFilteredPage, { entityType: 'FlexFriday', recordId: 'friday', paginationOpts: { numItems: 1, cursor: first.continueCursor } });
     expect([...first.page, ...second.page].map((row) => row.id)).toEqual(ids);
     expect(second.page[0]?.entityType).toBe('FLEX_FRIDAY');
   });
@@ -645,11 +645,11 @@ describe('audit index integrity', () => {
     const f = await fixture();
     await f.t.mutation(internal.audit.migrations.backfill, {});
     const args = { categories: ['clubs-chat', 'flex-events'] as ('clubs-chat' | 'flex-events')[], actions: ['CLUB_CHANNEL_MESSAGE_POSTED', 'FLEX_WORKSHOP_CREATED'] };
-    const all: FunctionReturnType<typeof api.audit.events.listPage>['page'] = [];
+    const all: FunctionReturnType<typeof api.audit.events.listFilteredPage>['page'] = [];
     let cursor: string | null = null;
     let done = false;
     while (!done) {
-      const result: FunctionReturnType<typeof api.audit.events.listPage> = await f.adminClient.query(api.audit.events.listPage, { ...args, paginationOpts: { numItems: 2, cursor } });
+      const result: FunctionReturnType<typeof api.audit.events.listFilteredPage> = await f.adminClient.query(api.audit.events.listFilteredPage, { ...args, paginationOpts: { numItems: 2, cursor } });
       all.push(...result.page);
       cursor = result.continueCursor;
       done = result.isDone;
@@ -658,7 +658,7 @@ describe('audit index integrity', () => {
     expect(new Set(all.map((row) => row.id)).size).toBe(7);
     expect(all.map((row) => Date.parse(row.createdAt))).toEqual([7, 6, 5, 4, 3, 2, 1]);
     expect(await f.adminClient.query(api.audit.events.counts, { categories: ['clubs-chat', 'flex-events'] })).toMatchObject({ total: 7, exact: true });
-    const narrowed = await f.adminClient.query(api.audit.events.listPage, { ...args, categories: ['clubs-chat'], paginationOpts: { numItems: 10, cursor: null } });
+    const narrowed = await f.adminClient.query(api.audit.events.listFilteredPage, { ...args, categories: ['clubs-chat'], paginationOpts: { numItems: 10, cursor: null } });
     expect(narrowed.page).toHaveLength(1);
     expect(narrowed.page[0]?.id).toBe(f.oldest);
     expect(await f.adminClient.query(api.audit.events.counts, args)).toMatchObject({ total: 7, exact: false });

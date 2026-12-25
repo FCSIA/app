@@ -2,7 +2,6 @@ import { isAdmin, isStudent } from "../../../shared/roles";
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import {
-  summarizeWrappedStatus,
   WRAPPED_SCHEMA_VERSION,
   type StudentSnapshotStatus,
 } from "../../../shared/wrapped-status";
@@ -41,7 +40,6 @@ const availabilityValidator = v.object({
 
 const SNAPSHOT_BATCH_SIZE = 10;
 const MAX_PATHWAY_PEER_SCAN = 500;
-const LEGACY_STATUS_LIMIT = 5_000;
 
 type PathwayStudentCounts = Record<Pathway, number>;
 
@@ -444,42 +442,6 @@ export const snapshotStatusPage = query({
           .map((student) => readStudentSnapshotStatus(ctx, student._id, args.schoolYear)),
       ),
     };
-  },
-});
-
-// Keep the status shape for older mobile builds. Current clients spread these
-// indexed student lookups across transactions with snapshotStatusPage.
-export const snapshotStatus = query({
-  args: { schoolYear: v.number() },
-  returns: v.object({
-    schoolYear: v.number(),
-    schemaVersion: v.number(),
-    eligibleUsers: v.number(),
-    generated: v.number(),
-    stale: v.number(),
-    missing: v.number(),
-    latestGeneratedAt: v.union(v.string(), v.null()),
-  }),
-  handler: async (ctx, args) => {
-    const user = await getMaybeCurrentAppUser(ctx);
-    if (!user || !isAdmin(user.roles)) return summarizeWrappedStatus(args.schoolYear, []);
-    const [roster, snapshots] = await Promise.all([
-      ctx.db.query("users")
-        .withIndex("by_isStudent_and_lastName_and_firstName", (q) => q.eq("isStudent", true))
-        .take(LEGACY_STATUS_LIMIT + 1),
-      ctx.db.query("wrappedSnapshots")
-        .withIndex("by_schoolYearStart", (q) => q.eq("schoolYearStart", args.schoolYear))
-        .take(LEGACY_STATUS_LIMIT + 1),
-    ]);
-    if (roster.length > LEGACY_STATUS_LIMIT || snapshots.length > LEGACY_STATUS_LIMIT) {
-      throw new ConvexError("This roster requires paged Wrapped status. Use the current app to continue.");
-    }
-    const byStudent = new Map(snapshots.map((snapshot) => [snapshot.userId, snapshot]));
-    return summarizeWrappedStatus(
-      args.schoolYear,
-      roster.filter((student) => student.isActive && isStudent(student))
-        .map((student) => studentSnapshotStatus(byStudent.get(student._id))),
-    );
   },
 });
 

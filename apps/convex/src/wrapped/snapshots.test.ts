@@ -12,7 +12,7 @@ vi.mock("../../lib/currentUser", async (original) =>
 );
 const modules = import.meta.glob("/src/**/*.*s");
 const schoolYear = 2026;
-const { snapshotStatus, snapshotStatusPage } = api.wrapped.snapshots;
+const { snapshotStatusPage } = api.wrapped.snapshots;
 
 test("replacing an eligible student leaves a missing snapshot even when a former student has one", async () => {
   const t = convexTest(schema, modules);
@@ -61,10 +61,8 @@ test("replacing an eligible student leaves a missing snapshot even when a former
     latestGeneratedAt: new Date(1_000).toISOString(),
   };
   expect(summarizeWrappedStatus(schoolYear, students)).toEqual(expected);
-  expect(await staffSession.query(snapshotStatus, { schoolYear })).toEqual(expected);
   const studentSession = t.withIdentity({ subject: missing });
   expect(await studentSession.query(snapshotStatusPage, {
     schoolYear, paginationOpts: { cursor: null, numItems: 1 },
   })).toMatchObject({ page: [], isDone: true });
-  expect(await studentSession.query(snapshotStatus, { schoolYear })).toMatchObject({ eligibleUsers: 0 });
 });

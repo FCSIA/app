@@ -702,23 +702,6 @@ function studentExportRow(student: Doc<"users">) {
   };
 }
 
-// Older mobile builds still expect an array. Fail explicitly at their
-// transport ceiling so those builds cannot unknowingly share a partial file.
-export const exportStudents = query({
-  args: {},
-  returns: v.array(studentExportRowValidator),
-  handler: async (ctx) => {
-    if (!await viewerWithRoles(ctx, SUPER_ADMIN_ROLES)) return [];
-    const students = await ctx.db.query("users")
-      .withIndex("by_isStudent_and_lastName_and_firstName", (q) => q.eq("isStudent", true))
-      .take(5001);
-    if (students.length > 5000) {
-      throw new ConvexError("This roster requires paged export. Use the current app to export it.");
-    }
-    return students.map(studentExportRow);
-  },
-});
-
 export const setFeedbackReviewer = mutation({
   args: {
     userId: v.id("users"),

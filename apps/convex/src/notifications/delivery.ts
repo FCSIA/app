@@ -1,23 +1,23 @@
 import {
-channelScopeKey,
-clubScopeKey,
-GLOBAL_SCOPE_KEY,
-NOTIFICATION_CATEGORY_DETAILS,
+  channelScopeKey,
+  clubScopeKey,
+  GLOBAL_SCOPE_KEY,
+  NOTIFICATION_CATEGORY_DETAILS,
 } from "../../../shared/notifications";
 import { isStaff } from "../../../shared/roles";
 import { internal } from "../_generated/api";
-import type { Doc,Id } from "../_generated/dataModel";
-import { internalQuery,type MutationCtx } from "../_generated/server";
+import type { Doc, Id } from "../_generated/dataModel";
+import { internalQuery, type MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
 import {
-notificationCategoryValidator,
-type NotificationCategory,
-type NotificationSubject,
+  notificationCategoryValidator,
+  type NotificationCategory,
+  type NotificationSubject,
 } from "../validators";
 import {
-preferenceAllowsPush,
-preferenceIsOn,
-resolveNotificationPreference,
+  preferenceAllowsPush,
+  preferenceIsOn,
+  resolveNotificationPreference,
 } from "./deliveryPreference";
 
 type DeliveryInput = {

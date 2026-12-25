@@ -28,7 +28,7 @@ Wrapped creates end-of-year student summary snapshots from Convex data.
 
 - `api.wrapped.snapshots.availability`
 - `api.wrapped.snapshots.getMine`
-- `api.wrapped.snapshots.snapshotStatus`
+- `api.wrapped.snapshots.snapshotStatusPage`
 - `api.wrapped.snapshots.generateSnapshots`
 
 ## Data Model

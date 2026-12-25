@@ -176,7 +176,6 @@ the lengths, as newer rows do, and removes the full text.
 - `api.audit.events.listFilteredPage`: filtered stream-cursor history; each
   request reads at most 100 audit rows or about 2 MiB, so sparse searches can
   return partial or empty pages with a cursor to continue
-- `api.audit.events.listPage`: legacy native-cursor history for open clients
 - `api.audit.events.listFilterOptions`: static action/type registry
 - `api.audit.events.counts`: readiness-gated totals and category facets
 - `api.audit.events.get`: full event and record preview

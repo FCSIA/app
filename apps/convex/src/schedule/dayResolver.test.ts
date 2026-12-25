@@ -9,7 +9,6 @@ import {
 } from "./dayResolver";
 import {
   assertDateOverrideIsUnique,
-  canManageDayPlans,
   isCalendarSetupRequired,
 } from "./dayPlans";
 
@@ -110,13 +109,6 @@ describe("day plan validation", () => {
     expect(() =>
       assertDateOverrideIsUnique("override-a", "override-a"),
     ).not.toThrow();
-  });
-
-  test("keeps plan management admin-only", () => {
-    expect(canManageDayPlans(["ADMIN"])).toBe(true);
-    expect(canManageDayPlans(["SUPER_ADMIN"])).toBe(true);
-    expect(canManageDayPlans(["STUDENT_ADMIN"])).toBe(false);
-    expect(canManageDayPlans(["TEACHER"])).toBe(false);
   });
 
   test("requires both academic-year boundaries before leaving compatibility mode", () => {

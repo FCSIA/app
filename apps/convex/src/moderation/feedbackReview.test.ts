@@ -216,7 +216,7 @@ describe("personal feedback history", () => {
 
     expect(await otherStudent.query(api.moderation.reports.listMyFeedback, {})).toEqual([]);
     expect(await t.query(api.moderation.reports.listMyFeedback, {})).toEqual([]);
-    expect(await submitter.query(api.moderation.reports.listFeedback, {})).toEqual([]);
+    expect((await submitter.query(api.moderation.reports.listFeedbackPage, { paginationOpts: { cursor: null, numItems: 20 } })).page).toEqual([]);
   });
 
   it("lists in-review feedback in the staff queue", async () => {
@@ -225,7 +225,7 @@ describe("personal feedback history", () => {
       reportId, status: "IN_REVIEW", reviewNote: "",
     });
     for (const caller of [firstAdmin, reviewer]) {
-      const queue = await caller.query(api.moderation.reports.listFeedback, {});
+      const { page: queue } = await caller.query(api.moderation.reports.listFeedbackPage, { paginationOpts: { cursor: null, numItems: 20 } });
       expect(queue.map((report) => [report._id, report.status])).toEqual([[reportId, "IN_REVIEW"]]);
     }
   });

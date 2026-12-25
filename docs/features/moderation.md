@@ -37,7 +37,8 @@ rules, and user-submitted reports.
 - `api.moderation.keywords.list`
 - `api.moderation.keywords.add`
 - `api.moderation.keywords.remove`
-- `api.moderation.reports.list`
+- `api.moderation.reports.listPage`
+- `api.moderation.reports.listFeedbackPage`
 - `api.moderation.reports.submit`
 - `api.moderation.reports.update`
 - `api.moderation.reports.listMyFeedback`

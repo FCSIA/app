@@ -137,25 +137,6 @@ export const listFilterOptions = query({
   },
 });
 
-export const listPage = query({
-  // Existing clients use native Convex cursors; retain this endpoint while
-  // open browser sessions transition to the stream cursor protocol below.
-  args: { paginationOpts: paginationOptsValidator, ...auditFilters },
-  returns: auditPageValidator,
-  handler: async (ctx, args) => {
-    const viewer = await viewerWithRoles(ctx, STAFF_ROLES);
-    if (!viewer)
-      return { page: [], isDone: true, continueCursor: "" };
-    const matches = auditMatcher(args);
-    const result = await ctx.db.query("auditEvents")
-      .withIndex("by_createdAt", (q) => {
-        const lower = args.startAt === undefined ? q : q.gte("createdAt", args.startAt);
-        return args.endAt === undefined ? lower : lower.lte("createdAt", args.endAt);
-      }).order("desc").paginate(args.paginationOpts);
-    return { ...result, page: (await toAuditEvents(ctx, result.page.filter(auditRecordMatcher(args)))).filter(matches) };
-  },
-});
-
 const workshopEnrollmentActions = [
   'FLEX_WORKSHOP_REGISTERED',
   'FLEX_REGISTRATION_REMOVED',

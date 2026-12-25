@@ -147,28 +147,24 @@ function AnnouncementPreview({
       className={cn('announcement-card relative', className)}
       data-read-state={announcement.isRead ? 'read' : 'unread'}
     >
-      <CardContent className={widget ? 'px-3 pt-4' : 'px-4 pt-4 sm:px-5'}>
-        {!widget ? <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      <CardContent className="px-4 pt-4 sm:px-5">
+        <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           {audienceMetadata}
           <span className="sm:hidden">{postedTime}</span>
           {expiry ? <span className="sm:hidden">{expiry}</span> : null}
-        </div> : null}
+        </div>
         <h3 className={cn(
-          'leading-snug text-foreground',
-          !widget && 'mt-2',
+          'mt-2 text-base leading-snug text-foreground',
           presentation === 'compact' ? 'line-clamp-1' : 'line-clamp-2',
-          widget ? 'text-sm' : 'text-base',
           announcement.isRead ? 'font-normal' : 'font-semibold',
         )}>{announcement.title}</h3>
-        {!widget ? <p className="mt-1.5 line-clamp-2 text-sm leading-5 text-muted-foreground">{announcement.body}</p> : null}
+        <p className="mt-1.5 line-clamp-2 text-sm leading-5 text-muted-foreground">{announcement.body}</p>
       </CardContent>
-      <CardFooter className={cn('gap-y-2', widget ? 'px-3 pt-1' : 'px-4 pt-3 sm:px-5')}>
+      <CardFooter className="gap-y-2 px-4 pt-3 sm:px-5">
         <div className="flex w-full min-w-0 items-center gap-2">
-          {widget ? <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            {audienceMetadata}{postedTime}{expiry}
-          </div> : <AnnouncementAuthor author={announcement.author} className="flex-1" detailsClassName="hidden sm:block">
+          <AnnouncementAuthor author={announcement.author} className="flex-1" detailsClassName="hidden sm:block">
             <span className="flex flex-wrap gap-x-2">{postedTime}{expiry}</span>
-          </AnnouncementAuthor>}
+          </AnnouncementAuthor>
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <Tooltip content={announcement.isRead ? 'Mark unread' : 'Mark read'}>
               <AnnouncementReadToggle announcementId={announcement._id} isRead={announcement.isRead} iconOnly variant="ghost" />

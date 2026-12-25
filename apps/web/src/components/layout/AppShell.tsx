@@ -93,7 +93,6 @@ export function AppShell({
       <div className="sticky top-0 z-20 shrink-0">
         <AppShellHeader
           mode={headerMode}
-          globalSearchInSidebar
           headerSlot={
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <SidebarTrigger className="hidden shrink-0 lg:inline-flex" aria-label="Toggle main navigation" />

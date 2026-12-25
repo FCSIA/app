@@ -9,16 +9,16 @@
 // runs entirely in the browser.
 
 import {
-  CORRIDORS,
-  FLOORS,
-  ROOM_DOORS,
-  ROOM_LABELS,
-  STAIR_POSITIONS,
-  UPPER_FLOOR_ONLY_STAIRS,
-  type Floor,
-  type HorizontalCorridor,
-  type Point,
-  type VerticalCorridor,
+CORRIDORS,
+FLOORS,
+ROOM_DOORS,
+ROOM_LABELS,
+STAIR_POSITIONS,
+UPPER_FLOOR_ONLY_STAIRS,
+type Floor,
+type HorizontalCorridor,
+type Point,
+type VerticalCorridor,
 } from "./building-data";
 
 type Corridor = HorizontalCorridor | VerticalCorridor;
@@ -623,10 +623,3 @@ export function findPath(fromRoom: string, fromFloor: Floor, toRoom: string, toF
   );
 }
 
-/** Every stairwell with a landing on both floors, lowest id first. */
-export function stairsBetween(floorA: Floor, floorB: Floor) {
-  return Object.keys(STAIR_POSITIONS)
-    .map(Number)
-    .filter((id) => STAIR_POSITIONS[id][floorA] && STAIR_POSITIONS[id][floorB])
-    .sort((a, b) => a - b);
-}

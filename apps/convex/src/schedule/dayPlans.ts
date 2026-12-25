@@ -1,21 +1,20 @@
-import { type AppRole, isAdmin } from "../../../shared/roles";
-import { ConvexError, v } from "convex/values";
+import { ConvexError,v } from "convex/values";
 import { getCurrentAppUser } from "../../lib/currentUser";
-import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { mutation, query } from "../_generated/server";
+import type { Doc,Id } from "../_generated/dataModel";
+import type { MutationCtx,QueryCtx } from "../_generated/server";
+import { mutation,query } from "../_generated/server";
 import { logAuditEvent } from "../audit/_lib";
 import {
-  schoolDayDatePlanModeValidator,
-  schoolDayTemplateKindValidator,
+schoolDayDatePlanModeValidator,
+schoolDayTemplateKindValidator,
 } from "../validators";
 import { requireScheduleAdmin } from "./_lib";
 import {
-  MAX_DAY_BLOCKS,
-  academicDateDisposition,
-  normalizeDateKey,
-  normalizeDayBlocks,
-  type DayBlockInput,
+MAX_DAY_BLOCKS,
+academicDateDisposition,
+normalizeDateKey,
+normalizeDayBlocks,
+type DayBlockInput,
 } from "./dayResolver";
 import { weekdayForDateKey } from "../../../shared/school-time";
 
@@ -89,10 +88,6 @@ const adminWorkspaceValidator = v.object({
 });
 
 type DatabaseCtx = QueryCtx | MutationCtx;
-
-export function canManageDayPlans(roles: AppRole[]) {
-  return isAdmin(roles);
-}
 
 export function isCalendarSetupRequired(
   academicYearStartDateKey?: string,

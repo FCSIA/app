@@ -10,8 +10,6 @@ export const PROFILE_HREF = "/profile";
 export const CALENDAR_HREF = "/calendar";
 export const FLEX_FRIDAY_HREF = "/flex-friday";
 export const SCHEDULE_HREF = "/schedule";
-export const CLUBS_HREF = "/clubs";
-export const CLUBS_DISCOVER_HREF = "/clubs/discover";
 export const ADMIN_MODERATION_HREF = "/admin/moderation";
 
 type SearchParamsLike = { get(name: string): string | null } | null | undefined;
@@ -40,24 +38,8 @@ export function clubHref(clubId: string) {
   return `/clubs/${clubId}`;
 }
 
-export function clubPeopleHref(clubId: string) {
-  return `${clubHref(clubId)}/people`;
-}
-
 export function clubVolunteeringHref(clubId: string) {
   return `${clubHref(clubId)}/volunteering`;
-}
-
-export function clubNavigationHref(clubId: string) {
-  return `${clubHref(clubId)}/navigation`;
-}
-
-export function clubSettingsHref(clubId: string, section?: "channels" | "structure") {
-  return section ? `${clubHref(clubId)}/settings/${section}` : `${clubHref(clubId)}/settings`;
-}
-
-export function clubChannelSettingsHref(clubId: string, channelId: string) {
-  return `${clubSettingsHref(clubId, "channels")}/${channelId}`;
 }
 
 export function clubPeopleRequestsHref(clubId: string) {
@@ -124,8 +106,6 @@ export function parseClubJoinLink(search: SearchParamsLike) {
 }
 
 export const SCHEDULE_FRIENDS_HREF = `${SCHEDULE_HREF}?tab=friends`;
-export const SCHEDULE_FRIEND_REQUESTS_HREF = `${SCHEDULE_FRIENDS_HREF}&section=requests`;
-
 export function scheduleFriendHref(friendId: string) {
   return `${SCHEDULE_FRIENDS_HREF}&friend=${friendId}`;
 }

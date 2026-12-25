@@ -1,15 +1,7 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect,useRef,type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-
-/**
- * Pins a table header directly under its `DataTableSection` toolbar. The
- * header paints the main surface so rows scroll beneath it, and draws its
- * bottom edge as an inset shadow because collapsed borders do not stick.
- */
-export const PINNED_TABLE_HEADER =
-  'sticky top-(--table-sticky-top,0px) z-20 bg-(--app-main-bg) [&_th]:shadow-[inset_0_-1px_0_var(--color-border)]';
 
 /**
  * The admin data-table anatomy, taken from the audit log: a toolbar pinned to

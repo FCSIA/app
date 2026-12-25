@@ -20,7 +20,6 @@ const MAX_VISIBLE_MS = 30_000;
 
 type NavigationLoadingContextValue = {
   startNavigation: (targetHref?: string) => void;
-  isNavigating: boolean;
 };
 
 const NavigationLoadingContext = createContext<NavigationLoadingContextValue | null>(null);
@@ -65,7 +64,6 @@ export function NavigationLoadingProvider({ children }: { children: ReactNode })
   const currentKey = routeKey(pathname, search);
 
   const [visible, setVisible] = useState(false);
-  const [pending, setPending] = useState(false);
   const [hideRequested, setHideRequested] = useState(false);
 
   const pendingRef = useRef(false);
@@ -85,37 +83,22 @@ export function NavigationLoadingProvider({ children }: { children: ReactNode })
   const resetNavigation = useCallback(() => {
     pendingRef.current = false;
     visibleRef.current = false;
-    setPending(false);
     setVisible(false);
     setHideRequested(false);
   }, []);
 
   const finishNavigation = useCallback(() => {
     pendingRef.current = false;
-    setPending(false);
 
-    if (showDelayTimerRef.current) {
-      clearTimeout(showDelayTimerRef.current);
-      showDelayTimerRef.current = null;
-    }
-
-    if (maxTimerRef.current) {
-      clearTimeout(maxTimerRef.current);
-      maxTimerRef.current = null;
-    }
-
-    if (!visibleRef.current) {
-      return;
-    }
-    setHideRequested(true);
-  }, []);
+    clearTimers();
+    if (visibleRef.current) setHideRequested(true);
+  }, [clearTimers]);
 
   const beginNavigation = useCallback(() => {
     clearTimers();
     routeAtStartRef.current = currentKey;
     pendingRef.current = true;
     visibleRef.current = false;
-    setPending(true);
     setVisible(false);
     setHideRequested(false);
 
@@ -196,10 +179,8 @@ export function NavigationLoadingProvider({ children }: { children: ReactNode })
 
   useEffect(() => clearTimers, [clearTimers]);
 
-  const isNavigating = pending || visible;
-
   return (
-    <NavigationLoadingContext.Provider value={{ startNavigation, isNavigating }}>
+    <NavigationLoadingContext.Provider value={{ startNavigation }}>
       {children}
       <NavigationLoadingOverlay visible={visible} />
     </NavigationLoadingContext.Provider>

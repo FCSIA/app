@@ -1,20 +1,15 @@
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx } from "../_generated/server";
-import { MAX_FEEDBACK_IMAGES, MAX_FEEDBACK_IMAGE_BYTES } from "../../../shared/limits";
+import { internalMutation,type MutationCtx } from "../_generated/server";
+import { MAX_FEEDBACK_IMAGES,MAX_FEEDBACK_IMAGE_BYTES } from "../../../shared/limits";
 import {
-  assertStagedImageIds,
-  consumeStagedImages,
-  discardStagedImage,
-  validateStagedImageMetadata,
+consumeStagedImages,
+discardStagedImage,
+validateStagedImageMetadata
 } from "./_stagedImage";
 
 export function validateFeedbackImageMetadata(metadata: { contentType?: string; size: number }) {
   return validateStagedImageMetadata(metadata, MAX_FEEDBACK_IMAGE_BYTES);
-}
-
-export function assertStagedFeedbackImageIds(imageUploadIds: Id<"feedbackImageUploads">[]) {
-  assertStagedImageIds(imageUploadIds, MAX_FEEDBACK_IMAGES);
 }
 
 export async function consumeStagedFeedbackImages(

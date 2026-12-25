@@ -134,9 +134,6 @@ export const FLEX_ATTENDANCE_ROLES = [
 export const SCHEDULE_ROLES = ["STUDENT", "ADMIN", "SUPER_ADMIN"] as const satisfies RoleSet;
 /** Client only: who keeps a personal schedule and uses Friends. */
 export const SCHEDULE_OWNER_ROLES = ["STUDENT"] as const satisfies RoleSet;
-/** Client only: who the command palette loads schedule results for. Wider than SCHEDULE_ROLES (student leaders and student admins); deferred. */
-export const SCHEDULE_PALETTE_ROLES = [...STUDENT_ROLES, ...ADMIN_ROLES] as const satisfies RoleSet;
-
 /** Client only: roles that approve other people's work keep the dashboard queue visible when empty. */
 export const DASHBOARD_REVIEWER_ROLES = [
   "SPONSOR",

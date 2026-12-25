@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useConvexAuth, useMutation, useQuery } from "@/lib/convex-react";
 import type { CourseSummary } from "@/components/courses/types";
 import type {
@@ -31,7 +31,7 @@ import {
   lunchPeriodNumber,
   schoolDateKey,
 } from "~/apps/shared/school-time";
-import type { ScheduleDraftState, ScheduleTabState } from "../_types";
+import type { ScheduleDraftState } from "../_types";
 import {
   isScheduleDraftDirty,
   moveClassesToFormerLunchPeriod,
@@ -56,7 +56,6 @@ function fromSaved(source: ScheduleDraftState["source"]): ScheduleDraftState {
 function useScheduleWorkspaceValue(initialSearch: string, user: ReturnType<typeof useCurrentUser>) {
   const { isAuthenticated } = useConvexAuth();
   const searchParams = useSearchParams();
-  const router = useRouter();
   const { toast } = useToast();
   const incomingRequestsRef = useRef<HTMLDivElement | null>(null);
 
@@ -65,18 +64,7 @@ function useScheduleWorkspaceValue(initialSearch: string, user: ReturnType<typeo
   const requestedTab = searchParams?.get("tab") ?? null;
   const requestedSection = searchParams?.get("section") ?? null;
 
-  const [tabState, setTabState] = useState<ScheduleTabState>(() => ({
-    requestedTab,
-    canEditOwnSchedule,
-    canManageBlocks,
-    activeTab: resolveScheduleTab(
-      requestedTab,
-      canEditOwnSchedule,
-      canManageBlocks,
-    ),
-  }));
   const [selectedDateKey, setSelectedDateKey] = useState(schoolDateKey);
-  const [adminWeekday, setAdminWeekday] = useState<ScheduleWeekday>("MONDAY");
   const [search, setSearch] = useState(() => initialSearch);
   const deferredSearch = useDeferredValue(search);
   const normalizedDeferredSearch = deferredSearch.trim();
@@ -85,14 +73,8 @@ function useScheduleWorkspaceValue(initialSearch: string, user: ReturnType<typeo
     previous: string | null;
     saved: StudentScheduleRecord;
   }>();
-  const [creatingDay, setCreatingDay] = useState<ScheduleWeekday | null>(null);
-  const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
   const activeActions = useRef(new Set<string>());
   const [pendingActions, setPendingActions] = useState<ReadonlySet<string>>(() => new Set());
-  const [isBulkEditing, setIsBulkEditing] = useState(false);
-  const [draftAdminBlocks, setDraftAdminBlocks] = useState<
-    Record<string, SchoolDayBlock>
-  >({});
 
   const queriedData = useQuery(
     api.schedule.dashboard.get,
@@ -141,37 +123,11 @@ function useScheduleWorkspaceValue(initialSearch: string, user: ReturnType<typeo
       : { ...current, source: sourceSchedule });
   };
 
-  let activeTab = tabState.activeTab;
-  if (
-    tabState.requestedTab !== requestedTab ||
-    tabState.canEditOwnSchedule !== canEditOwnSchedule ||
-    tabState.canManageBlocks !== canManageBlocks
-  ) {
-    activeTab = resolveScheduleTab(
-      requestedTab,
-      canEditOwnSchedule,
-      canManageBlocks,
-    );
-    setTabState({
-      requestedTab,
-      canEditOwnSchedule,
-      canManageBlocks,
-      activeTab,
-    });
-  }
-
   const selectedTab = resolveScheduleTab(
-    activeTab,
+    requestedTab,
     canEditOwnSchedule,
     canManageBlocks,
   );
-  const setActiveTab = (tab: string) => {
-    const nextTab = resolveScheduleTab(tab, canEditOwnSchedule, canManageBlocks);
-    setTabState((current) => ({ ...current, activeTab: nextTab }));
-    const params = new URLSearchParams(searchParams?.toString());
-    params.set("tab", nextTab);
-    router.replace(`/schedule?${params}`, { scroll: false });
-  };
   const setScheduleEntries = (
     value: SetStateAction<StudentScheduleDraftEntry[]>,
   ) => {
@@ -244,9 +200,6 @@ function useScheduleWorkspaceValue(initialSearch: string, user: ReturnType<typeo
   const sendFriendRequest = useMutation(api.schedule.friends.sendRequest);
   const acceptFriendRequest = useMutation(api.schedule.friends.acceptRequest);
   const removeFriend = useMutation(api.schedule.friends.remove);
-  const createBlock = useMutation(api.schedule.blocks.createBlock);
-  const updateBlock = useMutation(api.schedule.blocks.updateBlock);
-  const deleteBlock = useMutation(api.schedule.blocks.deleteBlock);
 
   const runScheduleAction = async <T,>(
     key: string,
@@ -312,45 +265,6 @@ function useScheduleWorkspaceValue(initialSearch: string, user: ReturnType<typeo
     })();
   };
 
-  const handleBulkSaveAdminBlocks = () => {
-    setIsBulkEditing(false);
-    if (!data?.blocks) return;
-
-    void runScheduleAction(
-      "save-admin-blocks",
-      async () => {
-        const promises = [];
-        for (const block of data.blocks) {
-          const draft = draftAdminBlocks[block.id];
-          if (draft) {
-            const hasChanged =
-              draft.label !== block.label ||
-              draft.startTime !== block.startTime ||
-              draft.endTime !== block.endTime;
-            if (hasChanged) {
-              promises.push(
-                updateBlock({
-                  blockId: block.id,
-                  label: draft.periodNumber ? undefined : draft.label,
-                  startTime: draft.startTime,
-                  endTime: draft.endTime,
-                  kind: draft.periodNumber ? "PERIOD" : "CUSTOM",
-                  periodNumber: draft.periodNumber ?? undefined,
-                  weekday: draft.weekday,
-                }),
-              );
-            }
-          }
-        }
-        await Promise.all(promises);
-        if (canEditOwnSchedule) {
-          setActiveTab("my");
-        }
-      },
-      "Blocks saved successfully",
-    );
-  };
-
   const blocks = data?.blocks ?? EMPTY_BLOCKS;
   const isScheduleDirty = isScheduleDraftDirty(visibleDraft);
 
@@ -377,18 +291,13 @@ function useScheduleWorkspaceValue(initialSearch: string, user: ReturnType<typeo
 
   return {
     acceptFriendRequest,
-    adminWeekday,
     applyImportedSchedule,
     blocks,
     canEditOwnSchedule,
     canManageBlocks,
     courses,
-    createBlock,
-    creatingDay,
     data,
-    deleteBlock,
     deferredSearch,
-    editingBlockId,
     handleSaveSchedule,
     incomingRequestsRef,
     isLoading:
@@ -410,22 +319,12 @@ function useScheduleWorkspaceValue(initialSearch: string, user: ReturnType<typeo
     selectedTab,
     selectedDateKey,
     sendFriendRequest,
-    setActiveTab,
-    setAdminWeekday,
-    setCreatingDay,
-    setEditingBlockId,
     setIsPublic,
     setLunchPeriod,
     setSearch,
     setSelectedDateKey,
-    updateBlock,
     updateScheduleEntry,
     user,
-    isBulkEditing,
-    setIsBulkEditing,
-    draftAdminBlocks,
-    setDraftAdminBlocks,
-    handleBulkSaveAdminBlocks,
   };
 }
 

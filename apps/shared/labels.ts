@@ -33,18 +33,6 @@ export const GRADE_LEVELS = [9, 10, 11, 12] as const;
 
 export const COURSE_TERM_LABELS = { YEAR: "Year", SEMESTER: "Semester" } as const;
 
-export const COURSE_SOURCE_LABELS = {
-  COURSE_CATALOG: "IA course catalog",
-  AP_CATALOG: "AP catalog",
-  MERGED: "IA and AP catalogs",
-} as const;
-
-/** Catalog list rows: the IA catalog is the default and goes unlabelled. */
-export const COURSE_SOURCE_COMPACT_LABELS: Partial<Record<keyof typeof COURSE_SOURCE_LABELS, string>> = {
-  AP_CATALOG: "AP catalog",
-  MERGED: "IA + AP catalogs",
-};
-
 export function courseGradeLabel(course: {
   gradeText?: string | null;
   minGrade?: number | null;

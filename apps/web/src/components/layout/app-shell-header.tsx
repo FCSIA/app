@@ -35,7 +35,6 @@ export type SearchScope = "everything" | "channel";
 type AppShellHeaderProps = {
   headerSlot?: ReactNode;
   mode?: "default" | "editing";
-  globalSearchInSidebar?: boolean;
   channelSearch?: ChannelSearchControl;
   searchScope: SearchScope;
   user: ReturnType<typeof useCurrentUser>;
@@ -140,7 +139,6 @@ function GlobalSearch({
 function AppShellHeader({
   headerSlot,
   mode = "default",
-  globalSearchInSidebar = false,
   channelSearch,
   searchScope,
   user,
@@ -172,7 +170,7 @@ function AppShellHeader({
             channelSearch={channelSearch}
             onToggleScope={onToggleSearchScope}
           />
-        ) : !globalSearchInSidebar || channelSearch ? (
+        ) : channelSearch ? (
           <GlobalSearch
             channelSearch={channelSearch}
             onOpen={onOpenGlobalSearch}

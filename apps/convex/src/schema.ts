@@ -135,7 +135,6 @@ export const schema = defineSchema({
   })
     .index("by_rosterSearchId", ["rosterSearchId"])
     .index("by_authUserId", ["authUserId"])
-    .index("by_tokenIdentifier", ["tokenIdentifier"])
     .index("by_uniqueId", ["uniqueId"])
     .index("by_email", ["email"])
     .index("by_avatarStorageId", ["avatarStorageId"])
@@ -447,8 +446,7 @@ export const schema = defineSchema({
       "weekday",
       "periodNumber",
     ])
-    .index("by_userId", ["userId"])
-    .index("by_courseId", ["courseId"]),
+    .index("by_userId", ["userId"]),
 
   // People someone chose not to see in club chat or hear from as a friend.
   userBlocks: defineTable({
@@ -475,7 +473,6 @@ export const schema = defineSchema({
     acceptedAt: v.optional(v.number()),
   })
     .index("by_requesterId_and_addresseeId", ["requesterId", "addresseeId"])
-    .index("by_addresseeId_and_requesterId", ["addresseeId", "requesterId"])
     .index("by_requesterId_and_status_and_acceptedAt", [
       "requesterId",
       "status",
@@ -514,8 +511,7 @@ export const schema = defineSchema({
     addedAt: v.number(),
   })
     .index("by_groupId_and_addedAt", ["groupId", "addedAt"])
-    .index("by_groupId_and_userId", ["groupId", "userId"])
-    .index("by_userId_and_addedAt", ["userId", "addedAt"]),
+    .index("by_groupId_and_userId", ["groupId", "userId"]),
 
   schoolDayBlocks: defineTable({
     weekday: scheduleWeekdayValidator,
@@ -535,8 +531,7 @@ export const schema = defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
-    .index("by_name", ["name"])
-    .index("by_kind_and_name", ["kind", "name"]),
+    .index("by_name", ["name"]),
 
   schoolDayTemplateBlocks: defineTable({
     templateId: v.id("schoolDayTemplates"),
@@ -657,7 +652,6 @@ export const schema = defineSchema({
     userId: v.id("users"),
     createdAt: v.number(),
   })
-    .index("by_userId", ["userId"])
     .index("by_announcementId_and_userId", ["announcementId", "userId"]),
 
   announcementPins: defineTable({
@@ -904,8 +898,7 @@ export const schema = defineSchema({
     createdAt: v.number(),
   })
     .index("by_channelId", ["channelId"])
-    .index("by_channelId_and_userId", ["channelId", "userId"])
-    .index("by_userId", ["userId"]),
+    .index("by_channelId_and_userId", ["channelId", "userId"]),
 
   clubChannelReadReceipts: defineTable({
     clubId: v.id("clubs"),
@@ -1066,8 +1059,7 @@ export const schema = defineSchema({
     userId: v.id("users"),
     createdAt: v.number(),
   })
-    .index("by_tagId", ["tagId"])
-    .index("by_userId", ["userId"]),
+    .index("by_tagId", ["tagId"]),
 
   clubPeopleGroups: defineTable({
     clubId: v.id("clubs"),
@@ -1160,8 +1152,7 @@ export const schema = defineSchema({
     size: v.number(),
     createdAt: v.number(),
   })
-    .index("by_storageId", ["storageId"])
-    .index("by_uploaderId_and_createdAt", ["uploaderId", "createdAt"]),
+    .index("by_storageId", ["storageId"]),
 
   feedbackImageUploads: defineTable({
     uploaderId: v.id("users"),
@@ -1170,8 +1161,7 @@ export const schema = defineSchema({
     size: v.number(),
     createdAt: v.number(),
   })
-    .index("by_storageId", ["storageId"])
-    .index("by_uploaderId_and_createdAt", ["uploaderId", "createdAt"]),
+    .index("by_storageId", ["storageId"]),
 
   volunteerProofUploads: defineTable({
     uploaderId: v.id("users"),
@@ -1180,8 +1170,7 @@ export const schema = defineSchema({
     size: v.number(),
     createdAt: v.number(),
   })
-    .index("by_storageId", ["storageId"])
-    .index("by_uploaderId_and_createdAt", ["uploaderId", "createdAt"]),
+    .index("by_storageId", ["storageId"]),
 
   announcementImageUploads: defineTable({
     uploaderId: v.id("users"),
@@ -1190,8 +1179,7 @@ export const schema = defineSchema({
     size: v.number(),
     createdAt: v.number(),
   })
-    .index("by_storageId", ["storageId"])
-    .index("by_uploaderId_and_createdAt", ["uploaderId", "createdAt"]),
+    .index("by_storageId", ["storageId"]),
 
   uploadIntents: defineTable({
     uploaderId: v.id("users"),
@@ -1236,7 +1224,6 @@ export const schema = defineSchema({
     emoji: v.string(),
     createdAt: v.number(),
   })
-    .index("by_messageId_and_emoji", ["messageId", "emoji"])
     .index("by_messageId_and_userId_and_emoji", [
       "messageId",
       "userId",
@@ -1247,7 +1234,6 @@ export const schema = defineSchema({
       "emoji",
       "userId",
     ])
-    .index("by_userId_and_createdAt", ["userId", "createdAt"])
     .index("by_messageId_and_createdAt", ["messageId", "createdAt"]),
 
   clubChannelMessageMentions: defineTable({
@@ -1260,8 +1246,7 @@ export const schema = defineSchema({
     token: v.string(),
     createdAt: v.number(),
   })
-    .index("by_messageId_and_userId", ["messageId", "userId"])
-    .index("by_userId", ["userId"]),
+    .index("by_messageId_and_userId", ["messageId", "userId"]),
 
   // Everyone a message pinged, with group mentions resolved when it was
   // posted. Chat highlights a message for exactly the people it notified.
@@ -1305,7 +1290,6 @@ export const schema = defineSchema({
   })
     .index("by_clubId", ["clubId"])
     .index("by_clubId_and_status", ["clubId", "status"])
-    .index("by_status", ["status"])
     .index("by_status_and_startAt", ["status", "startAt"])
     .index("by_startAt", ["startAt"])
     // DRAFT and APPROVED were never set on an event; sponsors' decisions live
@@ -1348,14 +1332,9 @@ export const schema = defineSchema({
     createdAt: v.number(),
   })
     .index("by_eventId", ["eventId"])
-    .index("by_flexFridayId", ["flexFridayId"])
     .index("by_startAt", ["startAt"])
     .index("by_source_span_start", ["source", "shortSpan", "startAt"])
-    .index("by_owner_source_span_start", ["createdById", "source", "shortSpan", "startAt"])
-    .index("by_source_and_startAt", ["source", "startAt"])
-    .index("by_createdById_and_source_and_startAt", ["createdById", "source", "startAt"])
-    .index("by_source_and_endAt", ["source", "endAt"])
-    .index("by_createdById_and_source_and_endAt", ["createdById", "source", "endAt"]),
+    .index("by_owner_source_span_start", ["createdById", "source", "shortSpan", "startAt"]),
 
   calendarInvites: defineTable({
     shortSpan: v.optional(v.boolean()),
@@ -1415,8 +1394,6 @@ export const schema = defineSchema({
   })
     .index("by_subscriptionId_and_externalId", ["subscriptionId", "externalId"])
     .index("by_user_span_start", ["userId", "shortSpan", "startAt"])
-    .index("by_userId_and_startAt", ["userId", "startAt"])
-    .index("by_userId_and_endAt", ["userId", "endAt"])
     .index("by_subscriptionId_and_lastSeenAt", [
       "subscriptionId",
       "lastSeenAt",
@@ -1500,8 +1477,7 @@ export const schema = defineSchema({
     updatedAt: v.number(),
   })
     .index("by_workshopId_and_studentId", ["workshopId", "studentId"])
-    .index("by_studentId_and_fridayDate", ["studentId", "fridayDate"])
-    .index("by_flexFridayId", ["flexFridayId"]),
+    .index("by_studentId_and_fridayDate", ["studentId", "fridayDate"]),
 
   moderationKeywordRules: defineTable({
     keyword: v.string(),
@@ -1510,7 +1486,6 @@ export const schema = defineSchema({
     createdAt: v.number(),
   })
     .index("by_keyword", ["keyword"])
-    .index("by_isActive", ["isActive"])
     .index("by_isActive_and_createdAt", ["isActive", "createdAt"]),
 
   moderationReports: defineTable({
@@ -1561,7 +1536,6 @@ export const schema = defineSchema({
     .index("by_status_and_createdAt", ["status", "createdAt"])
     .index("by_queue_and_createdAt", ["queue", "createdAt"])
     .index("by_queue_and_status_and_createdAt", ["queue", "status", "createdAt"])
-    .index("by_clubId_and_createdAt", ["clubId", "createdAt"])
     .index("by_githubIssueNumber", ["githubIssueNumber"])
     .index("by_submitterId_and_contentType_and_createdAt", [
       "submitterId",

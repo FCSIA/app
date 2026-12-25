@@ -187,12 +187,6 @@ export default function ClubSettingsPage() {
     }
   }, [canManageRoles, clubId, initializeRoles, roles?.length, toast]);
 
-  useEffect(() => {
-    if (!roles?.length) return;
-    if (!roles.some((role) => role._id === selectedRoleId)) {
-      setSelectedRoleId(roles[0]._id);
-    }
-  }, [roles, selectedRoleId]);
 
   const selectedRole =
     roles?.find((role) => role._id === selectedRoleId) ?? roles?.[0];

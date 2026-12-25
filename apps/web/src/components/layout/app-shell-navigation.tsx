@@ -214,31 +214,19 @@ function AppShellDesktopNavigation(props: AppShellNavigationProps & {
         </> : <>
         <SidebarGroup>
           <SidebarMenu>
-            {primary.map((item) => (
-              <DesktopNavLink key={item.href} item={item} active={isActive(props.pathname, item.href, props.activeHref)} subNavigation={getSubNavigation(item.href)} />
-            ))}
+            {primary.map(renderItem)}
           </SidebarMenu>
         </SidebarGroup>
         <SidebarGroup collapsible>
           <SidebarGroupLabel>Social</SidebarGroupLabel>
           <SidebarMenu>
-            {social.map((item) => (
-              <DesktopNavLink key={item.href} item={item} active={isActive(props.pathname, item.href, props.activeHref)} subNavigation={getSubNavigation(item.href)} />
-            ))}
+            {social.map(renderItem)}
           </SidebarMenu>
         </SidebarGroup>
         <SidebarGroup collapsible>
           <SidebarGroupLabel>Account</SidebarGroupLabel>
           <SidebarMenu>
-            {account.map((item) => (
-              <DesktopNavLink
-                key={item.href}
-                item={item}
-                active={isActive(props.pathname, item.href, props.activeHref)}
-                badge={item.href === "/notifications" ? props.unreadBadge : undefined}
-                subNavigation={getSubNavigation(item.href)}
-              />
-            ))}
+            {account.map(renderItem)}
           </SidebarMenu>
         </SidebarGroup>
         </>}

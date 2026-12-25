@@ -65,15 +65,13 @@ import { filterBySearchQuery } from "@/lib/search";
 function getMemberLimitState(club: ClubDetail) {
   const memberCount = club._count?.members ?? club.members.length;
   const memberLimit = club.memberLimit ?? null;
-  const remaining =
-    memberLimit == null ? null : Math.max(memberLimit - memberCount, 0);
   const isFull = memberLimit != null && memberCount >= memberLimit;
   const percent =
     memberLimit == null
       ? null
       : Math.min(Math.round((memberCount / memberLimit) * 100), 100);
 
-  return { memberCount, memberLimit, remaining, isFull, percent };
+  return { memberCount, memberLimit, isFull, percent };
 }
 
 function MemberLimitMeter({ club }: { club: ClubDetail }) {

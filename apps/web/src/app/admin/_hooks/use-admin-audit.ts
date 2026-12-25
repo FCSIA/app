@@ -133,14 +133,14 @@ export function useAdminAudit() {
 
   return {
     auditSearch, setAuditSearch, advancedError: parsed.error,
-    auditActor, setAuditActor: (value: string) => update({ person: value, actor: '', actor_name: '' }),
+    auditActor,
     /** Anyone / people only / system: clears a chosen person in the same update. */
     setAuditActorSource: (value: AuditActorScope) => update({ source: value, person: '', actor: '', actor_name: '' }),
     auditActorId, setAuditActorId: (id: string, name: string) => update({ actor: id, actor_name: name, person: '' }),
-    auditEntityId, setAuditEntityId: (value: string) => update({ record: value }),
+    auditEntityId,
     auditActionFilters, setAuditActionFilters: (values: string[]) => update({ action: values.join(',') }),
     auditEntityTypeFilter, setAuditEntityTypeFilter: (value: string) => update({ type: value }),
-    auditActorScope, setAuditActorScope: (value: AuditActorScope) => update({ source: value }),
+    auditActorScope,
     auditStartDate, auditEndDate,
     setAuditStartDateWithBounds: (value: string) => update({ from: value, ...(value && auditEndDate && value > auditEndDate ? { to: value } : {}) }),
     setAuditDateRange: (from: string, to: string) => update({ from, to }),

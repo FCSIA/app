@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { Check, Clock, X, Minus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CARD_SURFACE_FOREGROUND } from '@/lib/surface-classes';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { FlexAttendanceStatus } from '~/apps/convex/src/validators';
@@ -17,10 +16,16 @@ type AttendanceStatus = FlexAttendanceStatus;
 type RosterResponse = NonNullable<FunctionReturnType<typeof api.flexFriday.attendance.getRoster>>;
 type RosterStudent = NonNullable<RosterResponse['registrations'][number]['student']>;
 
+const STATUS_BUTTONS = [
+  { value: 'PRESENT', label: 'present', Icon: Check, active: 'bg-tone-positive/15 text-tone-positive', idle: 'hover:bg-tone-positive/10 hover:text-tone-positive' },
+  { value: 'ABSENT', label: 'absent', Icon: X, active: 'bg-destructive/15 text-destructive', idle: 'hover:bg-destructive/10 hover:text-destructive' },
+  { value: 'TARDY', label: 'tardy', Icon: Clock, active: 'bg-tone-social/15 text-tone-social', idle: 'hover:bg-tone-social/10 hover:text-tone-social' },
+  { value: 'EXCUSED', label: 'excused', Icon: Minus, active: 'bg-tone-caution/15 text-tone-caution', idle: 'hover:bg-tone-caution/10 hover:text-tone-caution' },
+] as const;
+
 interface Props {
   roster: RosterResponse | null | undefined;
   isLoading: boolean;
-  error: Error | null;
   onMark: (studentId: Id<'users'>, status: AttendanceStatus) => void;
   onClear: (studentId: Id<'users'>) => void;
   actionPending: string | null;
@@ -29,7 +34,6 @@ interface Props {
 export function AttendancePanel({
   roster,
   isLoading,
-  error,
   onMark,
   onClear,
   actionPending,
@@ -41,15 +45,6 @@ export function AttendancePanel({
         <Skeleton className="h-12 w-full" />
         <Skeleton className="h-12 w-full" />
       </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <Alert variant="destructive">
-        <AlertTitle>Could not load the roster</AlertTitle>
-        <AlertDescription>{error.message}</AlertDescription>
-      </Alert>
     );
   }
 
@@ -103,62 +98,24 @@ export function AttendancePanel({
               </div>
 
               <div className="flex items-center gap-1">
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className={cn(
-                    status === 'PRESENT' ? 'bg-tone-positive/15 text-tone-positive' : 'text-muted-foreground hover:bg-tone-positive/10 hover:text-tone-positive'
-                  )}
-                  aria-label={`${status === 'PRESENT' ? 'Clear present status for' : 'Mark present:'} ${displayName(student)}`}
-                  aria-pressed={status === 'PRESENT'}
-                  loading={actionPending === `attendance:${student._id}:PRESENT` || (status === 'PRESENT' && actionPending === `attendance-clear:${student._id}`)}
-                  onClick={() => status === 'PRESENT' ? onClear(student._id) : onMark(student._id, 'PRESENT')}
-                  disabled={actionPending !== null}
-                >
-                  <Check />
-                </Button>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className={cn(
-                    status === 'ABSENT' ? 'bg-destructive/15 text-destructive' : 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
-                  )}
-                  aria-label={`${status === 'ABSENT' ? 'Clear absent status for' : 'Mark absent:'} ${displayName(student)}`}
-                  aria-pressed={status === 'ABSENT'}
-                  loading={actionPending === `attendance:${student._id}:ABSENT` || (status === 'ABSENT' && actionPending === `attendance-clear:${student._id}`)}
-                  onClick={() => status === 'ABSENT' ? onClear(student._id) : onMark(student._id, 'ABSENT')}
-                  disabled={actionPending !== null}
-                >
-                  <X />
-                </Button>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className={cn(
-                    status === 'TARDY' ? 'bg-tone-social/15 text-tone-social' : 'text-muted-foreground hover:bg-tone-social/10 hover:text-tone-social'
-                  )}
-                  aria-label={`${status === 'TARDY' ? 'Clear tardy status for' : 'Mark tardy:'} ${displayName(student)}`}
-                  aria-pressed={status === 'TARDY'}
-                  loading={actionPending === `attendance:${student._id}:TARDY` || (status === 'TARDY' && actionPending === `attendance-clear:${student._id}`)}
-                  onClick={() => status === 'TARDY' ? onClear(student._id) : onMark(student._id, 'TARDY')}
-                  disabled={actionPending !== null}
-                >
-                  <Clock />
-                </Button>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className={cn(
-                    status === 'EXCUSED' ? 'bg-tone-caution/15 text-tone-caution' : 'text-muted-foreground hover:bg-tone-caution/10 hover:text-tone-caution'
-                  )}
-                  aria-label={`${status === 'EXCUSED' ? 'Clear excused status for' : 'Mark excused:'} ${displayName(student)}`}
-                  aria-pressed={status === 'EXCUSED'}
-                  loading={actionPending === `attendance:${student._id}:EXCUSED` || (status === 'EXCUSED' && actionPending === `attendance-clear:${student._id}`)}
-                  onClick={() => status === 'EXCUSED' ? onClear(student._id) : onMark(student._id, 'EXCUSED')}
-                  disabled={actionPending !== null}
-                >
-                  <Minus />
-                </Button>
+                {STATUS_BUTTONS.map(({ value, label, Icon, active, idle }) => {
+                  const selected = status === value;
+                  return (
+                    <Button
+                      key={value}
+                      size="icon-sm"
+                      variant="ghost"
+                      className={selected ? active : cn('text-muted-foreground', idle)}
+                      aria-label={`${selected ? `Clear ${label} status for` : `Mark ${label}:`} ${displayName(student)}`}
+                      aria-pressed={selected}
+                      loading={actionPending === `attendance:${student._id}:${value}` || (selected && actionPending === `attendance-clear:${student._id}`)}
+                      onClick={() => selected ? onClear(student._id) : onMark(student._id, value)}
+                      disabled={actionPending !== null}
+                    >
+                      <Icon />
+                    </Button>
+                  );
+                })}
               </div>
             </div>
           );

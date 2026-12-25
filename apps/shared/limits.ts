@@ -28,9 +28,6 @@ export const STAGED_IMAGE_MIME_TYPES = [
 export const MAX_STAGED_IMAGE_BYTES = 5 * 1024 * 1024;
 /** The same list as a sentence fragment. */
 export const STAGED_IMAGE_TYPES_LABEL = "PNG, JPEG, GIF, or WebP";
-/** The same list as an `<input accept>` value. */
-export const STAGED_IMAGE_ACCEPT = STAGED_IMAGE_MIME_TYPES.join(",");
-
 export function isStagedImageType(mimeType: string) {
   return (STAGED_IMAGE_MIME_TYPES as readonly string[]).includes(mimeType);
 }

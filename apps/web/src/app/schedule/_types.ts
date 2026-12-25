@@ -6,13 +6,6 @@ import type {
 
 export type ScheduleTab = 'my' | 'friends' | 'admin';
 
-export type ScheduleTabState = {
-  requestedTab: string | null;
-  canEditOwnSchedule: boolean;
-  canManageBlocks: boolean;
-  activeTab: ScheduleTab;
-};
-
 export type ScheduleDraftState = {
   source: StudentScheduleRecord | null | undefined;
   entries: StudentScheduleDraftEntry[];

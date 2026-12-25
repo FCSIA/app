@@ -41,7 +41,7 @@ import {
 } from '@/components/chat/channel-message-composer';
 import { ConvexError } from 'convex/values';
 import { useToast } from '@/hooks/use-toast';
-import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useAnnouncementFeedClock } from '@/components/announcements/use-announcement-feed-clock';
 
 function formatStatus(status: string) {
@@ -50,41 +50,35 @@ function formatStatus(status: string) {
   return status.replace(/_/g, ' ');
 }
 
-function LoadingBlock({ className }: { className: string }) {
-  return (
-    <div className={cn('animate-pulse rounded-md bg-primary/10', className)} />
-  );
-}
-
 function AnnouncementDetailSkeleton() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <div className="flex items-center justify-between gap-3">
-        <LoadingBlock className="h-9 w-24 rounded-full" />
-        <LoadingBlock className="h-9 w-9 rounded-full" />
+        <Skeleton className="h-9 w-24 rounded-full" />
+        <Skeleton className="h-9 w-9 rounded-full" />
       </div>
       <CardGroup corners="compact" border="outlined">
         <Card>
           <CardContent className="space-y-4">
             <div className="flex gap-2">
-              <LoadingBlock className="h-5 w-20 rounded-full" />
-              <LoadingBlock className="h-5 w-24 rounded-full" />
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-5 w-24 rounded-full" />
             </div>
-            <LoadingBlock className="mt-4 h-10 w-3/4" />
-            <LoadingBlock className="mt-3 h-4 w-1/2" />
+            <Skeleton className="mt-4 h-10 w-3/4" />
+            <Skeleton className="mt-3 h-4 w-1/2" />
             <div className="mt-6 space-y-3">
-              <LoadingBlock className="h-4 w-full" />
-              <LoadingBlock className="h-4 w-full" />
-              <LoadingBlock className="h-4 w-11/12" />
-              <LoadingBlock className="h-4 w-10/12" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-11/12" />
+              <Skeleton className="h-4 w-10/12" />
             </div>
           </CardContent>
         </Card>
       </CardGroup>
       <div className="space-y-4">
-        <LoadingBlock className="h-5 w-28" />
-        <LoadingBlock className="h-16 w-full rounded-xl" />
-        <LoadingBlock className="h-16 w-full rounded-xl" />
+        <Skeleton className="h-5 w-28" />
+        <Skeleton className="h-16 w-full rounded-xl" />
+        <Skeleton className="h-16 w-full rounded-xl" />
       </div>
     </div>
   );

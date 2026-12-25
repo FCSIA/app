@@ -594,24 +594,6 @@
   }
 }
 
-@layer components {
-  .surface-panel {
-    @apply rounded-3xl border bg-card text-card-foreground shadow-sm;
-  }
-
-  .surface-rail {
-    @apply rounded-2xl border bg-card text-card-foreground;
-  }
-
-  .section-kicker {
-    @apply text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground;
-  }
-
-  .pill {
-    @apply inline-flex items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm;
-  }
-}
-
 /* A channel gives the conversation the whole screen on phones, like a chat
    app: the tab bar steps aside and the composer takes the home-indicator
    inset. The header's club navigation button is the way back out. Unlayered

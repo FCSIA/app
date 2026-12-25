@@ -92,7 +92,7 @@ function FlexFridayWorkspace() {
       void actions.runAction('session-delete', async () => {
         await deleteSession({ sessionId: s._id });
         toast({ title: 'Session deleted' });
-      }).catch(() => {});
+      });
     }
   };
 
@@ -131,7 +131,7 @@ function FlexFridayWorkspace() {
       void actions.runAction('workshop-delete', async () => {
         await deleteWorkshop({ workshopId: w._id });
         toast({ title: 'Workshop deleted' });
-      }).catch(() => {});
+      });
     }
   };
 
@@ -141,7 +141,7 @@ function FlexFridayWorkspace() {
         workshopId: workshopId as Id<'flexWorkshops'>,
       });
       toast({ title: 'Registered successfully' });
-    }).catch(() => {});
+    });
   };
 
   const handleUnregister = (workshopId: string) => {
@@ -150,7 +150,7 @@ function FlexFridayWorkspace() {
         workshopId: workshopId as Id<'flexWorkshops'>,
       });
       toast({ title: 'Registration removed' });
-    }).catch(() => {});
+    });
   };
 
   return (
@@ -255,7 +255,6 @@ function FlexFridayWorkspace() {
                   <AttendancePanel
                     roster={flex.rosterData}
                     isLoading={flex.rosterLoading}
-                    error={null}
                     onMark={(studentId, status) =>
                       void actions.runAction(`attendance:${studentId}:${status}`, () =>
                         markAttendance({
@@ -263,7 +262,7 @@ function FlexFridayWorkspace() {
                           studentId,
                           status,
                         }),
-                      ).catch(() => {})
+                      )
                     }
                     onClear={(studentId) =>
                       void actions.runAction(`attendance-clear:${studentId}`, () =>
@@ -271,7 +270,7 @@ function FlexFridayWorkspace() {
                           workshopId: flex.attendanceWorkshopId!,
                           studentId,
                         }),
-                      ).catch(() => {})
+                      )
                     }
                     actionPending={actions.actionPending}
                   />

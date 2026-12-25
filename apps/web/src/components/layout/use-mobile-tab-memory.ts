@@ -73,5 +73,5 @@ export function useMobileTabMemory() {
     return lastByTab[tabId] ?? fallbackHref;
   };
 
-  return { lastByTab, getHref };
+  return { getHref };
 }

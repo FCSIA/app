@@ -48,21 +48,6 @@ export type AuditEventRecord = {
   } | null;
 };
 
-export type AuditEventDetail = AuditEventRecord & {
-  entityPreview?: {
-    kind: string;
-    title: string;
-    subtitle?: string | null;
-    body?: string | null;
-    href?: string | null;
-    hrefLabel?: string | null;
-    fields?: Array<{
-      label: string;
-      value: string;
-    }>;
-  } | null;
-};
-
 export type AdminUserRecord = {
   _id: string;
   uniqueId: string;

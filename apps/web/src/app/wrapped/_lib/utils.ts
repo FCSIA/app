@@ -84,11 +84,9 @@ export function buildSlides(summary: WrappedSummary, displayName: string): Slide
     value: summary.messagesSent.toLocaleString(),
     numericValue: summary.messagesSent,
     caption:
-      summary.messagesSent === 0
-        ? 'No messages yet — this is your blank canvas.'
-        : summary.messagesSent < 40
-          ? 'messages shared this school year.'
-          : `messages — about ${avgPerWeek.toLocaleString()} a week.`,
+      summary.messagesSent < 40
+        ? 'messages shared this school year.'
+        : `messages — about ${avgPerWeek.toLocaleString()} a week.`,
     icon: MessageSquare,
     gradient: 'from-rose-500 via-orange-500 to-amber-500',
     graphic: 'blobs',
@@ -185,10 +183,7 @@ export function buildSlides(summary: WrappedSummary, displayName: string): Slide
     eyebrow: 'Channels you showed up in',
     value: summary.channelsEngaged.toLocaleString(),
     numericValue: summary.channelsEngaged,
-    caption:
-      summary.channelsEngaged === 0
-        ? 'Pick a club and say something.'
-        : 'distinct channels you posted in this year.',
+    caption: 'distinct channels you posted in this year.',
     icon: Hash,
     gradient: 'from-sky-500 via-blue-600 to-indigo-700',
     graphic: 'grid',
@@ -217,10 +212,7 @@ export function buildSlides(summary: WrappedSummary, displayName: string): Slide
     eyebrow: 'New friendships',
     value: summary.friends.toLocaleString(),
     numericValue: summary.friends,
-    caption:
-      summary.friends === 0
-        ? 'No new friends yet — maybe this is the year.'
-        : 'friends on your schedule.',
+    caption: 'friends on your schedule.',
     icon: Users,
     gradient: 'from-pink-500 via-rose-500 to-red-500',
     graphic: 'orbs',
@@ -252,11 +244,9 @@ export function buildSlides(summary: WrappedSummary, displayName: string): Slide
     value: summary.clubs.toLocaleString(),
     numericValue: summary.clubs,
     caption:
-      summary.clubs === 0
-        ? 'Not in any clubs yet — so many to choose from.'
-        : summary.clubs === 1
-          ? 'club. Specialist energy.'
-          : 'clubs you were part of.',
+      summary.clubs === 1
+        ? 'club. Specialist energy.'
+        : 'clubs you were part of.',
     icon: Puzzle,
     gradient: 'from-violet-500 via-purple-600 to-fuchsia-600',
     graphic: 'waves',

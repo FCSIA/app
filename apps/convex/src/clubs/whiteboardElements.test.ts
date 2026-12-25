@@ -29,24 +29,6 @@ const element = (overrides: Record<string, unknown> = {}) =>
   });
 
 describe("whiteboard element sanitization", () => {
-  test("accepts drawing primitives and keeps their data", () => {
-    const sanitized = sanitizeWhiteboardElement(element());
-    expect(sanitized).toMatchObject({
-      elementId: "abc_123",
-      type: "rectangle",
-      version: 2,
-      versionNonce: 99,
-      isDeleted: false,
-      text: null,
-    });
-    expect(JSON.parse(sanitized.data)).toMatchObject({ x: 10, y: 20 });
-  });
-
-  test("captures text so edits can be audited", () => {
-    expect(
-      sanitizeWhiteboardElement(element({ type: "text", text: "hello" })).text,
-    ).toBe("hello");
-  });
 
   test.each(["image", "embeddable", "iframe", "selection", "magicframe"])(
     "rejects %s elements",

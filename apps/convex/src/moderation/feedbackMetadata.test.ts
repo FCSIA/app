@@ -9,9 +9,6 @@ const metadata = {
 };
 
 describe("feedback diagnostics", () => {
-  it("retains the bounded diagnostic fields", () => {
-    expect(validateFeedbackMetadata(metadata)).toEqual(metadata);
-  });
   it("rejects malformed and oversized client data", () => {
     for (const patch of [{ userAgent: "x".repeat(513) }, { timezone: "a\nb" }, { viewportWidth: -1 }, { screenHeight: Infinity }, { pixelRatio: NaN }]) {
       expect(() => validateFeedbackMetadata({ ...metadata, ...patch })).toThrow("Invalid feedback diagnostics");

@@ -176,7 +176,3 @@ const pickSharedNavigationLoadingFact = createNavigationLoadingFactPicker();
 export function pickNavigationLoadingFact(): LoadingFact {
   return pickSharedNavigationLoadingFact();
 }
-
-export function pickNavigationLoadingMessage(): string {
-  return pickNavigationLoadingFact().text;
-}

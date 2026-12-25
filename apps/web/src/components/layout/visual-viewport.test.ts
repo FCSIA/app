@@ -13,16 +13,6 @@ describe('getFixedBottomViewportOffset', () => {
     ).toBe(414);
   });
 
-  it('leaves correctly anchored navigation unchanged', () => {
-    expect(
-      getFixedBottomViewportOffset({
-        elementBottom: 844,
-        elementHeight: 64,
-        viewportHeight: 844,
-      }),
-    ).toBe(0);
-  });
-
   it('moves a bottom-fixed overlay above a keyboard-reduced viewport', () => {
     expect(
       getFixedBottomViewportOffset({

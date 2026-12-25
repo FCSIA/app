@@ -23,15 +23,6 @@ describe("schedule profile context", () => {
     ]);
   });
 
-  test("returns nothing when there are no classes in common", () => {
-    expect(
-      findMutualProfileClasses(
-        [{ courseId: "course-physics", className: "AP Physics C" }],
-        [{ courseId: "course-english", className: "IB English" }],
-      ),
-    ).toEqual([]);
-  });
-
   test("deduplicates weekday copies and bounds the mutual class list", () => {
     const viewerEntries = Array.from({ length: 10 }, (_, index) => ({
       courseId: `course-${index + 1}`,

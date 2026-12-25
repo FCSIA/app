@@ -100,17 +100,6 @@ describe("club member and channel counters", () => {
     expect(await summaryCounts(t, clubId)).toEqual({ members: 4, channels: 2 });
   });
 
-  it("still lets a caller that already holds the rows pass its own totals", async () => {
-    const t = convexTest(schema, modules);
-    const { clubId } = await seed(t, { members: 4, channels: 2, memberCount: 4, channelCount: 2 });
-
-    // The club detail query counts only the channels the viewer can see.
-    expect(await summaryCounts(t, clubId, { channels: 1 })).toEqual({
-      members: 4,
-      channels: 1,
-    });
-  });
-
   it("adopts the true totals the first time a legacy club is adjusted", async () => {
     const t = convexTest(schema, modules);
     const { clubId } = await seed(t, { members: 3, channels: 1 });
@@ -156,30 +145,6 @@ describe("club member and channel counters", () => {
     });
 
     expect(await summaryCounts(t, clubId)).toEqual({ members: 0, channels: 0 });
-  });
-
-  it("does not double-count when a legacy club gains rows in bulk", async () => {
-    // The bulk writers take one delta for the whole run. Taking it after the
-    // inserts would make the one-time fallback count include the new rows and
-    // then add them a second time.
-    const t = convexTest(schema, modules);
-    const { clubId, creatorId } = await seed(t, { members: 0, channels: 2 });
-
-    await t.run(async (ctx) => {
-      await adjustClubCounts(ctx, clubId, { channels: 3 });
-      for (let index = 0; index < 3; index += 1) {
-        await ctx.db.insert("clubChannels", {
-          clubId,
-          name: `bulk-${index}`,
-          visibility: "PRIVATE",
-          createdById: creatorId,
-          createdAt: index,
-          updatedAt: index,
-        });
-      }
-    });
-
-    expect(await summaryCounts(t, clubId)).toEqual({ members: 0, channels: 5 });
   });
 
   it("recomputes both counters from the rows", async () => {

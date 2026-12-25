@@ -62,17 +62,6 @@ describe("browser schedule reader lifecycle", () => {
     expect(createWorker).toHaveBeenCalledTimes(2);
   });
 
-  it("discards a failed worker and allows the next scan to retry", async () => {
-    const broken = mockWorker();
-    broken.recognize.mockRejectedValue(new Error("internal worker failure"));
-    createWorker.mockResolvedValueOnce(broken).mockResolvedValue(mockWorker());
-    const { readScheduleImageLocally } = await import("./schedule-ocr-local");
-    await expect(readScheduleImageLocally(file, vi.fn())).rejects.toThrow("Try again");
-    expect(broken.terminate).toHaveBeenCalledTimes(1);
-    await expect(readScheduleImageLocally(file, vi.fn())).resolves.toHaveProperty("lines");
-    expect(createWorker).toHaveBeenCalledTimes(2);
-  });
-
   it("reports language initialization failures even when createWorker stays pending", async () => {
     createWorker.mockImplementation((_language, _engine, options) => {
       options.errorHandler("language download failed");

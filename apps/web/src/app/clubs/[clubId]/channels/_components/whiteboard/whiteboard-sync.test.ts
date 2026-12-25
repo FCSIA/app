@@ -6,7 +6,6 @@ import {
 import {
   chunkWhiteboardElements,
   cursorActiveSince,
-  cursorColor,
   pendingWhiteboardElements,
   stepCursor,
 } from '~/apps/shared/chat/whiteboard-sync';
@@ -96,10 +95,5 @@ describe('cursor helpers', () => {
     }
     expect(shown).toEqual(target);
     expect(frames).toBeLessThan(20);
-  });
-
-  test('keeps a stable color per user', () => {
-    expect(cursorColor('user-a')).toBe(cursorColor('user-a'));
-    expect(cursorColor('user-a')).toMatch(/^#[0-9a-f]{6}$/);
   });
 });

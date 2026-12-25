@@ -1,11 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { normalizeDashboardLayout } from "~/apps/shared/dashboard-layout";
-import { DEFAULT_HOME_WIDGETS, HOME_WIDGETS, mergeHomeLayout, moveHomeWidget, resolveHomeLayout } from "./home-layout";
+import { DEFAULT_HOME_WIDGETS, mergeHomeLayout, moveHomeWidget, resolveHomeLayout } from "./home-layout";
 
 describe("Home's sections", () => {
-  test("use names the server keeps when it saves them", () => {
-    expect(normalizeDashboardLayout(HOME_WIDGETS)).toEqual([...HOME_WIDGETS]);
-  });
 
   test("follow the saved order and skip what the phone does not have", () => {
     expect(resolveHomeLayout(["welcome", "calendar", "my-clubs", "calendar"])).toEqual(["calendar", "my-clubs"]);

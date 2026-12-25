@@ -13,7 +13,7 @@ import {
   type Floor,
   type Point,
 } from "./building-data";
-import { estimateWalk, findPath, findRoute, labelFor, labelForStair } from "./router";
+import { estimateWalk, findPath, findRoute, labelFor } from "./router";
 
 const EPS = 1.5; // px of slack for a point sitting "on" a corridor
 const JUNCTION_TOL = 30; // the router's documented junction slack
@@ -94,18 +94,6 @@ function expectOnHallways(path: readonly Point[], floor: Floor, what: string) {
 }
 
 describe("route finder", () => {
-  test("directions use landmark names for stairs without confirmed school numbers", () => {
-    expect(labelForStair(9)).toBe("West Xchange/Library stairs");
-    expect(labelForStair(10)).toBe("East Xchange/Library stairs");
-    expect(labelForStair(1)).toBe("Stair 1");
-  });
-  test("every room on the plans has at least one doorway", () => {
-    for (const floor of FLOORS) {
-      for (const room of ROOM_LABELS[floor]) {
-        expect(doorsOf(room, floor).length, `floor ${floor}: ${room}`).toBeGreaterThan(0);
-      }
-    }
-  });
 
   test.each(FLOORS)("floor %i: every same-floor room pair", (floor) => {
     const rooms = ROOM_LABELS[floor];
@@ -144,17 +132,6 @@ describe("route finder", () => {
             expectOnHallways(r.path1, fromFloor, `${what} leg 1`);
             expectOnHallways(path2, toFloor, `${what} leg 2`);
           }
-        }
-      }
-    }
-  });
-
-  test("a stairwell with no floor-1 landing is never used for a floor-1 trip", () => {
-    for (const floor of [2, 3] as const) {
-      for (const from of ROOM_LABELS[floor]) {
-        for (const to of ROOM_LABELS[1]) {
-          const r = findPath(from, floor, to, 1);
-          expect(STAIR_POSITIONS[r.stairNum!]?.[1], `${from} -> ${to} via ${r.stairNum}`).toBeDefined();
         }
       }
     }

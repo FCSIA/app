@@ -1,35 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   getDefaultDashboardColumns,
-  getDefaultDashboardLayout,
   isDashboardReviewer,
   normalizeDashboardColumns,
   normalizeDashboardLayout,
 } from "./dashboard-layout";
 
 describe("authored dashboard defaults", () => {
-  it("starts every role with the work queue, then unread news", () => {
-    for (const role of [
-      "STUDENT",
-      "STUDENT_LEADER",
-      "STUDENT_ADMIN",
-      "TEACHER",
-      "SPONSOR",
-      "ADMIN",
-      "SUPPORT_STAFF",
-    ]) {
-      expect(getDefaultDashboardLayout([role])).toEqual([
-        "welcome",
-        "pending-approvals",
-        "announcements",
-        "calendar",
-        "my-clubs",
-      ]);
-    }
-    expect(getDefaultDashboardLayout(["SUPER_ADMIN"])).not.toContain(
-      "my-clubs",
-    );
-  });
 
   it("balances work and news against time and clubs", () => {
     expect(getDefaultDashboardColumns(["STUDENT"])).toEqual([

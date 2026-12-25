@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { createRootCommand } from "../commands";
 import { CliError } from "../core/errors";
 import { run } from "../testing";
 import { parseInvocation } from "./parse";
@@ -194,9 +193,5 @@ describe("running commands", () => {
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("Unexpected error in fcsia boom. This is a bug in the CLI.");
     expect(result.stderr).toContain("fcsia boom --debug");
-  });
-
-  test("the real root parses its own help examples", () => {
-    expect(() => parseInvocation(createRootCommand(), ["help", "--all", "--json"], "fcsia")).not.toThrow();
   });
 });

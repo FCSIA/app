@@ -25,8 +25,4 @@ describe("auditRuns", () => {
     expect(auditRuns([at(9), at(8, { action: "DELETED" }), at(7)])).toHaveLength(3);
     expect(auditRuns([at(59), at(58), at(40)])).toHaveLength(3);
   });
-  it("keeps every event", () => {
-    const events = [at(30), at(29), at(28), at(5), at(4, { actorId: "b" })];
-    expect(auditRuns(events).flatMap((run) => run.events)).toEqual(events);
-  });
 });

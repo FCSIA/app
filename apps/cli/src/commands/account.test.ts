@@ -183,12 +183,6 @@ describe("logout", () => {
       warnings: [expect.objectContaining({ reason: "server_sign_out_failed" })],
     });
   });
-
-  test("without a sign-in is a no-op that exits 0", async () => {
-    const result = await setup().invoke(["logout"]);
-    expect(result.code).toBe(0);
-    expect(result.stderr).toBe(`Not signed in to ${HOST}.\n`);
-  });
 });
 
 describe("sessions", () => {

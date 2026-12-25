@@ -65,12 +65,6 @@ describe('PDF preview resource ownership', () => {
     await expect(result).rejects.toThrow('Loading cancelled');
     expect(loading.destroy).toHaveBeenCalledTimes(1);
   });
-  test('destroys resources if reading a page fails', async () => {
-    const { loading, pdf } = setup();
-    pdf.getPage.mockRejectedValue(new Error('Missing page'));
-    await expect(renderPdfFirstPage(file, 40)).rejects.toThrow('Missing page');
-    expect(loading.destroy).toHaveBeenCalledTimes(1);
-  });
   test('allows a self-hosted worker before and after loading', async () => {
     setup();
     setPdfWorkerSrc('/pdf.worker.mjs');

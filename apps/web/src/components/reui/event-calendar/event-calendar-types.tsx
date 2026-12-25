@@ -149,6 +149,13 @@ interface EventCalendarState<TData = unknown> {
   view: CalendarView
   /** Anchor date; navigation steps this, and both ranges derive from it. */
   date: Date
+  /**
+   * True on the server and in the hydration render after it, which read no
+   * clock: no zoned date is computed there, as constructing one reads it.
+   * `date` is `date` or `defaultDate` then, else a placeholder; both ranges
+   * are empty, and the views render nothing.
+   */
+  datePending: boolean
   /** Read by the "days" view only; other views ignore it. */
   dayCount: number
   /** Full rendered grid incl. outside days - fetch remote data for THIS. */

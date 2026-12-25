@@ -45,6 +45,7 @@ function EventCalendarContent({
   const viewConfig = useEventCalendarViewConfig()
   const view = useEventCalendarSelector((state) => state.view)
   const loading = useEventCalendarSelector((state) => state.loading)
+  const datePending = useEventCalendarSelector((state) => state.datePending)
 
   const resolved = {
     ...DEFAULT_VIEW_COMPONENTS,
@@ -70,7 +71,8 @@ function EventCalendarContent({
       )}
       {...props}
     >
-      {children ?? <ActiveView />}
+      {/* While the date is pending (datePending), no view renders. */}
+      {datePending ? null : (children ?? <ActiveView />)}
     </Comp>
   )
 }

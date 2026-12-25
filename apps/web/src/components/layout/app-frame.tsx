@@ -30,7 +30,6 @@ import {
 } from "@/components/layout/app-shell-navigation";
 import {
   AppFrameActionsProvider,
-  useCommandHint,
   type AppFrameRouteConfig,
 } from "@/components/layout/app-frame-context";
 import { useMobileNavigationSwipe } from "@/components/layout/use-mobile-navigation-swipe";
@@ -73,7 +72,6 @@ function PersistentAppFrame({ children, defaultSidebarOpen }: {
   const [registration, setRegistration] = useState<Registration | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const commandHint = useCommandHint();
   const appRootRef = useRef<HTMLDivElement>(null);
   const mobileTabBarRef = useRef<HTMLElement>(null);
   const safePathname = pathname ?? "/";
@@ -253,7 +251,7 @@ function PersistentAppFrame({ children, defaultSidebarOpen }: {
               : "min-h-[100dvh] overflow-x-clip",
           )}
         >
-          <AppShellDesktopNavigation {...navigationProps} commandHint={commandHint} />
+          <AppShellDesktopNavigation {...navigationProps} />
           <AppShellMobileNavigation {...navigationProps} open={mobileOpen} onOpenChange={setMobileOpen} />
           <SidebarInset tabIndex={-1} className={cn(
             "app-main-surface overflow-clip pb-[calc(3rem+max(1rem,env(safe-area-inset-bottom)))] lg:pb-0",

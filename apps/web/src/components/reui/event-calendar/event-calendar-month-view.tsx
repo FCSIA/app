@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type HTMLAttributes,
   type Ref,
@@ -56,6 +57,11 @@ import {
 } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { PlusIcon } from "lucide-react"
+
+// The clock has no event to subscribe to, so the snapshot is read on every
+// render. Its server half names no day: the server marks none as today.
+const subscribeToClock = () => () => {}
+const noTodayKey = () => ""
 
 // Layout-effect on the client (measure before paint, no flash), plain effect on
 // the server (never runs there) to avoid the SSR useLayoutEffect warning.
@@ -121,6 +127,11 @@ function EventCalendarMonthView({
     isEqual: (a, b) => getRangeKey(a) === getRangeKey(b),
   })
   const anchorDate = useEventCalendarSelector((state) => state.date)
+  const todayKey = useSyncExternalStore(
+    subscribeToClock,
+    () => getDayKey(new Date(), settings.timeZone),
+    noTodayKey
+  )
 
   const { effective } = useEventCalendarViewSettings()
   const weeks = useMemo(() => {
@@ -251,9 +262,7 @@ function EventCalendarMonthView({
               {viewConfig.renderDayHeader?.({
                 day,
                 view: "month",
-                isToday:
-                  getDayKey(day, settings.timeZone) ===
-                  getDayKey(new Date(), settings.timeZone),
+                isToday: getDayKey(day, settings.timeZone) === todayKey,
               }) ?? (
                 <>
                   <span className="@max-[36rem]:hidden">
@@ -338,11 +347,11 @@ function EventCalendarMonthWeek({
 }) {
   const settings = useEventCalendarSettings()
   const viewConfig = useEventCalendarViewConfig()
-  const { bars, rowStart } = useEventCalendarWeek(week[0])
+  const { bars, rowStart } = useEventCalendarWeek(week[0]!)
   const colOffset = showWeekNumber ? 1 : 0
   const dayMs = 86400000
   const rowStartMs = zonedStartOfDay(
-    rowStart ?? week[0],
+    rowStart ?? week[0]!,
     settings.timeZone
   ).getTime()
   // Day offsets from the TRUE row start (0-6) for each visible column, so a
@@ -377,7 +386,7 @@ function EventCalendarMonthWeek({
     (_, col) =>
       new Set(
         bars
-          .filter((b) => (b.lane ?? 0) >= cap && covers(b, offsets[col]))
+          .filter((b) => (b.lane ?? 0) >= cap && covers(b, offsets[col]!))
           .map((b) => b.occurrence.key)
       )
   )
@@ -491,7 +500,7 @@ function EventCalendarMonthWeek({
           )}
         >
           {settings.i18n.labels.week(
-            getWeek(toZoned(week[0], settings.timeZone), {
+            getWeek(toZoned(week[0]!, settings.timeZone), {
               // locale supplies firstWeekContainsDate, so a de/ISO calendar
               // numbers the year-boundary weeks its own way instead of falling
               // back to US numbering; weekStartsOn stays explicit so the number
@@ -513,10 +522,10 @@ function EventCalendarMonthWeek({
           // lane so timed events always sit below every bar in their own cell.
           reservedLanes={visibleBars.reduce(
             (max, b) =>
-              covers(b, offsets[col]) ? Math.max(max, (b.lane ?? 0) + 1) : max,
+              covers(b, offsets[col]!) ? Math.max(max, (b.lane ?? 0) + 1) : max,
             0
           )}
-          hiddenBarKeys={hiddenBarKeysByCol[col]}
+          hiddenBarKeys={hiddenBarKeysByCol[col]!}
           isLast={col === week.length - 1}
           autoFit={autoFit}
           contentRef={col === 0 ? contentRef : undefined}
@@ -605,7 +614,7 @@ function EventCalendarMonthWeek({
                         start: dragGhost.proposedStart,
                         end: dragGhost.proposedEnd,
                       },
-                      day: week[ghostPos.col] ?? week[0],
+                      day: week[ghostPos.col] ?? week[0]!,
                       isStart: dragGhost.isStart,
                       isEnd: dragGhost.isEnd,
                       continuesBefore: !dragGhost.isStart,
@@ -1126,9 +1135,7 @@ function EventCalendarMoreIndicator({
   const isDragging = useEventCalendarSelector<unknown, boolean>(
     (state) => state.drag !== null
   )
-  useEffect(() => {
-    if (isDragging) setOpen(false)
-  }, [isDragging])
+  if (isDragging && open) setOpen(false)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

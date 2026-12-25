@@ -10,7 +10,7 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { startLogout, useCurrentUser } from "@/lib/auth";
-import { useAppFrameActions, useCommandHint } from "@/components/layout/app-frame-context";
+import { useAppFrameActions } from "@/components/layout/app-frame-context";
 import type { AppPageNavigation } from "@/components/layout/app-shell-navigation";
 import {
   AppShellHeader,
@@ -58,7 +58,6 @@ export function AppShell({
   const navigationLoading = useNavigationLoadingOptional();
   const { register, unregister, openGlobalSearch } = useAppFrameActions();
   const owner = useRef(Symbol("AppShell"));
-  const commandHint = useCommandHint();
   const [searchScope, setSearchScope] = useState<SearchScope>("everything");
   const onProgress = mobileNavigationSwipeOptions?.onProgress;
   const onCancel = mobileNavigationSwipeOptions?.onCancel;
@@ -103,7 +102,6 @@ export function AppShell({
           }
           channelSearch={channelSearch}
           searchScope={searchScope}
-          commandHint={commandHint}
           user={user}
           onOpenGlobalSearch={openGlobalSearch}
           onToggleSearchScope={toggleSearchScope}

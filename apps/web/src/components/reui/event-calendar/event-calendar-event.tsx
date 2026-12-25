@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useMemo,
+  useSyncExternalStore,
   type ButtonHTMLAttributes,
   type CSSProperties,
   type ReactNode,
@@ -114,9 +115,13 @@ interface EventCalendarChipContextValue<TData = unknown> {
   isSelected: boolean
 }
 
+// The clock has no event to subscribe to, so the snapshot is read on every
+// render. Its server half reads no clock.
+const subscribeToClock = () => () => {}
+const onServer = () => false
+
 const EventCalendarChipContext =
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  createContext<EventCalendarChipContextValue<any> | null>(null)
+  createContext<EventCalendarChipContextValue<unknown> | null>(null)
 
 /** The chip's subject; usable inside renderEvent content and chip children. */
 function useEventCalendarEventChip<
@@ -193,6 +198,12 @@ function EventCalendarEvent<TData = unknown>({
   // (the drag key matches, which would dim the clone itself).
   const isSelected = preview ? false : isSelectedRaw
   const isDragging = preview ? false : isDraggingRaw
+  // No timer: as fresh as the chip's last render. The server marks no chip.
+  const isPast = useSyncExternalStore(
+    subscribeToClock,
+    () => occurrence.end.getTime() < Date.now(),
+    onServer
+  )
 
   const isBar =
     occurrence.allDay || spansMultipleDays(occurrence, settings.timeZone)
@@ -304,19 +315,20 @@ function EventCalendarEvent<TData = unknown>({
   // never re-invokes the consumer's renderEvent per frame: a referentially
   // stable element lets React skip the custom subtree instead of flickering it.
   // The render fns are deps, so an inline arrow from the consumer defeats it.
+  const { renderAgendaEvent, renderEvent } = viewConfig
   const customContent = useMemo(() => {
     const renderProps = { occurrence, segment, view, isDragging, isSelected }
     return view === "agenda"
-      ? viewConfig.renderAgendaEvent?.(renderProps)
-      : viewConfig.renderEvent?.(renderProps)
+      ? renderAgendaEvent?.(renderProps)
+      : renderEvent?.(renderProps)
   }, [
     occurrence,
     segment,
     view,
     isDragging,
     isSelected,
-    viewConfig.renderAgendaEvent,
-    viewConfig.renderEvent,
+    renderAgendaEvent,
+    renderEvent,
   ])
   const content =
     children ??
@@ -438,7 +450,7 @@ function EventCalendarEvent<TData = unknown>({
       data-selected={isSelected || undefined}
       data-dragging={isDragging || undefined}
       data-preview={preview || undefined}
-      data-past={occurrence.end.getTime() < Date.now() || undefined}
+      data-past={isPast || undefined}
       title={preview || tooltipOn ? undefined : label}
       aria-label={
         settings.i18n.functions.formatEventAriaLabel?.(

@@ -72,6 +72,9 @@ interface MenuScopeValue {
   activeRows: HTMLElement[];
   firstRowEl: HTMLElement | null;
   hasActive: boolean;
+  /** False until the rows have been measured, so in server HTML too: the
+   *  overlays aren't drawn yet, and an active row fills itself. */
+  isMeasured: boolean;
   /** A sub-menu toggled: rows changed visibility in place, so hover targets
    *  and the visible active set must be recomputed. */
   refreshVisibility: () => void;
@@ -469,9 +472,10 @@ function useMenuScope(
       activeRows,
       firstRowEl: orderedRows[0] ?? null,
       hasActive: activeRows.length > 0,
+      isMeasured,
       refreshVisibility,
     }),
-    [registerRow, setRowButton, setRowActive, activeStore, activeRows, orderedRows, refreshVisibility]
+    [registerRow, setRowButton, setRowActive, activeStore, activeRows, orderedRows, isMeasured, refreshVisibility]
   );
 
   const shape = useShape();
@@ -1123,6 +1127,9 @@ const SidebarMenuButton = forwardRef<HTMLButtonElement, SidebarMenuButtonProps>(
             sidebarMenuButtonVariants({ variant }),
             heightClass,
             shape.item,
+            // The overlay takes over in the commit that first draws it. An
+            // outline row keeps its own background, which covers the overlay.
+            effectiveActive && variant !== "outline" && scope && !scope.isMeasured && "bg-active",
             className
           ),
           ...props,
@@ -1473,6 +1480,7 @@ export interface SidebarMenuSubButtonProps extends AnchorHTMLAttributes<HTMLAnch
 
 const SidebarMenuSubButton = forwardRef<HTMLAnchorElement, SidebarMenuSubButtonProps>(
   ({ isActive = false, size = "md", icon: Icon, render, asChild, className, children, ...props }, ref) => {
+    const scope = useContext(MenuScopeContext);
     const item = useContext(MenuItemContext);
     const shape = useShape();
     const sizeClasses = useSize();
@@ -1525,6 +1533,8 @@ const SidebarMenuSubButton = forwardRef<HTMLAnchorElement, SidebarMenuSubButtonP
             "transition-[padding] duration-80 pr-[var(--row-gutter)] group-hover/menu-sub-item:pr-[var(--row-gutter-hover)] group-focus-within/menu-sub-item:pr-[var(--row-gutter-hover)] data-[action-open]:pr-[var(--row-gutter-hover)]",
             size === "sm" ? "h-6" : sizeClasses.variant === "compact" ? "h-6" : "h-7",
             shape.item,
+            // As on SidebarMenuButton: its own fill until the overlay draws.
+            isActive && scope && !scope.isMeasured && "bg-active",
             className
           ),
           ...props,

@@ -15,7 +15,7 @@ import {
   DropdownMenu,
   DropdownTrigger,
 } from "@/components/ui/dropdown";
-import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { KbdGroup } from "@/components/ui/kbd";
 import { MenuItem } from "@/components/ui/menu-item";
 import { Tooltip } from "@/components/ui/tooltip";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -38,7 +38,6 @@ type AppShellHeaderProps = {
   globalSearchInSidebar?: boolean;
   channelSearch?: ChannelSearchControl;
   searchScope: SearchScope;
-  commandHint: boolean;
   user: ReturnType<typeof useCurrentUser>;
   onOpenGlobalSearch: () => void;
   onToggleSearchScope: () => void;
@@ -107,12 +106,10 @@ function ChannelSearch({
 
 function GlobalSearch({
   channelSearch,
-  commandHint,
   onOpen,
   onToggleScope,
 }: {
   channelSearch?: ChannelSearchControl;
-  commandHint: boolean;
   onOpen: () => void;
   onToggleScope: () => void;
 }) {
@@ -127,10 +124,7 @@ function GlobalSearch({
       >
         <Search className="size-4 shrink-0" />
         <span className="flex-1">Search everything</span>
-        <KbdGroup className="shrink-0">
-          {commandHint ? <Kbd>⌘</Kbd> : <Kbd>Ctrl</Kbd>}
-          <Kbd>K</Kbd>
-        </KbdGroup>
+        <KbdGroup keys="mod+k" />
       </Button>
       {channelSearch ? (
         <SearchScopeToggle
@@ -149,7 +143,6 @@ function AppShellHeader({
   globalSearchInSidebar = false,
   channelSearch,
   searchScope,
-  commandHint,
   user,
   onOpenGlobalSearch,
   onToggleSearchScope,
@@ -182,7 +175,6 @@ function AppShellHeader({
         ) : !globalSearchInSidebar || channelSearch ? (
           <GlobalSearch
             channelSearch={channelSearch}
-            commandHint={commandHint}
             onOpen={onOpenGlobalSearch}
             onToggleScope={onToggleSearchScope}
           />

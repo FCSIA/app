@@ -187,17 +187,15 @@ function PlanBlockEditor({
             >
               <div className="grid gap-2 px-3 py-3 md:grid-cols-[2.25rem_minmax(8rem,1fr)_minmax(12rem,0.9fr)_2.25rem] md:items-center">
                 <div className="flex items-center max-md:order-4">
-                  <SortableItemHandle
-                    render={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Drag ${block.label} to reorder`}
-                      />
-                    }
-                  >
-                    <GripVertical />
+                  <SortableItemHandle asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Drag ${block.label} to reorder`}
+                    >
+                      <GripVertical />
+                    </Button>
                   </SortableItemHandle>
                 </div>
 

@@ -116,18 +116,16 @@ function NavigationLayoutEditorForm({
                     );
                   }}
                 />
-                <SortableItemHandle
-                  render={
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      disabled={saving}
-                      aria-label={`Drag ${item.label} to reorder`}
-                    />
-                  }
-                >
-                  <GripVertical />
+                <SortableItemHandle asChild>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    disabled={saving}
+                    aria-label={`Drag ${item.label} to reorder`}
+                  >
+                    <GripVertical />
+                  </Button>
                 </SortableItemHandle>
               </SortableItem>
             );

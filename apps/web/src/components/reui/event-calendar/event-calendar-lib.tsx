@@ -411,7 +411,7 @@ function packWeekRowLanes<TData>(
     let lane = 0
     for (;;) {
       lanes[lane] ??= new Array(7).fill(false)
-      const row = lanes[lane]
+      const row = lanes[lane]!
       let free = true
       for (let c = bar.colStart; c < bar.colStart + bar.colSpan; c++) {
         if (row[c]) {
@@ -423,7 +423,7 @@ function packWeekRowLanes<TData>(
       lane++
     }
     for (let c = bar.colStart; c < bar.colStart + bar.colSpan; c++) {
-      lanes[lane][c] = true
+      lanes[lane]![c] = true
     }
     bar.lane = lane
   }

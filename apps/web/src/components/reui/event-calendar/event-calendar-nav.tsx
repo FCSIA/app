@@ -2,6 +2,7 @@
 
 import {
   useState,
+  useSyncExternalStore,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type ReactNode,
@@ -39,6 +40,11 @@ import {
   TooltipProvider,
 } from "@/components/ui/tooltip"
 import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, CalendarIcon } from "lucide-react"
+
+// The clock has no event to subscribe to, so the snapshot is read on every
+// render.
+const subscribeToClock = () => () => {}
+const noTooltip = () => ""
 
 /** Configured nav button variant/size (viewConfig.navButtonVariant/Size)
  *  plus the shared classNames.navButton hook, merged on every nav button. */
@@ -137,11 +143,18 @@ function EventCalendarNavToday({
   const settings = useEventCalendarSettings()
   const nav = useNavButtonProps()
   // display-zone "today", like every other today derivation in the calendar
-  // (a system-zone new Date() can name a different day than Today opens)
-  const defaultTooltip = format(
-    toZoned(new Date(), settings.timeZone),
-    settings.i18n.formats.dayTitle,
-    { locale: settings.locale }
+  // (a system-zone new Date() can name a different day than Today opens).
+  // Read in a snapshot: React Compiler caches a render-time clock read. Its
+  // server half is empty, so the server reads no clock.
+  const defaultTooltip = useSyncExternalStore(
+    subscribeToClock,
+    () =>
+      format(
+        toZoned(new Date(), settings.timeZone),
+        settings.i18n.formats.dayTitle,
+        { locale: settings.locale }
+      ),
+    noTooltip
   )
   if (isToday) return null
   return (

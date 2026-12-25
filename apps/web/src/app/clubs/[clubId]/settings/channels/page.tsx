@@ -247,17 +247,15 @@ function ChannelPlacementGroup({
                 className="flex min-h-11 items-center gap-1.5 py-1.5 pr-2"
                 style={{ paddingLeft: `${16 + (depth + 1) * 16}px` }}
               >
-                <SortableItemHandle
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-compact"
-                      aria-label={`Drag ${channel.name} to reorder`}
-                    />
-                  }
-                >
-                  <GripVertical />
+                <SortableItemHandle asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-compact"
+                    aria-label={`Drag ${channel.name} to reorder`}
+                  >
+                    <GripVertical />
+                  </Button>
                 </SortableItemHandle>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">#{channel.name}</p>

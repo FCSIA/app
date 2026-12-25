@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, type HTMLAttributes } from "react"
+import { useMemo, useSyncExternalStore, type HTMLAttributes } from "react"
 import {
   EventCalendarViewContext,
   useEventCalendar,
@@ -28,6 +28,11 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { useTouchPrimary } from "@/hooks/use-touch-primary"
 import { CalendarIcon } from "lucide-react"
 
+// The clock has no event to subscribe to, so the snapshot is read on every
+// render. Its server half names no day: the server marks none as today.
+const subscribeToClock = () => () => {}
+const noTodayKey = () => ""
+
 // The agenda window length is the agendaDayCount SETTING (the store derives
 // visibleRange from it); a per-view prop here would silently disagree.
 interface EventCalendarAgendaViewProps extends HTMLAttributes<HTMLDivElement> {
@@ -48,8 +53,10 @@ function EventCalendarAgendaView({
   >((state) => state.visibleRange, {
     isEqual: (a, b) => getRangeKey(a) === getRangeKey(b),
   })
-  // Subscribe to event changes via the day-bucket content of the whole range
-  useEventCalendarSelector((state) => state.events)
+  // The index rebuilds whenever the events change, so its identity is the
+  // subscription. Read it here, not in render: React Compiler caches a bare
+  // getIndex() on the stable `instance`, and an edit never repainted a row.
+  const index = useEventCalendarSelector(() => instance.internals.getIndex())
 
   const days = useMemo(() => {
     const result: Date[] = []
@@ -64,7 +71,6 @@ function EventCalendarAgendaView({
     return result
   }, [visibleRange, settings.timeZone])
 
-  const index = instance.internals.getIndex()
   const groups = days
     .map((day) => ({
       day,
@@ -76,9 +82,12 @@ function EventCalendarAgendaView({
       return total > 0
     })
 
-  const isToday = (day: Date) =>
-    getDayKey(day, settings.timeZone) ===
-    getDayKey(new Date(), settings.timeZone)
+  const todayKey = useSyncExternalStore(
+    subscribeToClock,
+    () => getDayKey(new Date(), settings.timeZone),
+    noTodayKey
+  )
+  const isToday = (day: Date) => getDayKey(day, settings.timeZone) === todayKey
 
   const touchPrimary = useTouchPrimary()
   const native = viewConfig.scrollbars === "native"

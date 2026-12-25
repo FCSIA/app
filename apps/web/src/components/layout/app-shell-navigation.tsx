@@ -36,7 +36,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
-import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { KbdGroup } from "@/components/ui/kbd";
 import { CommandMenuDialogTrigger } from "@/components/ui/command-menu";
 
 import { MobileTabEditor } from "./mobile-tab-editor";
@@ -158,7 +158,6 @@ function getPageNavigation(props: AppShellNavigationProps): AppPageNavigation[] 
 }
 
 function AppShellDesktopNavigation(props: AppShellNavigationProps & {
-  commandHint: boolean;
 }) {
   const primary = getNavigationItems(props).filter((item) => !socialNav.some((social) => social.href === item.href));
   const social = getSocialItems(props);
@@ -193,10 +192,7 @@ function AppShellDesktopNavigation(props: AppShellNavigationProps & {
               <SidebarMenuButton icon={Search}>
                 <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
                   <span>Search</span>
-                  <KbdGroup aria-hidden>
-                    <Kbd>{props.commandHint ? "⌘" : "Ctrl"}</Kbd>
-                    <Kbd>K</Kbd>
-                  </KbdGroup>
+                  <KbdGroup keys="mod+k" aria-hidden />
                 </span>
               </SidebarMenuButton>
             </CommandMenuDialogTrigger>

@@ -58,6 +58,11 @@ import { Slot, Slottable } from "@/components/ui/slot"
 
 import { cn } from "@/lib/utils"
 
+// `process` for the type checker only: a Vite app has no Node types, and
+// every bundler (Vite in dev and build, Next, webpack) replaces
+// process.env.NODE_ENV before a browser runs it.
+declare const process: { env: { NODE_ENV?: string } }
+
 const BASE_VIEWS: CalendarView[] = ["month", "week", "day", "days", "agenda"]
 const ALL_VIEWS: CalendarView[] = [...BASE_VIEWS, "resource"]
 
@@ -68,6 +73,19 @@ const DEFAULT_INTERACTIONS: EventCalendarInteractions = {
 }
 
 const EMPTY_SELECTION: EventCalendarSelection = { eventKeys: [], slot: null }
+
+// The anchor and range of a pending calendar (datePending): no view renders
+// them, and they are not a clock read.
+const PENDING_DATE = new Date(0)
+const PENDING_RANGE = { start: PENDING_DATE, end: PENDING_DATE }
+
+// The clock has no event to subscribe to, so these snapshots are read on every
+// render. Their server half reads no clock: the server, and the hydration
+// render after it, renders the same markup whenever it runs.
+const subscribeToClock = () => () => {}
+const onClient = () => true
+const onServer = () => false
+const noTodayKey = () => ""
 
 // resolveSettings runs on every render, so a freshly allocated default would
 // bust the view memos keyed on it (the month grid rebuilds its 42 zoned day
@@ -277,16 +295,20 @@ interface EventCalendarApi<TData = unknown> {
   scrollToTime(time: Date | number): void
 }
 
+/** The dates a commit wrote, after any onEventUpdate adjustment. */
+type EventCalendarCommittedTiming = { start: Date; end: Date; allDay: boolean }
+
 /** Cross-file plumbing for sibling view/interaction modules; not public API. */
 interface EventCalendarInternals<TData = unknown> {
   getIndex(): EventCalendarIndex<TData>
   setDrag(drag: EventCalendarDragState<TData> | null): void
   setSlotDraft(draft: EventCalendarSlotDraft | null): void
   registerScrollHandler(handler: ((time: Date | number) => void) | null): void
+  /** What it committed, so the drop is announced as stored; null = rejected. */
   applyProposedUpdate(
     update: EventCalendarProposedUpdate<TData>,
     extraPatch?: Partial<CalendarEvent<TData>>
-  ): boolean
+  ): EventCalendarCommittedTiming | null
   getSettingsVersion(): number
   /** The rendered calendar root element, or null before mount. */
   getRootEl(): HTMLElement | null
@@ -301,26 +323,31 @@ interface EventCalendarInstance<TData = unknown> {
   internals: EventCalendarInternals<TData>
 }
 
+/** The state pairs: resolveSettings keeps them out of the settings. */
+const STATE_OPTION_KEYS = [
+  "events",
+  "defaultEvents",
+  "view",
+  "defaultView",
+  "date",
+  "defaultDate",
+  "dayCount",
+  "defaultDayCount",
+  "selection",
+  "defaultSelection",
+  "interactions",
+  "defaultInteractions",
+  "viewSettings",
+  "defaultViewSettings",
+  "loading",
+] as const
+
 function resolveSettings<TData>(
   options: UseEventCalendarStateOptions<TData>
 ): EventCalendarSettings<TData> {
-  // State pairs belong to the store; only the remaining options flow into settings.
+  // strip state pairs; the rest flows into settings
   const rest = { ...options }
-  delete rest.events
-  delete rest.defaultEvents
-  delete rest.view
-  delete rest.defaultView
-  delete rest.date
-  delete rest.defaultDate
-  delete rest.dayCount
-  delete rest.defaultDayCount
-  delete rest.selection
-  delete rest.defaultSelection
-  delete rest.interactions
-  delete rest.defaultInteractions
-  delete rest.viewSettings
-  delete rest.defaultViewSettings
-  delete rest.loading
+  for (const key of STATE_OPTION_KEYS) delete rest[key]
   const getEventPriority =
     options.getEventPriority ??
     (DEFAULT_EVENT_PRIORITY as (event: CalendarEvent<TData>) => number)
@@ -363,17 +390,24 @@ function warnOnce(key: string, message: string) {
 
 interface EventCalendarStore<TData> {
   instance: EventCalendarInstance<TData>
-  setOptions(next: UseEventCalendarStateOptions<TData>): boolean
-  notify(): void
+  setOptions(next: UseEventCalendarStateOptions<TData>): void
+  /** Starts zoned dates once the clock may be read, opening on today when no
+   * date is set. */
+  openOnClient(): void
+  /** Notifies the subscribers of what setOptions and openOnClient changed. */
+  flush(): void
   emitRangeIfChanged(): void
 }
 
 function createEventCalendarStore<TData>(
-  initial: UseEventCalendarStateOptions<TData>
+  initial: UseEventCalendarStateOptions<TData>,
+  isClient: boolean
 ): EventCalendarStore<TData> {
   let options = initial
   let settings = resolveSettings(initial)
   let settingsVersion = 0
+  // setOptions and openOnClient run during render; flush notifies after commit.
+  let notifyPending = false
 
   const listeners = new Set<() => void>()
 
@@ -389,7 +423,9 @@ function createEventCalendarStore<TData>(
 
   const internal = {
     view: resolveView(initial.defaultView ?? "month"),
-    date: initial.defaultDate ?? new Date(),
+    // null on the server: it has no today to open on (openOnClient).
+    date: initial.defaultDate ?? (isClient ? new Date() : null),
+    client: isClient,
     dayCount: initial.defaultDayCount ?? 3,
     events: initial.defaultEvents ?? [],
     selection: initial.defaultSelection ?? EMPTY_SELECTION,
@@ -462,18 +498,23 @@ function createEventCalendarStore<TData>(
   const getState = (): EventCalendarState<TData> => {
     if (snapshot) return snapshot
     const view = resolveView(options.view ?? internal.view)
-    const date = options.date ?? internal.date
+    const known = options.date ?? internal.date
+    const datePending = !internal.client
+    const date = known ?? PENDING_DATE
     const dayCount = Math.max(1, options.dayCount ?? internal.dayCount)
-    const { visibleRange, activeRange } = getViewDateRange(view, date, {
-      timeZone: settings.timeZone,
-      weekStartsOn: settings.weekStartsOn,
-      dayCount,
-      agendaDayCount: settings.agendaDayCount,
-      fixedWeeks: settings.fixedWeeks,
-    })
+    const { visibleRange, activeRange } = datePending
+      ? { visibleRange: PENDING_RANGE, activeRange: PENDING_RANGE }
+      : getViewDateRange(view, date, {
+          timeZone: settings.timeZone,
+          weekStartsOn: settings.weekStartsOn,
+          dayCount,
+          agendaDayCount: settings.agendaDayCount,
+          fixedWeeks: settings.fixedWeeks,
+        })
     snapshot = {
       view,
       date,
+      datePending,
       dayCount,
       visibleRange,
       activeRange,
@@ -493,6 +534,7 @@ function createEventCalendarStore<TData>(
   const emitRangeIfChanged = () => {
     if (!settings.onRangeChange) return
     const state = getState()
+    if (state.datePending) return
     const key = `${state.view}:${getRangeKey(state.visibleRange)}:${settings.timeZone}`
     if (key === lastEmittedRangeKey) return
     lastEmittedRangeKey = key
@@ -520,8 +562,9 @@ function createEventCalendarStore<TData>(
   ) => {
     const controlled = options[key] !== undefined
     if (!controlled) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(internal as any)[key] = value
+      // The signature ties value to key; TypeScript cannot follow a generic key.
+      const fields: Record<ControlledKey, unknown> = internal
+      fields[key] = value
       invalidate()
     }
     const callbacks: Record<ControlledKey, ((v: never) => void) | undefined> = {
@@ -565,10 +608,10 @@ function createEventCalendarStore<TData>(
   const applyProposedUpdate = (
     update: EventCalendarProposedUpdate<TData>,
     extraPatch?: Partial<CalendarEvent<TData>>
-  ): boolean => {
+  ): EventCalendarCommittedTiming | null => {
     const result = settings.onEventUpdate?.(update)
-    if (result === false) return false
-    const adjusted: Partial<CalendarEvent<TData>> =
+    if (result === false) return null
+    const timing: EventCalendarCommittedTiming =
       result && typeof result === "object"
         ? {
             start: result.start ?? update.start,
@@ -576,6 +619,7 @@ function createEventCalendarStore<TData>(
             allDay: result.allDay ?? update.allDay,
           }
         : { start: update.start, end: update.end, allDay: update.allDay }
+    const adjusted: Partial<CalendarEvent<TData>> = { ...timing }
     if (update.resourceId !== undefined) adjusted.resourceId = update.resourceId
     // the STORED event holds the pre-commit start, which is what the live
     // occurrence key was built from (update.event already carries the proposal
@@ -596,7 +640,7 @@ function createEventCalendarStore<TData>(
         : event
     )
     setField("events", next)
-    return true
+    return timing
   }
 
   const getIndex = (): EventCalendarIndex<TData> => {
@@ -916,10 +960,23 @@ function createEventCalendarStore<TData>(
         settingsVersion++
         changed = true
       }
-      if (changed) invalidate()
-      return changed
+      if (changed) {
+        invalidate()
+        notifyPending = true
+      }
     },
-    notify,
+    openOnClient() {
+      if (internal.client) return
+      internal.client = true
+      internal.date ??= new Date()
+      invalidate()
+      notifyPending = true
+    },
+    flush() {
+      if (!notifyPending) return
+      notifyPending = false
+      notify()
+    },
     emitRangeIfChanged,
   }
 }
@@ -932,27 +989,29 @@ function createEventCalendarStore<TData>(
 function useEventCalendarState<TData = unknown>(
   options: UseEventCalendarStateOptions<TData> = {}
 ): EventCalendarInstance<TData> {
-  const [store] = useState(() => createEventCalendarStore<TData>(options))
-  const changed = store.setOptions(options)
-  const changedRef = useRef(false)
-  if (changed) changedRef.current = true
+  // The server, and the hydration render after it, compute no zoned date (a
+  // TZDate's constructor reads the clock): datePending. The first render that
+  // may read it opens on the date, defaultDate or today.
+  const isClient = useSyncExternalStore(subscribeToClock, onClient, onServer)
+  const [store] = useState(() =>
+    createEventCalendarStore<TData>(options, isClient)
+  )
+  store.setOptions(options)
+  if (isClient) store.openOnClient()
   useLayoutEffect(() => {
-    if (changedRef.current) {
-      changedRef.current = false
-      store.notify()
-    }
+    store.flush()
   })
   useEffect(() => {
+    // once (the store never changes): onRangeChange fires for the initial range
     store.emitRangeIfChanged()
-    // mount-only: onRangeChange fires once for the initial range
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [store])
   return store.instance
 }
 
+// A context has no type parameter: EventCalendar stores its instance as
+// unknown data and useEventCalendar<TData> hands it back typed.
 const EventCalendarContext =
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  createContext<EventCalendarInstance<any> | null>(null)
+  createContext<EventCalendarInstance<unknown> | null>(null)
 
 /** The stable calendar instance; throws outside <EventCalendar>. */
 function useEventCalendar<TData = unknown>(): EventCalendarInstance<TData> {
@@ -982,13 +1041,9 @@ function useEventCalendarSelector<TData = unknown, TSelected = unknown>(
   }
   const isEqual = options?.isEqual ?? Object.is
   const lastRef = useRef<{ value: TSelected } | null>(null)
-  const selectorRef = useRef(selector)
-  selectorRef.current = selector
 
   const getSnapshot = () => {
-    const next = selectorRef.current(
-      instance.getState() as EventCalendarState<TData>
-    )
+    const next = selector(instance.getState() as EventCalendarState<TData>)
     if (lastRef.current && isEqual(lastRef.current.value, next)) {
       return lastRef.current.value
     }
@@ -1030,7 +1085,6 @@ const midnightTicker = (() => {
     string,
     { listeners: Set<() => void>; timer: ReturnType<typeof setTimeout> | null }
   >()
-  let version = 0
 
   const arm = (timeZone: string) => {
     const entry = zones.get(timeZone)
@@ -1042,7 +1096,6 @@ const midnightTicker = (() => {
     ).getTime()
     entry.timer = setTimeout(
       () => {
-        version++
         entry.listeners.forEach((listener) => listener())
         arm(timeZone)
       },
@@ -1069,26 +1122,30 @@ const midnightTicker = (() => {
         zones.delete(timeZone)
       }
     },
-    getVersion: () => version,
   }
 })()
 
-/** Re-renders the caller on the next midnight in `timeZone`. */
-function useMidnightTick(timeZone: string): number {
+/**
+ * Today's day key in `timeZone`, re-rendering the caller at the next midnight;
+ * empty on the server, so no day is today there.
+ * The clock is read in the snapshot, never in render: React Compiler caches a
+ * render-time `new Date()`, so the wake-up re-rendered yesterday's answer.
+ */
+function useTodayKey(timeZone: string): string {
   const subscribe = useCallback(
     (listener: () => void) => midnightTicker.subscribe(timeZone, listener),
     [timeZone]
   )
-  return useSyncExternalStore(
-    subscribe,
-    midnightTicker.getVersion,
-    midnightTicker.getVersion
+  const getSnapshot = useCallback(
+    () => getDayKey(new Date(), timeZone),
+    [timeZone]
   )
+  return useSyncExternalStore(subscribe, getSnapshot, noTodayKey)
 }
 
 function useEventCalendarNavigation(): {
   date: Date
-  /** i18n.functions.formatTitle output for the current view. */
+  /** i18n.functions.formatTitle output for the current view; empty while the date is pending. */
   title: string
   visibleRange: EventCalendarDateRange
   activeRange: EventCalendarDateRange
@@ -1104,6 +1161,7 @@ function useEventCalendarNavigation(): {
   const slice = useEventCalendarSelector(
     (state) => ({
       date: state.date,
+      datePending: state.datePending,
       view: state.view,
       visibleRange: state.visibleRange,
       activeRange: state.activeRange,
@@ -1111,28 +1169,41 @@ function useEventCalendarNavigation(): {
     {
       isEqual: (a, b) =>
         a.date.getTime() === b.date.getTime() &&
+        a.datePending === b.datePending &&
         a.view === b.view &&
         getRangeKey(a.visibleRange) === getRangeKey(b.visibleRange),
     }
   )
   useEventCalendarSettingsVersion(instance)
-  useMidnightTick(settings.timeZone)
-  const now = new Date()
+  // The key only wakes this hook at midnight. The range test reads the clock
+  // in a snapshot, which runs on every render whether compiled or not.
+  useTodayKey(settings.timeZone)
+  const isToday = useSyncExternalStore(
+    instance.subscribe,
+    () => {
+      const { activeRange } = instance.getState()
+      const now = new Date()
+      return now >= activeRange.start && now < activeRange.end
+    },
+    onServer
+  )
   return {
     date: slice.date,
-    title: settings.i18n.functions.formatTitle(slice.view, {
-      date: toZoned(slice.date, settings.timeZone),
-      activeRange: slice.activeRange,
-      visibleRange: slice.visibleRange,
-      locale: settings.locale,
-    }),
+    title: slice.datePending
+      ? ""
+      : settings.i18n.functions.formatTitle(slice.view, {
+          date: toZoned(slice.date, settings.timeZone),
+          activeRange: slice.activeRange,
+          visibleRange: slice.visibleRange,
+          locale: settings.locale,
+        }),
     visibleRange: slice.visibleRange,
     activeRange: slice.activeRange,
     next: instance.api.next,
     prev: instance.api.prev,
     today: instance.api.today,
     goTo: instance.api.goTo,
-    isToday: now >= slice.activeRange.start && now < slice.activeRange.end,
+    isToday,
   }
 }
 
@@ -1220,11 +1291,11 @@ function useEventCalendarDay<TData = unknown>(
       isEqual: (a, b) => getRangeKey(a) === getRangeKey(b),
     }
   )
-  useMidnightTick(timeZone)
+  const todayKey = useTodayKey(timeZone)
   const dayStart = zonedStartOfDay(day, timeZone)
   return {
     segments: bucket,
-    isToday: getDayKey(new Date(), timeZone) === dayKey,
+    isToday: todayKey === dayKey,
     isOutside: dayStart < activeRange.start || dayStart >= activeRange.end,
   }
 }
@@ -1646,10 +1717,8 @@ const DEFAULT_VIEW_CONFIG: EventCalendarViewConfig = {
   agendaSummaryMaxDots: 6,
 }
 
-const EventCalendarViewConfigContext = createContext<
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  EventCalendarViewConfig<any>
->(DEFAULT_VIEW_CONFIG)
+const EventCalendarViewConfigContext =
+  createContext<EventCalendarViewConfig<unknown>>(DEFAULT_VIEW_CONFIG)
 
 /** Root-level display props + render overrides, for view components. */
 function useEventCalendarViewConfig<
@@ -1841,8 +1910,12 @@ function EventCalendar<TData = unknown>({
   const Comp = asChild ? Slot : "div"
 
   return (
-    <EventCalendarContext.Provider value={instance}>
-      <EventCalendarViewConfigContext.Provider value={viewConfig}>
+    <EventCalendarContext.Provider
+      value={instance as EventCalendarInstance<unknown>}
+    >
+      <EventCalendarViewConfigContext.Provider
+        value={viewConfig as EventCalendarViewConfig<unknown>}
+      >
         <Comp
           data-slot="event-calendar"
           ref={registerRoot}

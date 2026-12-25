@@ -1,10 +1,12 @@
 "use client"
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type HTMLAttributes,
   type ReactNode,
@@ -66,6 +68,35 @@ function useNow(intervalMs = 30_000): Date {
     }
   }, [intervalMs])
   return now
+}
+
+const noTime = () => null
+
+/**
+ * useNow for the now indicator: null on the server, so the markup there never
+ * depends on when it ran. A snapshot must hold still between ticks, so it is
+ * the time floored to the interval.
+ */
+function useClientNow(intervalMs = 30_000): Date | null {
+  const subscribe = useCallback(
+    (tick: () => void) => {
+      const id = setInterval(tick, intervalMs)
+      document.addEventListener("visibilitychange", tick)
+      window.addEventListener("focus", tick)
+      return () => {
+        clearInterval(id)
+        document.removeEventListener("visibilitychange", tick)
+        window.removeEventListener("focus", tick)
+      }
+    },
+    [intervalMs]
+  )
+  const getSnapshot = useCallback(
+    () => Math.floor(Date.now() / intervalMs) * intervalMs,
+    [intervalMs]
+  )
+  const ms = useSyncExternalStore(subscribe, getSnapshot, noTime)
+  return useMemo(() => (ms === null ? null : new Date(ms)), [ms])
 }
 
 const EMPTY_ALL_DAY_SEGMENTS: EventCalendarSegment[] = []
@@ -449,7 +480,7 @@ function useEventCalendarAllDayBars(days: Date[]): {
           lanes[lane] ??= new Array(days.length).fill(false)
           let free = true
           for (let c = bar.colStart; c <= bar.colEnd; c++) {
-            if (lanes[lane][c]) {
+            if (lanes[lane]![c]) {
               free = false
               break
             }
@@ -457,7 +488,7 @@ function useEventCalendarAllDayBars(days: Date[]): {
           if (free) break
           lane++
         }
-        for (let c = bar.colStart; c <= bar.colEnd; c++) lanes[lane][c] = true
+        for (let c = bar.colStart; c <= bar.colEnd; c++) lanes[lane]![c] = true
         bar.lane = lane
       }
       return {
@@ -480,7 +511,7 @@ function useEventCalendarAllDayBars(days: Date[]): {
         a.laneCount === b.laneCount &&
         a.bars.length === b.bars.length &&
         a.bars.every((s, i) => {
-          const o = b.bars[i]
+          const o = b.bars[i]!
           // Compare the OCCURRENCE by identity, not by key: the key encodes
           // id+start only, so a title/color/data edit compared equal and the
           // all-day row kept its stale bars. Occurrences come from the
@@ -557,8 +588,8 @@ function EventCalendarAllDayBars({
         proposedEnd: drag.proposedEnd,
         colStart,
         colSpan: colEnd - colStart + 1,
-        isStart: zonedStartOfDay(days[colStart], tz).getTime() <= startMs,
-        isEnd: zonedStartOfDay(days[colEnd], tz).getTime() >= lastMs,
+        isStart: zonedStartOfDay(days[colStart]!, tz).getTime() <= startMs,
+        isEnd: zonedStartOfDay(days[colEnd]!, tz).getTime() >= lastMs,
         color: drag.occurrence.event.color,
       }
     },
@@ -666,7 +697,7 @@ function EventCalendarAllDayBars({
                         start: dragGhost.proposedStart,
                         end: dragGhost.proposedEnd,
                       },
-                      day: days[dragGhost.colStart] ?? days[0],
+                      day: days[dragGhost.colStart] ?? days[0]!,
                       isStart: dragGhost.isStart,
                       isEnd: dragGhost.isEnd,
                       continuesBefore: !dragGhost.isStart,
@@ -888,6 +919,15 @@ function EventCalendarTimeGutter({
     </div>
   )
 }
+
+/**
+ * Inline size of the timed-block track. It stops short of the day column's end
+ * edge so the bare strip beside a full-width block is still the column itself,
+ * and a press there reaches the column's own create handler - the empty space
+ * Google Calendar and Notion Calendar both reserve for "new event next to this
+ * one". Consumers opt out with classNames.dayColumn: "[--ec-event-gutter:0px]".
+ */
+const EVENT_TRACK_WIDTH = "(100% - var(--ec-event-gutter, 0.75rem))"
 
 /** Absolute overlay block positioned by minutes (ghosts + drafts). */
 function minuteBlockStyle(
@@ -1132,7 +1172,6 @@ function EventCalendarDayColumn({
         const zIndex = segment.occurrence.event.zIndex ?? 10 + column
         // Strict side-by-side columns - no cascade overlap (fade-truncate +
         // hover reveal carry the legibility); the ring separates neighbors.
-        const colPct = 100 / columnCount
         return (
           <div
             key={segment.occurrence.key}
@@ -1143,8 +1182,8 @@ function EventCalendarDayColumn({
             style={
               {
                 ...minuteBlockStyle(startMin, endMin, boundsStartMin),
-                left: `${column * colPct}%`,
-                width: `${span * colPct}%`,
+                left: `calc(${EVENT_TRACK_WIDTH} * ${column / columnCount})`,
+                width: `calc(${EVENT_TRACK_WIDTH} * ${span / columnCount})`,
                 "--ec-z": zIndex,
               } as CSSProperties
             }
@@ -1277,7 +1316,8 @@ function EventCalendarNowIndicator({
 }): ReactNode {
   const settings = useEventCalendarSettings()
   const viewConfig = useEventCalendarViewConfig()
-  const now = useNow(viewConfig.nowIndicatorInterval)
+  const now = useClientNow(viewConfig.nowIndicatorInterval)
+  if (!now) return null
 
   const timeZone = settings.timeZone
   const todayKey = getDayKey(now, timeZone)
@@ -1345,6 +1385,7 @@ function EventCalendarDaysView(props: TimeGridViewProps) {
 }
 
 export {
+  EVENT_TRACK_WIDTH,
   EventCalendarDayView,
   EventCalendarDaysView,
   EventCalendarNowIndicator,

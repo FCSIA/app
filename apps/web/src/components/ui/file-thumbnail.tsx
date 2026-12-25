@@ -1,94 +1,162 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { useShape } from "@/lib/shape-context";
 
+// ─── Object URLs ──────────────────────────────────────────────────────────
+// One blob URL per File while any thumbnail shows it: subscribing creates it,
+// the last unsubscribe revokes it. Created at subscription rather than in a
+// memo, so StrictMode's simulated unmount/remount revokes the URL and then
+// mints a fresh one, instead of leaving a revoked `blob:` URL on screen.
+const objectUrls = new Map<File, { url: string; users: number }>();
+
+function subscribeObjectUrl(file: File) {
+  let entry = objectUrls.get(file);
+  if (!entry) {
+    entry = { url: URL.createObjectURL(file), users: 0 };
+    objectUrls.set(file, entry);
+  }
+  entry.users += 1;
+  const held = entry;
+  return () => {
+    held.users -= 1;
+    if (held.users === 0) {
+      URL.revokeObjectURL(held.url);
+      objectUrls.delete(file);
+    }
+  };
+}
+
+function useObjectUrl(file: File | null): string | null {
+  const subscribe = useCallback(
+    () => (file ? subscribeObjectUrl(file) : () => {}),
+    [file]
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => (file ? (objectUrls.get(file)?.url ?? null) : null),
+    () => null
+  );
+}
+
 // ─── File thumbnail ───────────────────────────────────────────────────────
 // Read-only square preview of a File. Images use object-cover via
-// `URL.createObjectURL`; the optional PDF renderer supplies its first page. While a preview is
-// resolving a spinner is shown. Self-contained (border + surface + sizing) so
+// `URL.createObjectURL`; the optional PDF renderer supplies its first page. While either is
+// resolving a spinner is shown. Self-contained (outline + surface + sizing) so
 // it can be reused both inside the composer's preview row and to render
 // already-sent attachments in a chat transcript.
+/** A file that lives at a URL: an attachment loaded back from a saved
+ *  conversation, or one the assistant produced. The shape of the AI SDK's
+ *  file part. */
+interface RemoteFile {
+  url: string;
+  mediaType: string;
+  filename?: string;
+}
+
 interface FileThumbnailProps {
-  file: File;
+  /** A File from an input, or a `{ url, mediaType }` file that lives at a
+   *  URL. Remote images show; other remote types get the document glyph. */
+  file: File | RemoteFile;
   /** Side length of the square thumbnail in pixels. */
   size: number;
+  /** Explicit corner radius for a known nested inset. Defaults to the active
+   *  shape's regular image/control radius. */
+  radius?: number;
   className?: string;
-  /** Optional enhancement. The base image/file preview has no PDF dependency. */
+  /** IA adaptation: PDF previews are opt-in (see pdf-file-thumbnail), so
+   *  image previews don't pull in PDF.js. */
   renderPdf?: (file: File, width: number, signal: AbortSignal) => Promise<string>;
 }
 
-function FileThumbnail({ file, size, className, renderPdf }: FileThumbnailProps) {
+function FileThumbnail({ file, size, radius, className, renderPdf }: FileThumbnailProps) {
   const shape = useShape();
-  const isImage = file.type.startsWith("image/");
-  const isPdf = file.type === "application/pdf";
+  // Only a local File can be read: object URLs and the PDF render need its bytes.
+  const local = "url" in file ? null : file;
+  const type = local ? local.type : (file as RemoteFile).mediaType;
+  const name = local
+    ? local.name
+    : ((file as RemoteFile).filename ?? "Attachment");
+  // A remote media type may be the bare top-level segment ("image").
+  const isImage = type === "image" || type.startsWith("image/");
+  const isPdf = !!renderPdf && local !== null && type === "application/pdf";
 
-  // Create blob URL inside an effect (NOT useMemo) so the cleanup-revoke
-  // and the URL-creation stay in sync. In React 18 StrictMode dev, a
-  // useMemo-created URL gets revoked by the simulated effect-cleanup but
-  // useMemo doesn't re-run on the simulated re-mount (no re-render happens),
-  // leaving the DOM with a stale, revoked `blob:` URL — broken image.
-  // Putting both in the same effect means the simulated re-mount creates a
-  // fresh URL and updates state. The one-frame "before URL" state is
-  // covered by the bg-accent (no fallback icon shown for images), so the
-  // transition is visually clean.
-  const [imagePreview, setImagePreview] = useState<{ file: File; url: string } | null>(null);
-  const imageUrl = imagePreview?.file === file ? imagePreview.url : null;
-  useEffect(() => {
-    if (!isImage) {
-      // Clear stale state if the `file` prop swaps type on the same mount —
-      // otherwise a revoked blob URL would keep winning over the new preview.
-      setImagePreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setImagePreview({ file, url });
-    return () => URL.revokeObjectURL(url);
-  }, [isImage, file]);
+  // The URL exists from the commit on, so the first render has none. That
+  // one-frame "before URL" state is covered by the bg-accent (no fallback
+  // icon shown for images), so the transition is visually clean.
+  const objectUrl = useObjectUrl(isImage ? local : null);
+  // A remote image can fail to load (an expired signed URL in a saved
+  // conversation); a local object URL cannot. Remember the URL that failed
+  // and fall back to the document glyph, as a failed PDF does.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const remoteUrl = !local && isImage ? (file as RemoteFile).url : null;
+  const imageUrl = local
+    ? objectUrl
+    : remoteUrl !== failedUrl
+      ? remoteUrl
+      : null;
 
   // PDFs need async rendering — loading flash is unavoidable for the first
   // ~100–300ms while pdfjs loads. Falls back to the generic icon on error
   // (corrupt/password-protected file, unavailable worker).
-  const [pdfPreview, setPdfPreview] = useState<{ file: File; size: number; url: string } | null>(null);
-  const pdfUrl = pdfPreview?.file === file && pdfPreview.size === size ? pdfPreview.url : null;
-  const [pdfError, setPdfError] = useState(false);
+  // The last render stays up while a new one is on its way (a size change
+  // doesn't flash the spinner); a failure only counts for the file and size
+  // it happened to.
+  const [pdf, setPdf] = useState<{
+    url: string | null;
+    failed: { file: File; size: number } | null;
+  }>({ url: null, failed: null });
+  if (!isPdf && (pdf.url !== null || pdf.failed !== null)) {
+    setPdf({ url: null, failed: null });
+  }
   useEffect(() => {
-    setPdfError(false);
-    setPdfPreview(null);
-    if (!isPdf || !renderPdf) return;
+    if (!isPdf || !local) return;
     const controller = new AbortController();
-    renderPdf(file, size, controller.signal)
+    const { signal } = controller;
+    renderPdf(local, size, signal)
       .then((url) => {
-        if (!controller.signal.aborted) setPdfPreview({ file, size, url });
+        if (!signal.aborted) setPdf({ url, failed: null });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setPdfError(true);
+        if (!signal.aborted)
+          setPdf((prev) => ({ ...prev, failed: { file: local, size } }));
       });
-    return () => {
-      controller.abort();
-    };
-  }, [file, isPdf, size, renderPdf]);
+    return () => controller.abort();
+  }, [local, isPdf, renderPdf, size]);
+  const pdfUrl = pdf.url;
+  const pdfError = pdf.failed?.file === local && pdf.failed.size === size;
 
   const previewUrl = imageUrl ?? pdfUrl;
   // Spinner only while a preview is genuinely pending; anything that can't
   // produce one (failed PDF, unsupported type) gets the generic icon instead.
-  const isPending = (isImage && !imageUrl) || (isPdf && !!renderPdf && !pdfUrl && !pdfError);
+  const isPending = (isImage && local !== null && !imageUrl) || (isPdf && !pdfUrl && !pdfError);
 
   return (
     <div
       className={cn(
-        "relative shrink-0 overflow-hidden bg-accent border border-border",
+        // Paint the hairline over the preview: unlike a border, it costs no
+        // space, and pure neutral ink stays clean over every surface tint.
+        "relative shrink-0 overflow-hidden bg-accent outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10",
         shape.bg,
         className
       )}
-      style={{ width: size, height: size }}
+      style={{
+        width: size,
+        height: size,
+        // Keep className radius overrides working at the default. Inline
+        // geometry is reserved for an explicit nested-radius calculation.
+        ...(radius == null ? {} : { borderRadius: radius }),
+      }}
     >
       {previewUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={previewUrl}
-          alt={file.name}
+          alt={name}
+          onError={() => {
+            if (remoteUrl) setFailedUrl(remoteUrl);
+          }}
           className="absolute inset-0 w-full h-full object-cover"
         />
       ) : isPending ? (
@@ -111,7 +179,7 @@ function FileThumbnail({ file, size, className, renderPdf }: FileThumbnailProps)
         <div
           className="absolute inset-0 flex items-center justify-center text-muted-foreground"
           role="img"
-          aria-label={file.name}
+          aria-label={name}
         >
           <svg
             width={Math.max(16, size * 0.35)}
@@ -134,4 +202,4 @@ function FileThumbnail({ file, size, className, renderPdf }: FileThumbnailProps)
 }
 
 export { FileThumbnail };
-export type { FileThumbnailProps };
+export type { FileThumbnailProps, RemoteFile };

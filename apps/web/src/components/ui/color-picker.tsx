@@ -461,10 +461,12 @@ const PANEL_WIDTH = 280;
 const SQUARE_HEIGHT = 156;
 // 8px checkerboard from one conic-gradient, behind ColorTile and ColorSwatch
 // so a translucent color reads as translucent (the alpha rail repeats it
-// inline). --checker-a / --checker-b carry the light and dark values.
+// inline). light-dark() carries both themes.
+const CHECKER_A = "light-dark(#bbbbbb, #1f1f1f)";
+const CHECKER_B = "light-dark(#ffffff, #2a2a2a)";
+const CHECKER_GRADIENT = `conic-gradient(${CHECKER_A} 0 25%, ${CHECKER_B} 0 50%, ${CHECKER_A} 0 75%, ${CHECKER_B} 0)`;
 const CHECKER_BG: CSSProperties = {
-  backgroundImage:
-    "conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%, var(--checker-a) 0 75%, var(--checker-b) 0)",
+  backgroundImage: CHECKER_GRADIENT,
   backgroundSize: "8px 8px",
 };
 
@@ -496,7 +498,8 @@ function SaturationSquare({ h, s, v, onChange }: SaturationSquareProps) {
   const shape = useShape();
   // The square is the first surface inside the picker's 12px padding. Its
   // corner follows the panel rather than reusing the popup-specific p-1 pair.
-  const radius = nestedRadius(shape.containerRadius, 12);
+  // The nested radius reaches 0 in the rounded shape; IA keeps a soft corner.
+  const radius = shape.variant === "sharp" ? 0 : Math.max(8, nestedRadius(shape.containerRadius, 12));
   // Rounded: 12px - 12px = 0, square corners. Pill: 24px - 12px = 12px.
   // The thumb and its hover ghost go square with sharp, round otherwise.
   const thumbRadius = shape.variant === "sharp" ? "rounded-none" : "rounded-full";
@@ -720,7 +723,7 @@ function AlphaSlider({
       thumbColor={solidColor}
       thumbBorderColor="rgba(255,255,255,0.9)"
       trackStyle={{
-        backgroundImage: `linear-gradient(to right, ${transparentColor} 0%, ${solidColor} 98%), conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%, var(--checker-a) 0 75%, var(--checker-b) 0)`,
+        backgroundImage: `linear-gradient(to right, ${transparentColor} 0%, ${solidColor} 98%), ${CHECKER_GRADIENT}`,
         backgroundSize: "100% 100%, 8px 8px",
         borderWidth: 0,
       }}
@@ -756,7 +759,7 @@ function FormatDropdown({
       value={value}
       onValueChange={(next) => onChange(next as ColorFormat)}
     >
-      <SelectTrigger aria-label="Color format" className="w-full" />
+      <SelectTrigger aria-label="Color format" className="w-full min-w-0" />
       <SelectContent>
         {FORMATS.map((format, index) => (
           <SelectItem key={format} value={format} index={index}>
@@ -868,7 +871,7 @@ const TextColorInput = forwardRef<HTMLInputElement, ColorInputProps>(
         className={cn(
           // The inset halves on touch screens, as on the channel fields: an
           // 8-digit hex in 16px digits needs the room.
-          "flex items-center px-2 pointer-coarse:px-1 bg-transparent hover:bg-hover active:bg-active transition-colors duration-80 focus-within:ring-1 focus-within:ring-[color:var(--focus-ring,#6B97FF)] select-none",
+          "flex items-center px-2 pointer-coarse:px-1 border border-border bg-transparent hover:bg-hover active:bg-active transition-colors duration-80 focus-within:ring-1 focus-within:ring-[color:var(--focus-ring,#6B97FF)] select-none",
           sizeClasses.control,
           shape.input,
           className
@@ -1067,7 +1070,7 @@ const ScrubColorInput = forwardRef<HTMLInputElement, ColorInputProps>(
         largeStep={nudgeShiftStep ?? 10}
         format={format}
         className={cn(
-          "flex items-center bg-transparent hover:bg-hover active:bg-active transition-colors duration-80 focus-within:ring-1 focus-within:ring-[color:var(--focus-ring,#6B97FF)] select-none",
+          "flex items-center border border-border bg-transparent hover:bg-hover active:bg-active transition-colors duration-80 focus-within:ring-1 focus-within:ring-[color:var(--focus-ring,#6B97FF)] select-none",
           sizeClasses.control,
           shape.input,
           className
@@ -1232,7 +1235,7 @@ function EyeDropperButton({ onPick }: { onPick: (hex: string) => void }) {
       onClick={handleClick}
       aria-label="Pick color from screen"
       className={cn(
-        "flex items-center justify-center text-muted-foreground bg-transparent hover:bg-hover hover:text-foreground active:bg-active transition-colors duration-80 outline-none focus-visible:ring-1 focus-visible:ring-[color:var(--focus-ring,#6B97FF)] cursor-pointer",
+        "flex items-center justify-center text-muted-foreground border border-border bg-transparent hover:bg-hover hover:text-foreground active:bg-active transition-colors duration-80 outline-none focus-visible:ring-1 focus-visible:ring-[color:var(--focus-ring,#6B97FF)] cursor-pointer",
         sizeClasses.control,
         sizeClasses.px,
         shape.input

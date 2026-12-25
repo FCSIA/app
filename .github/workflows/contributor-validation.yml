@@ -138,7 +138,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, test, build, typecheck-web]
+        task: [lint, test, build, check-web]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -163,19 +163,19 @@ jobs:
             next-v1-${{ runner.os }}-${{ hashFiles('.node-version', 'bun.lock') }}-
       - name: Run check
         if: matrix.task == 'lint' || matrix.task == 'test'
-        run: bun run ${{ matrix.task == 'test' && 'test:ci' || matrix.task }}
+        run: bun run ${{ matrix.task == 'test' && 'test:ci' || 'lint --filter=!web' }}
       # Every other workspace's build script is the same `tsc` command as its
-      # lint script, so the lint task already covers it. Web's own type check
-      # runs beside the build, in the typecheck-web task.
+      # lint script, so the lint task already covers it. Web's own lint and type
+      # check run beside the build, in the check-web task.
       - name: Build web
         if: matrix.task == 'build'
         env:
           WEB_TYPES_CHECKED_SEPARATELY: "1"
         run: bun run --cwd apps/web build
-      - name: Typecheck web
-        if: matrix.task == 'typecheck-web'
+      - name: Lint and typecheck web
+        if: matrix.task == 'check-web'
         working-directory: apps/web
-        run: bunx next typegen && bun run typecheck
+        run: bun run lint && bunx next typegen && bun run typecheck
       - name: Save Next.js build cache
         if: matrix.task == 'build' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

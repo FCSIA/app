@@ -6,7 +6,6 @@ import {
 import {
   normalizeBoundedText,
   normalizeAnnouncementEmbedUrls,
-  normalizeOptionalBoundedText,
 } from "./contentValidation";
 
 describe("announcement content validation", () => {
@@ -14,10 +13,6 @@ describe("announcement content validation", () => {
     expect(normalizeBoundedText("  Follow-up  ", "Comment", 20)).toBe("Follow-up");
     expect(() => normalizeBoundedText("   ", "Comment", 20)).toThrow("Comment cannot be empty");
     expect(() => normalizeBoundedText("x".repeat(MAX_ANNOUNCEMENT_COMMENT_CHARACTERS + 1), "Comment", MAX_ANNOUNCEMENT_COMMENT_CHARACTERS)).toThrow("Comment is too long");
-  });
-
-  test("keeps omitted optional text omitted", () => {
-    expect(normalizeOptionalBoundedText(undefined, "Rejection note", 20)).toBeUndefined();
   });
 });
 

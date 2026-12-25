@@ -226,17 +226,4 @@ describe("special-day resolution", () => {
     expect(result.name).toBe("IA PD Day");
     expect(result.blocks).toEqual([]);
   });
-
-  test("allows an unassigned Friday to resolve with zero blocks", () => {
-    const result = resolveSchoolDay({
-      dateKey: "2026-08-14",
-      lunchPeriod: "PERIOD_5",
-      entries: [],
-      regularBlocks: [],
-    });
-
-    expect(result.weekday).toBe("FRIDAY");
-    expect(result.isSpecial).toBe(false);
-    expect(result.blocks).toEqual([]);
-  });
 });

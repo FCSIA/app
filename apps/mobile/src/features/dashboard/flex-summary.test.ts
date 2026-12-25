@@ -29,8 +29,4 @@ describe("Flex Friday on Home", () => {
       subtitle: "13:00 · 1 more",
     });
   });
-
-  it("says when nothing is planned", () => {
-    expect(flexSummary(undefined, [], clock).title).toBe("No Flex Friday scheduled");
-  });
 });

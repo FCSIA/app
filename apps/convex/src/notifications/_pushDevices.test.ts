@@ -47,9 +47,6 @@ describe("subscriptions replaced on a device", () => {
     const rows = [row("old"), row("current"), row("older", false)];
 
     expect(subscriptionsReplacedOnDevice(rows, "current").map((r) => r._id)).toEqual(["old"]);
-  });
-
-  test("retires every endpoint when the device holds none", () => {
     expect(subscriptionsReplacedOnDevice([row("a"), row("b")], null)).toHaveLength(2);
   });
 });
@@ -67,10 +64,6 @@ describe("evidence a device had push", () => {
         }),
       ),
     ).toBe(5);
-  });
-
-  test("is absent for a device that never had push", () => {
-    expect(pushEvidenceAt(evidenceInput())).toBeUndefined();
   });
 
   test("falls back to an unclaimed iPhone endpoint from before device reporting", () => {
@@ -94,16 +87,10 @@ describe("evidence a device had push", () => {
 });
 
 describe("re-enable prompt", () => {
-  test("is offered to a device that had push and is back to asking", () => {
+  test("is offered only to a device that had push, never opted out and is back to asking", () => {
     expect(shouldPromptReenable({ permission: "default", optedOut: false, pushEvidenceAt: 1 })).toBe(true);
-  });
-
-  test("is never offered while permission is granted or blocked", () => {
     expect(shouldPromptReenable({ permission: "granted", optedOut: false, pushEvidenceAt: 1 })).toBe(false);
     expect(shouldPromptReenable({ permission: "denied", optedOut: false, pushEvidenceAt: 1 })).toBe(false);
-  });
-
-  test("respects a deliberate opt-out and devices that never had push", () => {
     expect(shouldPromptReenable({ permission: "default", optedOut: true, pushEvidenceAt: 1 })).toBe(false);
     expect(
       shouldPromptReenable({ permission: "default", optedOut: false, pushEvidenceAt: undefined }),

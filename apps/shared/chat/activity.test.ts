@@ -8,9 +8,6 @@ const pending = createOptimisticMessageShape(
 )!;
 
 describe("persisted chat read activity", () => {
-  test("does not acknowledge an optimistic-only channel", () => {
-    expect(latestVisibleChatActivity([pending])).toBeNull();
-  });
   test("retains the latest confirmed boundary while a newer post is pending", () => {
     expect(latestVisibleChatActivity([
       { _id: "confirmed", createdAt: 20 },

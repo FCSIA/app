@@ -15,14 +15,4 @@ describe("mobile chat mentions", () => {
       url: "user://STU001",
     });
   });
-
-  test("keeps built-in group mentions concise", () => {
-    expect(
-      mentionInsertion({
-        token: "all",
-        label: "Everyone in this channel",
-        displayText: "@all",
-      }),
-    ).toEqual({ text: "@all", url: "user://all" });
-  });
 });

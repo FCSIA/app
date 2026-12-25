@@ -127,15 +127,8 @@ describe("session revocation", () => {
 });
 
 describe("user time format preference", () => {
-  test("defaults legacy user records to 12-hour time", () => {
-    const profile = toUserSelfProfile({} as never);
-
-    expect(profile.use24HourTime).toBe(false);
-  });
-
-  test("returns a saved 24-hour preference", () => {
-    const profile = toUserSelfProfile({ use24HourTime: true } as never);
-
-    expect(profile.use24HourTime).toBe(true);
+  test("uses the saved choice and defaults legacy records to 12-hour time", () => {
+    expect(toUserSelfProfile({} as never).use24HourTime).toBe(false);
+    expect(toUserSelfProfile({ use24HourTime: true } as never).use24HourTime).toBe(true);
   });
 });

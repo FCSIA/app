@@ -28,16 +28,13 @@ describe("friend overlap", () => {
       ],
       "MONDAY",
     );
+    // Nobody has a class in period 6, which is not time together.
+    expect(rows[3]?.together).toEqual([]);
     const counts = countTogether(rows);
     expect(counts.get("a")).toEqual({ classes: 2, lunch: true });
     expect(counts.get("b")).toBeUndefined();
     expect(togetherSummary(counts.get("a"), "Monday")).toBe("2 classes together · same lunch");
     expect(togetherSummary(counts.get("b"), "Monday")).toBe("No overlap Monday");
-  });
-
-  it("does not count two empty periods as being together", () => {
-    const rows = friendDayRows(blocks.slice(3), [friend("a", [], "PERIOD_4")], "MONDAY");
-    expect(rows[0]?.together).toEqual([]);
   });
 
   it("skips weekends when listing school days", () => {

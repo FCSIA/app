@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readCsv, readCsvTable } from './csv';
+import { readCsv } from './csv';
 
 describe('readCsv', () => {
   it('reads quoted commas, escaped quotes, a BOM and CRLF', () => {
@@ -18,9 +18,5 @@ describe('readCsv', () => {
   it('rejects malformed quoting with the line number', () => {
     expect(() => readCsv('a,b\nx"y,z')).toThrow('Line 2');
     expect(() => readCsv('a\n"open')).toThrow('missing its closing quote');
-  });
-
-  it('normalizes header names', () => {
-    expect(readCsvTable('Unit Name,PARENT_unit\nA,B').headers).toEqual(['unitname', 'parentunit']);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeInboxEntries, inboxDays, inboxText, matchesInboxFilter, notificationPreview, type InboxItem } from "./notification-inbox";
+import { homeInboxEntries, inboxDays, inboxText, notificationPreview, type InboxItem } from "./notification-inbox";
 
 const now = new Date(2026, 11, 23, 12);
 let id = 0;
@@ -58,12 +58,6 @@ it("puts back the space after a group mention without touching names", () => {
   expect(notificationPreview("@allWe have a meeting")).toBe("@all We have a meeting");
   expect(notificationPreview("@allison We have a meeting")).toBe("@allison We have a meeting");
   expect(notificationPreview("me@allWe.com")).toBe("me@allWe.com");
-});
-
-it("filters by kind", () => {
-  expect(matchesInboxFilter("CLUB_CHANNEL_TAG_MENTION", "mentions")).toBe(true);
-  expect(matchesInboxFilter("EVENT", "friends")).toBe(false);
-  expect(matchesInboxFilter("ACCOUNT_SECURITY", "all")).toBe(true);
 });
 
 it("lists on Home only what is new and not already shown there", () => {

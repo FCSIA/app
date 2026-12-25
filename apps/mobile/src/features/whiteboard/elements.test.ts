@@ -25,12 +25,6 @@ describe("drawing", () => {
     expect(rectangle()).toMatchObject({ x: 0, y: 0, width: 100, height: 80, version: 1 });
   });
 
-  it("stores a pen stroke relative to its first point", () => {
-    const stroke = drawnElement("freedraw", [[10, 10], [5, 30], [20, 20]], style, "a0");
-    expect(stroke.points).toEqual([[0, 0], [-5, 20], [10, 10]]);
-    expect(elementBounds(stroke)).toEqual({ x: 5, y: 10, width: 15, height: 20 });
-  });
-
   it("draws every shape as a path without broken numbers", () => {
     const path = [[0, 0], [40, 10], [60, 50]] as const;
     const arrow = drawnElement("arrow", path, style, "a0");

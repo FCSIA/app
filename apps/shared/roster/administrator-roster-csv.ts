@@ -1,5 +1,5 @@
 import type { FunctionArgs } from 'convex/server';
-import type { api } from '~/apps/convex/src/_generated/api';
+import type { api } from '../../convex/src/_generated/api';
 import { reviewRosterCsv, rosterCell, validRosterRows } from './roster-csv';
 
 type AdministratorImportRow = FunctionArgs<

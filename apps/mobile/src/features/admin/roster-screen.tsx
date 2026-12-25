@@ -4,7 +4,7 @@ import { Download } from "lucide-react-native";
 import { AppDetailHeader } from "@/components/screen";
 import { SwipePages } from "@/components/swipe-pages";
 import { Button, Txt, useToast } from "@/components/ui";
-import { buildStudentExportCsv, parseStudentCsv, strictPreview } from "@/features/admin/roster-csv";
+import { buildStudentExportCsv, rosterPreview } from "@/features/admin/roster-csv";
 import { datedCsvName, shareCsv } from "@/features/admin/roster-file-sharing";
 import { RosterUpload } from "@/features/admin/roster-upload";
 import { useAction, useConvex, useQuery } from "@/lib/convex-react";
@@ -12,7 +12,7 @@ import { errorMessage } from "@/lib/errors";
 import { spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 import { previewAdministratorRosterCsv } from "~/apps/shared/roster/administrator-roster-csv";
-import { previewStudentBulkUpdateCsv } from "~/apps/shared/roster/student-roster-csv";
+import { previewStudentBulkUpdateCsv, previewStudentImportCsv } from "~/apps/shared/roster/student-roster-csv";
 import { readStudentRoster } from "~/apps/shared/student-roster-export";
 
 const STUDENTS = { one: "student", many: "students" };
@@ -34,7 +34,7 @@ export function RosterScreen() {
             <RosterUpload
               intro="Create student accounts from a spreadsheet saved as CSV."
               columns="Needs first name, last name and student ID. Email, grade, major and minor are optional."
-              parse={parseStudentCsv}
+              parse={(text) => rosterPreview(previewStudentImportCsv(text))}
               noun={STUDENTS}
               verb="Add"
               doneLabel="Added"
@@ -54,7 +54,7 @@ export function RosterScreen() {
             <RosterUpload
               intro="Change grades and pathways for students who already have accounts."
               columns="Needs student ID and at least one of grade level, major pathway or minor pathway."
-              parse={(text) => strictPreview(previewStudentBulkUpdateCsv(text))}
+              parse={(text) => rosterPreview(previewStudentBulkUpdateCsv(text))}
               noun={STUDENTS}
               verb="Update"
               doneLabel="Updated"
@@ -73,7 +73,7 @@ export function RosterScreen() {
             <RosterUpload
               intro="Create administrator accounts."
               columns="Needs first name, last name, administrator ID and email."
-              parse={(text) => strictPreview(previewAdministratorRosterCsv(text))}
+              parse={(text) => rosterPreview(previewAdministratorRosterCsv(text))}
               noun={ADMINISTRATORS}
               verb="Add"
               doneLabel="Added"

@@ -97,4 +97,30 @@ describe('student roster review before submission', () => {
       ).rows[0]?.issues.join(' '),
     ).toContain('whole number');
   });
+
+  test('accepts common column names and pathway spellings', () => {
+    expect(
+      parseStudentImportCsv(
+        'Student Number,Given Name,Surname,Email Address,Pathway\nSTU001,Ada,Lovelace,ada@example.com,Information Tech',
+      ),
+    ).toMatchObject([
+      {
+        uniqueId: 'STU001',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        email: 'ada@example.com',
+        major: 'INFORMATION_TECHNOLOGY',
+      },
+    ]);
+  });
+
+  test('reports unknown pathways and bad emails instead of guessing', () => {
+    const [row] = previewStudentImportCsv(
+      'first,last,id,email,major\nAda,Lovelace,STU001,nope,Business',
+    ).rows;
+    expect(row?.issues).toEqual([
+      'Email “nope” is not valid.',
+      'Major pathway must be IT, Health Science, or Engineering.',
+    ]);
+  });
 });

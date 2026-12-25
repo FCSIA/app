@@ -1,6 +1,8 @@
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/src/_generated/api";
-import { normalizeCsvHeader, readCsv, writeCsv } from "../../../shared/csv";
+import { writeCsv } from "../../../shared/csv";
+import { validRosterRows } from "../../../shared/roster/roster-csv";
+import { previewStudentImportCsv } from "../../../shared/roster/student-roster-csv";
 import { readStudentRoster } from "../../../shared/student-roster-export";
 import { APP_ROLES, type AppRole } from "../../../shared/roles";
 import { PATHWAY_LABELS, isPathway } from "../../../shared/labels";
@@ -390,64 +392,12 @@ const exportStudents: CommandSpec = {
   },
 };
 
-const IMPORT_COLUMNS = ["student_id", "first_name", "last_name", "email", "grade_level", "major", "minor"] as const;
-
 function parseImportCsv(text: string) {
-  let records: ReturnType<typeof readCsv>;
-  try {
-    records = readCsv(text);
-  } catch (error) {
-    throw usageError("invalid_csv", error instanceof Error ? error.message : "Can't read that CSV.");
-  }
-  const [header, ...rows] = records;
-  if (!header) throw usageError("invalid_csv", "The CSV has no header row.");
-  const columns = header.cells.map(normalizeCsvHeader);
-  const at = (name: string) => columns.indexOf(normalizeCsvHeader(name));
-  const required = ["student_id", "first_name", "last_name"].filter((name) => at(name) === -1);
-  if (required.length > 0) {
-    throw usageError(
-      "invalid_csv",
-      `The CSV needs ${required.join(", ")}. Export the roster and edit that file to keep the columns.`,
-      { data: { expected: IMPORT_COLUMNS } },
-    );
-  }
-  if (rows.length === 0) throw usageError("invalid_csv", "The CSV has no data rows.");
-  if (rows.length > 200) {
-    throw usageError("invalid_csv", "Import at most 200 people at a time. Split this CSV.");
-  }
-
-  const seen = new Set<string>();
-  return rows.map(({ line, cells }) => {
-    const cell = (name: string) => {
-      const index = at(name);
-      return index === -1 ? "" : (cells[index] ?? "").trim();
-    };
-    const uniqueId = cell("student_id");
-    const firstName = cell("first_name");
-    const lastName = cell("last_name");
-    if (!uniqueId) throw usageError("invalid_csv", `Line ${line}: student_id is empty.`);
-    if (seen.has(uniqueId.toUpperCase())) {
-      throw usageError("invalid_csv", `Line ${line}: ${uniqueId} appears twice in this file.`);
-    }
-    seen.add(uniqueId.toUpperCase());
-    if (!firstName || !lastName) {
-      throw usageError("invalid_csv", `Line ${line}: first_name and last_name are required.`);
-    }
-    const grade = cell("grade_level");
-    const gradeLevel = grade === "" ? undefined : Number(grade);
-    if (gradeLevel !== undefined && (!/^\d+$/.test(grade) || gradeLevel < 9 || gradeLevel > 12)) {
-      throw usageError("invalid_csv", `Line ${line}: grade_level must be 9 through 12.`);
-    }
-    return {
-      uniqueId,
-      firstName,
-      lastName,
-      ...(cell("email") ? { email: cell("email") } : {}),
-      ...(gradeLevel === undefined ? {} : { gradeLevel }),
-      ...(cell("major") ? { major: pathwayInput(cell("major"), `Line ${line}: major`) } : {}),
-      ...(cell("minor") ? { minor: pathwayInput(cell("minor"), `Line ${line}: minor`) } : {}),
-    };
-  });
+  const review = previewStudentImportCsv(text);
+  const badRow = review.rows.find((row) => row.issues.length > 0);
+  const issue = review.issues[0] ?? (badRow && `Line ${badRow.line}: ${badRow.issues[0]}`);
+  if (issue) throw usageError("invalid_csv", issue);
+  return validRosterRows(review);
 }
 
 const importStudents: CommandSpec = {

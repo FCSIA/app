@@ -13,6 +13,8 @@ User management is handled through Convex functions and the Users page under Adm
 - Lists students and staff for admin workflows.
 - Creates and links app users to Better Auth users.
 - Imports and exports student rows by CSV, bulk-updates student grade and pathway fields by CSV, and imports administrator accounts by CSV.
+- Uses one roster reader (`apps/shared/roster/`) on web, phone and the CLI. One bad row
+  holds back the whole file, so a partly imported roster never happens.
 - Activates, deactivates, bulk-deletes, assigns roles, and resets passwords.
 - Lets each user set or clear an optional preferred display name in Profile & Settings on web and native.
 - Stores dashboard widget order and optional desktop column positions for each user.
@@ -60,7 +62,7 @@ so changing panel height does not move the centered layout horizontally.
 - `api.users.admin.importStudents`
 - `api.users.admin.updateStudents`
 - `api.users.admin.importAdministrators`
-- `api.users.admin.exportStudents`
+- `api.users.admin.exportStudentsPage`
 - `api.users.admin.activate`
 - `api.users.admin.deactivate`
 - `api.users.admin.deleteUsers`

@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import { strictPreview } from "./roster-csv";
+import { rosterPreview } from "./roster-csv";
 
-test("one bad row holds back an update or administrator file", () => {
-  const preview = strictPreview({
+test("one bad row holds back the whole file", () => {
+  const preview = rosterPreview({
     headers: ["Student ID", "Grade"],
     issues: [],
     rows: [
@@ -11,5 +11,5 @@ test("one bad row holds back an update or administrator file", () => {
     ],
   });
   expect(preview).toMatchObject({ rows: [{ uniqueId: "S1" }], totalRows: 2, invalidRows: 1 });
-  expect(preview.blockingIssues).toEqual([{ row: 3, message: "Student ID is required." }]);
+  expect(preview.issues).toEqual([{ row: 3, message: "Student ID is required." }]);
 });

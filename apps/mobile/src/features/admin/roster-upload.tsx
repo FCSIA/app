@@ -39,7 +39,7 @@ export function RosterUpload<T>({ intro, columns, parse, noun, verb, doneLabel, 
   const [result, setResult] = useState<UploadResult | null>(null);
   const preview = file?.preview;
   const count = preview?.rows.length ?? 0;
-  const ready = count > 0 && !preview?.blockingIssues.length;
+  const ready = count > 0 && !preview?.issues.length;
   const label = `${count} ${count === 1 ? noun.one : noun.many}`;
 
   async function choose() {
@@ -80,8 +80,7 @@ export function RosterUpload<T>({ intro, columns, parse, noun, verb, doneLabel, 
   }
 
   function askToSend() {
-    const left = preview?.invalidRows ? ` ${preview.invalidRows} ${preview.invalidRows === 1 ? "row has a problem and is" : "rows have problems and are"} left out.` : "";
-    Alert.alert(`${verb} ${label}?`, `${confirm}${left}`, [
+    Alert.alert(`${verb} ${label}?`, confirm, [
       { text: "Cancel", style: "cancel" },
       { text: verb, onPress: () => void send() },
     ]);
@@ -104,6 +103,7 @@ export function RosterUpload<T>({ intro, columns, parse, noun, verb, doneLabel, 
             {preview.totalRows} {preview.totalRows === 1 ? "row" : "rows"} · {count} ready{preview.invalidRows ? ` · ${preview.invalidRows} with problems` : ""}
           </Txt>
           <IssueList issues={preview.issues} />
+          {preview.issues.length ? <Txt variant="caption" tone="muted">Nothing is sent until every row is right. Fix the file, then choose it again.</Txt> : null}
         </View>
       ) : null}
 

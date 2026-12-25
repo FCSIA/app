@@ -1,6 +1,6 @@
 import type { FunctionArgs } from 'convex/server';
-import type { api } from '~/apps/convex/src/_generated/api';
-import { normalizeCsvHeader } from '~/apps/shared/csv';
+import type { api } from '../../convex/src/_generated/api';
+import { normalizeCsvHeader } from '../csv';
 import {
   reviewRosterCsv,
   rosterCell,
@@ -13,21 +13,39 @@ export type StudentImportRow = FunctionArgs<
 type StudentBulkUpdateRow = FunctionArgs<
   typeof api.users.admin.updateStudents
 >['rows'][number];
-const idAliases = ['student id', 'unique id', 'id'];
-const gradeAliases = ['grade level', 'grade'];
-const majorAliases = ['major pathway', 'pathway', 'major'];
-const minorAliases = ['minor pathway', 'minor'];
+const idAliases = [
+  'student id',
+  'unique id',
+  'student number',
+  'student no',
+  'unique identifier',
+  'student identifier',
+  'id',
+];
+const firstNameAliases = ['first name', 'first', 'given name', 'forename'];
+const lastNameAliases = ['last name', 'last', 'surname', 'family name'];
+const emailAliases = ['email', 'student email', 'email address'];
+const gradeAliases = ['grade level', 'grade', 'student grade'];
+const majorAliases = ['major pathway', 'pathway', 'major', 'primary pathway'];
+const minorAliases = [
+  'minor pathway',
+  'minor',
+  'minor pathway optional',
+  'secondary pathway',
+];
 
 function pathway(value: string | undefined, column: string, issues: string[]) {
   if (!value) return undefined;
   const map: Record<string, StudentImportRow['major']> = {
     it: 'INFORMATION_TECHNOLOGY',
+    informationtech: 'INFORMATION_TECHNOLOGY',
     informationtechnology: 'INFORMATION_TECHNOLOGY',
+    health: 'HEALTH_SCIENCE',
     healthscience: 'HEALTH_SCIENCE',
+    healthsciences: 'HEALTH_SCIENCE',
+    engineer: 'ENGINEERING',
     engineering: 'ENGINEERING',
     stem: 'ENGINEERING',
-    business: 'INFORMATION_TECHNOLOGY',
-    arts: 'HEALTH_SCIENCE',
   };
   const parsed = map[normalizeCsvHeader(value)];
   if (!parsed)
@@ -61,14 +79,17 @@ export function previewStudentImportCsv(text: string) {
     text,
     [
       { label: 'student_id', aliases: idAliases },
-      { label: 'first_name', aliases: ['first name', 'first'] },
-      { label: 'last_name', aliases: ['last name', 'last'] },
+      { label: 'first_name', aliases: firstNameAliases },
+      { label: 'last_name', aliases: lastNameAliases },
     ],
     (raw, issues) => {
-      const firstName = rosterCell(raw, 'first name', 'first') ?? '';
-      const lastName = rosterCell(raw, 'last name', 'last') ?? '';
+      const firstName = rosterCell(raw, ...firstNameAliases) ?? '';
+      const lastName = rosterCell(raw, ...lastNameAliases) ?? '';
       if (!firstName) issues.push('First name is required.');
       if (!lastName) issues.push('Last name is required.');
+      const email = rosterCell(raw, ...emailAliases);
+      if (email && !/^[^\s@]+@[^\s@]+$/.test(email))
+        issues.push(`Email “${email}” is not valid.`);
       const major = pathway(
         rosterCell(raw, ...majorAliases),
         'Major pathway',
@@ -85,7 +106,7 @@ export function previewStudentImportCsv(text: string) {
         uniqueId: studentId(raw, issues),
         firstName,
         lastName,
-        email: rosterCell(raw, 'email', 'student email'),
+        email,
         gradeLevel: grade(rosterCell(raw, ...gradeAliases), issues),
         major,
         minor,

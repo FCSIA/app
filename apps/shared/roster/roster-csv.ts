@@ -1,4 +1,4 @@
-import { normalizeCsvHeader, readCsv } from '~/apps/shared/csv';
+import { normalizeCsvHeader, readCsv } from '../csv';
 
 /** Local CSV review. No row is sent to the server until the whole preview is valid. */
 export type RosterCsvPreview<T> = {

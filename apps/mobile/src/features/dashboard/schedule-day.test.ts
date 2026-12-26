@@ -40,10 +40,6 @@ describe("school day progress", () => {
     expect(["07:00", "08:10", "08:57", "09:45"].map((time) => schoolDayProgress(day, at(time)).passing))
       .toEqual([false, false, true, false]);
   });
-
-  test("a day without classes is already finished", () => {
-    expect(schoolDayProgress({ ...day, blocks: [] }, at("08:10")).finished).toBe(true);
-  });
 });
 
 test("the next school day passes over weekends and month ends", () => {

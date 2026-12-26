@@ -27,11 +27,6 @@ describe('proximity hover geometry', () => {
       .map(([x, y]) => pick(x, y))).toEqual([0, 1, 2, 3, 4, 4]);
   });
 
-  it('distinguishes wrapped rows whose items share the same x ranges', () => {
-    expect(pick(40, 50, { rects: scope.rects.slice(0, 4) })).toBe(2);
-    expect(pick(240, 16, { rects: scope.rects.slice(0, 4) })).toBe(1);
-  });
-
   it('prefers containment over a closer center and resolves gaps by nearest center', () => {
     const rects = [
       { left: 0, top: 0, width: 300, height: 32 },

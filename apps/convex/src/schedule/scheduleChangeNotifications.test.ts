@@ -18,6 +18,12 @@ const publicSchedule: MaterialScheduleSnapshot = {
       courseId,
       className: "Geometry",
     },
+    {
+      weekday: "MONDAY",
+      periodNumber: 2,
+      courseId: null,
+      className: "Robotics Lab",
+    },
   ],
 };
 
@@ -33,7 +39,7 @@ describe("friend schedule change notifications", () => {
     expect(
       scheduleMateriallyChanged(publicSchedule, {
         ...publicSchedule,
-        entries: [{ ...publicSchedule.entries[0], className: "Algebra" }],
+        entries: [{ ...publicSchedule.entries[0], className: "Algebra" }, publicSchedule.entries[1]],
       }),
     ).toBe(true);
     expect(

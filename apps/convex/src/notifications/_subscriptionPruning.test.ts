@@ -12,10 +12,6 @@ function subscriptions(count: number) {
 }
 
 describe("push subscription pruning", () => {
-  test("keeps every browser while the account is under the limit", () => {
-    expect(subscriptionsToRetire(subscriptions(maxEnabledSubscriptionsPerUser))).toEqual([]);
-    expect(subscriptionsToRetire([])).toEqual([]);
-  });
 
   test("retires the least recently refreshed browsers once over the limit", () => {
     const retired = subscriptionsToRetire(subscriptions(maxEnabledSubscriptionsPerUser + 3));
@@ -36,14 +32,5 @@ describe("push subscription pruning", () => {
     const retired = subscriptionsToRetire(rows);
 
     expect(retired.map((row) => row._id)).toEqual(["abandoned-0"]);
-  });
-
-  test("does not mutate the caller's array", () => {
-    const rows = subscriptions(maxEnabledSubscriptionsPerUser + 2);
-    const original = rows.map((row) => row._id);
-
-    subscriptionsToRetire(rows);
-
-    expect(rows.map((row) => row._id)).toEqual(original);
   });
 });

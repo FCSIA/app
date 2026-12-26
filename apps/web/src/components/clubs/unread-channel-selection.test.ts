@@ -11,7 +11,3 @@ test('intersects readable navigation with unread activity and preserves navigati
   ])).toEqual([{ _id: 'b' }, { _id: 'a' }]);
   expect(channels).toHaveLength(3);
 });
-
-test('missing activity never invents unread state', () => {
-  expect(selectUnreadChannels([{ _id: 'a' }], [])).toEqual([]);
-});

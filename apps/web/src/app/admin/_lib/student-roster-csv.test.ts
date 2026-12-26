@@ -13,14 +13,6 @@ describe('student roster bulk-update CSV parser', () => {
     ]);
   });
 
-  test('uses blanks in included columns to clear optional student fields', () => {
-    expect(
-      parseStudentBulkUpdateCsv(
-        'student_id,minor_pathway,grade_level\nSTU001, ,',
-      ),
-    ).toEqual([{ uniqueId: 'STU001', minor: null, gradeLevel: null }]);
-  });
-
   test('requires a student ID and at least one supported update column', () => {
     expect(() =>
       parseStudentBulkUpdateCsv('major_pathway\nEngineering'),

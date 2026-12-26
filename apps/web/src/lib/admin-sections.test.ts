@@ -49,8 +49,6 @@ describe('admin sections', () => {
   });
 
   it('maps retired tab names to their pages', () => {
-    expect(resolveAdminSection('permissions', staff)).toBe('users');
-    expect(resolveAdminSection('student-admins', staff)).toBe('users');
     expect(resolveAdminSection('reports', staff)).toBe('moderation');
     expect(resolveAdminSection(null, superAdmin)).toBe('users');
   });

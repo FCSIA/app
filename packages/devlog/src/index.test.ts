@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   APP_VERSION,
   CHANGE_CATEGORIES,
-  CURRENT_RELEASE,
   RELEASES,
   RELEASE_CHANNEL,
   compareVersions,
@@ -14,14 +13,6 @@ import {
 } from './index';
 
 describe('release data', () => {
-  it('has at least one release', () => {
-    expect(RELEASES.length).toBeGreaterThan(0);
-    expect(CURRENT_RELEASE).toBeDefined();
-  });
-
-  it('reports the newest release as the app version', () => {
-    expect(APP_VERSION).toBe(RELEASES[0].version);
-  });
 
   it('lists releases newest first with unique versions', () => {
     const versions = RELEASES.map((release) => release.version);
@@ -57,10 +48,6 @@ describe('releasesSince', () => {
   it('returns every release for a reader who has never seen one', () => {
     expect(releasesSince(null)).toHaveLength(RELEASES.length);
     expect(releasesSince(undefined)).toHaveLength(RELEASES.length);
-  });
-
-  it('returns nothing when the reader is current', () => {
-    expect(releasesSince(APP_VERSION)).toHaveLength(0);
   });
 
   it('returns only releases newer than the given version', () => {

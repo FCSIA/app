@@ -25,6 +25,8 @@ describe('native media viewports', () => {
     viewport.check(); vi.runAllTimers();
     expect(visible).toHaveBeenLastCalledWith(false);
     stop(); viewport.dispose();
+    expect(rectanglesIntersect({ x: 0, y: 0, width: 10, height: 10 }, { x: 10, y: 0, width: 10, height: 10 })).toBe(false);
+    expect(rectanglesIntersect({ x: 0, y: 0, width: 10, height: 10 }, { x: 0, y: 0, width: 0, height: 10 })).toBe(false);
   });
 
   test('does not treat a sheet below the screen as visible', () => {
@@ -76,10 +78,5 @@ describe('native media viewports', () => {
     finish(0, 0, 100, 100);
     expect(visible).not.toHaveBeenCalled();
     viewport.dispose();
-  });
-
-  test('rejects zero-sized and edge-touching rectangles', () => {
-    expect(rectanglesIntersect({ x: 0, y: 0, width: 10, height: 10 }, { x: 10, y: 0, width: 10, height: 10 })).toBe(false);
-    expect(rectanglesIntersect({ x: 0, y: 0, width: 10, height: 10 }, { x: 0, y: 0, width: 0, height: 10 })).toBe(false);
   });
 });

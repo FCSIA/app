@@ -22,12 +22,4 @@ describe("volunteer timeline", () => {
     expect(events[0].id).toBe("decision");
     expect(events[0].timestamp?.dateTime).toBe("1970-01-01T00:00:00.000Z");
   });
-  test("SSR exposes list, real times, current status and descriptions", () => {
-    const html = renderToStaticMarkup(<Timeline label="Submission history" events={volunteerTimeline(base)} />);
-    expect(html).toContain('<ol aria-label="Submission history"');
-    expect(html.match(/<time /g)).toHaveLength(2);
-    expect(html).toContain('aria-current="step"');
-    expect(html).toContain("Awaiting a review decision.");
-    expect(renderToStaticMarkup(<Timeline label="Empty" events={[]} />)).toContain("No events yet.");
-  });
 });

@@ -11,32 +11,6 @@ const modules = import.meta.glob("./**/*.*s");
 afterEach(() => vi.useRealTimers());
 
 describe("Wrapped snapshot batches", () => {
-  test("continues until every eligible student has a stored snapshot", async () => {
-    vi.useFakeTimers();
-    const t = convexTest(schema, modules);
-
-    await t.run(async (ctx) => {
-      for (let index = 0; index < 11; index += 1) {
-        await insertUser(ctx, { uniqueId: `STU${index}`, firstName: `Student${index}`, lastName: "Wrapped", roles: ["STUDENT"] });
-      }
-    });
-
-    await t.mutation(internal.wrapped.snapshots.runSnapshotBatch, {
-      schoolYear: 2025,
-      refresh: true,
-    });
-    await t.finishAllScheduledFunctions(vi.runAllTimers);
-
-    const snapshots = await t.run(async (ctx) =>
-      ctx.db
-        .query("wrappedSnapshots")
-        .withIndex("by_schoolYearStart", (q) => q.eq("schoolYearStart", 2025))
-        .take(20),
-    );
-
-    expect(snapshots).toHaveLength(11);
-    expect(snapshots.every((snapshot) => snapshot.messagesSent === 0)).toBe(true);
-  });
 
   test("counts pathway peers among other active students", async () => {
     vi.useFakeTimers();

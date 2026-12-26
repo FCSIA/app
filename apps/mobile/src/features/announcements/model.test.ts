@@ -81,7 +81,7 @@ describe("announcementAudience", () => {
 describe("announcementSections", () => {
   const post = (id: string, createdAt: number, flags = {}) => ({ id, createdAt, ...flags });
 
-  it("lists a pinned post once, above important and latest posts", () => {
+  it("lists a pinned post once, above important and latest posts, without empty sections", () => {
     const sections = announcementSections([
       post("old", 1),
       post("new", 4),
@@ -93,9 +93,6 @@ describe("announcementSections", () => {
       ["Important", ["important"]],
       ["Latest", ["new", "old"]],
     ]);
-  });
-
-  it("leaves out empty sections", () => {
     expect(announcementSections([post("only", 1)]).map((section) => section.title)).toEqual(["Latest"]);
   });
 });

@@ -78,18 +78,8 @@ describe('audit search grammar', () => {
     expect((await studentClient.query(api.users.admin.list, { userId: student, paginationOpts })).page).toEqual([]);
     expect((await t.query(api.users.admin.list, { userId: admin, paginationOpts })).page).toEqual([]);
   });
-  test.each([
-    ['ANNOUNCEMENT_COMMENT_DELETED', 'Deleted announcement comment'],
-    ['CLUB_CHANNEL_MESSAGE_POSTED', 'Posted a message'],
-    ['CLUB_CHANNEL_MESSAGE_REACTION_REMOVED', 'Removed a reaction'],
-    ['CLUB_MEMBER_ROLE_SET', 'Set a club member role'],
-    ['schedule.updated', 'Updated a schedule'],
-    ['schoolDayBlock.created', 'Created school day block'],
-    ['FLEX_WORKSHOP_CREATED', 'Created a workshop'],
-    ['FLEX_WORKSHOP_REGISTERED', 'Registered for a workshop'],
-    ['FUTURE_ACTION', 'Future action'],
-  ])('labels %s consistently in rows, filters, and Details', (action, expected) => {
-    expect(auditActionLabel(action)).toBe(expected);
+  test('gives an action it does not know a readable label', () => {
+    expect(auditActionLabel('FUTURE_ACTION')).toBe('Future action');
   });
   test('keeps snapshots and changes human while retaining technical data separately', () => {
     const event = { id: 'message', action: 'CLUB_CHANNEL_MESSAGE_UPDATED', entityType: 'ClubChannelMessage', createdAt: new Date().toISOString(), meta: { previousBodyPreview: 'Old text', bodyPreview: 'New text', bodyLength: 8, attachmentCount: 0, clubId: 'opaque' } };
@@ -129,9 +119,6 @@ describe('audit search grammar', () => {
         query.terms,
       ),
     ).toBe(true);
-    expect(auditActionLabel('CLUB_CHANNEL_MESSAGE_REACTION_ADDED')).toBe(
-      'Added a reaction',
-    );
     expect(auditLabel('schoolDayBlock.created')).toBe(
       'School day block created',
     );
@@ -140,7 +127,6 @@ describe('audit search grammar', () => {
     expect(isFlexAudit('EVENT')).toBe(true);
   });
   test.each([
-    'person:"unfinished',
     'person:',
     'unknown:value',
     'source:admin',

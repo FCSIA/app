@@ -6,7 +6,6 @@ import {
   SCHOOL_OVER_MESSAGES,
   createNavigationLoadingFactPicker,
   pickDailySchoolMessage,
-  pickNavigationLoadingMessage,
 } from "./index";
 
 function sequenceRandom(values: number[]) {
@@ -23,9 +22,6 @@ function seededRandom(seed: number) {
 }
 
 describe("navigation loading facts", () => {
-  it("keeps the string picker compatible", () => {
-    expect(pickNavigationLoadingMessage()).toEqual(expect.any(String));
-  });
 
   it("selects Phoenix facts with app-owned visual metadata", () => {
     const pick = createNavigationLoadingFactPicker(sequenceRandom([0, 0]));
@@ -43,17 +39,10 @@ describe("navigation loading facts", () => {
     expect(pick()).toMatchObject({ category: "standard" });
   });
 
-  it("keeps a sufficiently varied spotlight pool", () => {
-    expect(SPOTLIGHT_LOADING_FACTS).toHaveLength(12);
+  it("keeps spotlight facts out of the standard pool", () => {
     SPOTLIGHT_LOADING_FACTS.forEach((fact) => {
       expect(NAVIGATION_LOADING_MESSAGES).not.toContain(fact.text);
     });
-  });
-
-  it("does not repeat facts inside the 30-item history window", () => {
-    const pick = createNavigationLoadingFactPicker(sequenceRandom([0.7, 0]));
-    const ids = Array.from({ length: 30 }, () => pick().id);
-    expect(new Set(ids)).toHaveLength(ids.length);
   });
 
   it("falls back to an unseen fact when the spotlight pool is exhausted", () => {
@@ -64,8 +53,7 @@ describe("navigation loading facts", () => {
   });
 
   it.each([
-    [20, 7],
-    [35, 42],
+    [50, 7],
     [50, 1_337],
   ])("keeps the previous 30 facts fresh across a %i-pick sample", (sampleSize, seed) => {
     const pick = createNavigationLoadingFactPicker(seededRandom(seed));

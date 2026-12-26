@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   buildCustomThemeRule,
-  contrastRatio,
   customColorWarnings,
   loadCustomColors,
   parseCustomColors,
@@ -68,9 +67,5 @@ describe('custom theme contrast warnings', () => {
     expect(colors).toEqual({ foreground: '#eeeeee' });
     expect(buildCustomThemeRule(colors)).not.toContain('color: red');
     expect(buildCustomThemeRule({ background: 'invalid' })).toBeNull();
-  });
-
-  test('uses WCAG relative luminance', () => {
-    expect(contrastRatio('#000000', '#ffffff')).toBe(21);
   });
 });

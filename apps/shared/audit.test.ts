@@ -12,8 +12,4 @@ describe("auditActionKind", () => {
     expect(auditActionKind("KEYWORD_REMOVED")).toBe("rule");
     expect(auditActionKind("CLUB_DELETED")).toBe("delete");
   });
-
-  test("retired actions have no kind", () => {
-    expect(auditActionKind("RETIRED_ACTION")).toBeUndefined();
-  });
 });

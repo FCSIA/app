@@ -29,15 +29,6 @@ describe("portable club message bodies", () => {
     });
   });
 
-  test("projects portable mention links to their visible token", () => {
-    expect(markdownToPlainText("Ask [@sreyas](user://sreyas) about it")).toBe(
-      "Ask @sreyas about it",
-    );
-    expect(
-      portableMentionTokens("Hello Sreyas", "Hello [Sreyas](user://sreyas) and @leaders"),
-    ).toEqual(["sreyas", "leaders"]);
-  });
-
   test("resolves a named mention only through its stable link target", () => {
     const markdown =
       "Ask [@Alex Johnson](user://STU001) and [@Alex Johnson](user://STU002)";
@@ -49,6 +40,12 @@ describe("portable club message bodies", () => {
       "STU001",
       "STU002",
     ]);
+    expect(markdownToPlainText("Ask [@sreyas](user://sreyas) about it")).toBe(
+      "Ask @sreyas about it",
+    );
+    expect(
+      portableMentionTokens("Hello Sreyas", "Hello [Sreyas](user://sreyas) and @leaders"),
+    ).toEqual(["sreyas", "leaders"]);
   });
 
   test("detects inline images so uploads stay inside the attachment boundary", () => {

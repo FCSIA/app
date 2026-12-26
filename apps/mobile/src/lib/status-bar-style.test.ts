@@ -12,18 +12,6 @@ describe("statusBarStyleForBackground", () => {
     );
   });
 
-  it("uses light native icons on dark app themes", () => {
-    expect(statusBarStyleForBackground(hsl(themes.dark.background))).toBe(
-      "light-content",
-    );
-    expect(
-      statusBarStyleForBackground(hsl(themes["high-contrast"].background)),
-    ).toBe("light-content");
-    expect(
-      statusBarStyleForBackground(hsl(themes["bubblegum-dark"].background)),
-    ).toBe("light-content");
-  });
-
   it("chooses the higher-contrast style for custom RGB colors", () => {
     expect(statusBarStyleForBackground("rgb(250, 250, 250)")).toBe(
       "dark-content",

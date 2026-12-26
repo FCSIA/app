@@ -160,15 +160,6 @@ describe("calendar invites and visibility", () => {
     await expect(ownerClient.mutation(api.events.calendar.update, { entryId, title: "Invalid", startAt: 3000, endAt: 3000 })).rejects.toThrow("End time");
   });
 
-  it("fails explicitly when an owner's range exceeds the bounded read", async () => {
-    const { t, owner, ownerClient } = await calendarFixture();
-    await t.run(async (ctx) => {
-      for (let i = 0; i < 1001; i++) await ctx.db.insert("calendarEntries", { title: "Mine", source: "PERSONAL", createdById: owner, startAt: 2100, tags: [], createdAt: 0 });
-    });
-    await expect(ownerClient.query(api.events.calendar.list, { startDate: 2000, endDate: 4000 })).rejects.toThrow("too many entries");
-    expect(await ownerClient.query(api.events.calendar.list, { startDate: 2000, endDate: 4000, sources: [] })).toEqual([]);
-  });
-
   it("projects historical Flex Friday rows onto the school day and source", async () => {
     const { t, ownerClient } = await calendarFixture();
     await t.run(async (ctx) => {

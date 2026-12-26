@@ -125,6 +125,8 @@ describe("indexed calendar overlap", () => {
     const range = { startDate: 0, endDate: 10, sources: ["SCHOOL"] };
     await expect(viewer.query(api.events.calendar.list, range)).resolves.toEqual([]);
     await expect(viewer.query(api.events.calendar.list, { ...range, endDate: 12000 })).rejects.toThrow(/too many entries/);
+    // No sources selected reads nothing, however dense the range is.
+    await expect(viewer.query(api.events.calendar.list, { ...range, endDate: 12000, sources: [] })).resolves.toEqual([]);
   });
 
   it("filters dated and legacy invites by the reminder and updates accepted ranges on a move", async () => {

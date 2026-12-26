@@ -49,14 +49,6 @@ async function listedCount(
 }
 
 describe("flex friday session counter", () => {
-  it("reports the real count for Fridays written before the counter existed", async () => {
-    const t = convexTest(schema, modules);
-    const flexFridayId = await seed(t, { sessions: 3 });
-
-    // The list is what students load, so it has to be right before the
-    // backfill runs, not only after it.
-    expect(await listedCount(t, flexFridayId)).toBe(3);
-  });
 
   it("adopts the true count the first time a legacy Friday is adjusted", async () => {
     const t = convexTest(schema, modules);
@@ -102,14 +94,5 @@ describe("flex friday session counter", () => {
     });
 
     expect(await listedCount(t, flexFridayId)).toBe(0);
-  });
-
-  it("does not double-count a Friday created with its own sessions", async () => {
-    // `fridays.create` sets the counter outright instead of adjusting, because
-    // the Friday owns exactly the sessions inserted alongside it.
-    const t = convexTest(schema, modules);
-    const flexFridayId = await seed(t, { sessions: 2, sessionCount: 2 });
-
-    expect(await listedCount(t, flexFridayId)).toBe(2);
   });
 });

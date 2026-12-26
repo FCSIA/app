@@ -12,12 +12,8 @@ describe('findCurrentAndNext', () => {
     expect(findCurrentAndNext(blocks, 8 * 60 + 10)).toEqual({ current: blocks[0], next: blocks[1] });
   });
 
-  it('has no current block between classes', () => {
-    expect(findCurrentAndNext(blocks, 8 * 60 + 47)).toEqual({ current: null, next: blocks[1] });
-  });
-
-  it('treats the end minute as outside the block', () => {
-    expect(findCurrentAndNext(blocks, 9 * 60 + 35).current).toBeNull();
+  it('is between classes from the end minute, with the next block still to come', () => {
+    expect(findCurrentAndNext(blocks, 9 * 60 + 35)).toEqual({ current: null, next: blocks[2] });
   });
 
   it('has nothing next after the last block', () => {

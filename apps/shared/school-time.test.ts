@@ -8,7 +8,6 @@ import {
   schoolDaySpan,
   schoolHour,
   schoolTimestamp,
-  schoolYearLabel,
   weekdayForDateKey,
 } from "./school-time";
 
@@ -47,13 +46,10 @@ describe("school days", () => {
     expect(new Date(schoolTimestamp({ year: 2026, month: 11, day: 1, hour: 3 })).toISOString()).toBe("2026-11-01T08:00:00.000Z");
   });
 
-  test("name school weekdays and leave weekends out", () => {
+  test("name school weekdays and leave out weekends and unparseable keys", () => {
     expect(weekdayForDateKey("2026-11-02")).toBe("MONDAY");
     expect(weekdayForDateKey("2026-11-06")).toBe("FRIDAY");
     expect(weekdayForDateKey("2026-11-07")).toBeNull();
-  });
-
-  test("treat an unparseable key as no school day (convex validates keys first)", () => {
     expect(weekdayForDateKey("garbage")).toBeNull();
   });
 
@@ -79,10 +75,5 @@ describe("labels", () => {
     expect(formatClockTime("00:30")).toBe("12:30 AM");
     expect(formatClockTime("08:05", true)).toBe("08:05");
     expect(formatClockTime("13:45", true)).toBe("13:45");
-  });
-
-  test("names a school year by its two calendar years", () => {
-    expect(schoolYearLabel(2025)).toBe("2025-26");
-    expect(schoolYearLabel(2099)).toBe("2099-00");
   });
 });

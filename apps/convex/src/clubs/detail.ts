@@ -455,7 +455,6 @@ export const getWorkspaceNavigation = query({
             includeAncestorLeaders: channel.includeAncestorLeaders,
             postingPolicy: channel.postingPolicy,
             name: channel.name,
-            description: channel.description,
             visibility: channel.visibility,
             createdById: channel.createdById,
             createdAt: channel.createdAt,

@@ -1,6 +1,13 @@
 'use client';
 
-import { createContext, useContext } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import dynamic from 'next/dynamic';
 import { FileText } from 'lucide-react';
 import type { ViewerImage } from '@/components/media/image-viewer';
@@ -60,12 +67,125 @@ export const ImageViewerContext = createContext<(request: ImageViewerRequest) =>
   () => {},
 );
 
-function toViewerImage(attachment: ClubChannelMessageAttachment): ViewerImage {
+export function attachmentToViewerImage(
+  attachment: ClubChannelMessageAttachment,
+): ViewerImage {
   return {
+    id: attachment._id,
     src: attachment.fileUrl,
     fileName: attachment.fileName,
     mimeType: attachment.mimeType,
+    size: attachment.size,
   };
+}
+
+type ImageDimensions = { width: number; height: number };
+
+const FALLBACK_IMAGE_DIMENSIONS: ImageDimensions = { width: 4, height: 3 };
+
+function imageDimensions(
+  width: number | undefined,
+  height: number | undefined,
+): ImageDimensions | null {
+  if (
+    width === undefined ||
+    height === undefined ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return null;
+  }
+  return { width, height };
+}
+
+function MessageImage({
+  attachment,
+  fillAvailableWidth = false,
+  onOpenImage,
+}: {
+  attachment: ClubChannelMessageAttachment;
+  fillAvailableWidth?: boolean;
+  onOpenImage?: () => void;
+}) {
+  const href = attachment.fileUrl;
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [naturalDimensions, setNaturalDimensions] = useState<
+    (ImageDimensions & { src: string }) | null
+  >(null);
+  const recordLoadedImage = useCallback(
+    (image: HTMLImageElement) => {
+      setLoadedSrc(href);
+      if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+        setNaturalDimensions({
+          src: href,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+        });
+      }
+    },
+    [href],
+  );
+  useEffect(() => {
+    const image = imageRef.current;
+    if (image?.complete && image.naturalWidth > 0) recordLoadedImage(image);
+  }, [recordLoadedImage]);
+
+  const loaded = loadedSrc === href;
+  const knownDimensions =
+    imageDimensions(attachment.width, attachment.height) ??
+    (naturalDimensions?.src === href
+      ? imageDimensions(naturalDimensions.width, naturalDimensions.height)
+      : null);
+  const dimensions = knownDimensions ?? FALLBACK_IMAGE_DIMENSIONS;
+  const className = cn(
+    'block max-w-full rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+    fillAvailableWidth ? 'w-full' : 'w-fit',
+  );
+  const image = (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      ref={imageRef}
+      src={href}
+      alt={attachment.fileName}
+      width={dimensions.width}
+      height={dimensions.height}
+      onLoad={(event) => recordLoadedImage(event.currentTarget)}
+      style={{ aspectRatio: `${dimensions.width} / ${dimensions.height}` }}
+      className={cn(
+        'block h-auto max-h-[min(60vh,32rem)] max-w-full rounded-xl object-contain',
+        fillAvailableWidth ? 'w-full' : !knownDimensions && 'w-80',
+        !loaded && 'bg-muted',
+      )}
+    />
+  );
+
+  if (!onOpenImage) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Open ${attachment.fileName} in a new tab`}
+        className={className}
+      >
+        {image}
+      </a>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label={`View ${attachment.fileName}`}
+      onClick={onOpenImage}
+      className={className}
+    >
+      {image}
+    </button>
+  );
 }
 
 function MessageAttachmentCard({
@@ -78,62 +198,41 @@ function MessageAttachmentCard({
   onOpenImage?: () => void;
 }) {
   const href = attachment.fileUrl;
-  const isImage = isWebPreviewableImage(attachment.mimeType, attachment.fileName);
 
   if (isGifAttachment(attachment)) {
     return <AnimatedGif key={href} src={href} name={attachment.fileName} />;
   }
 
+  if (isWebPreviewableImage(attachment.mimeType, attachment.fileName)) {
+    return (
+      <MessageImage
+        attachment={attachment}
+        fillAvailableWidth={fillAvailableWidth}
+        onOpenImage={onOpenImage}
+      />
+    );
+  }
+
   return (
     <Attachment
       size="sm"
-      orientation={isImage ? 'vertical' : 'horizontal'}
-      className={cn(
-        isImage
-          ? fillAvailableWidth
-            ? 'w-full! max-w-full has-data-[slot=attachment-content]:w-full'
-            : 'w-fit! max-w-[85vw] sm:max-w-[min(100%,42rem)] has-data-[slot=attachment-content]:w-full'
-          : fillAvailableWidth
-            ? 'w-full max-w-full'
-            : 'max-w-72',
-      )}
+      className={fillAvailableWidth ? 'w-full max-w-full' : 'max-w-72'}
     >
-      {isImage ? (
-        <div className="max-h-[min(60vh,32rem)] max-w-full overflow-hidden rounded-t-lg bg-muted">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={href}
-            alt={attachment.fileName}
-            className={cn(
-              'block h-auto max-h-[min(60vh,32rem)] max-w-full object-contain',
-              fillAvailableWidth ? 'w-full' : 'w-auto',
-            )}
-          />
-        </div>
-      ) : (
-        <AttachmentMedia>
-          <FileText />
-        </AttachmentMedia>
-      )}
+      <AttachmentMedia>
+        <FileText />
+      </AttachmentMedia>
       <AttachmentContent>
         <AttachmentTitle>{attachment.fileName}</AttachmentTitle>
         <AttachmentDescription>
           {getAttachmentDescription(attachment)}
         </AttachmentDescription>
       </AttachmentContent>
-      {isImage && onOpenImage ? (
-        <AttachmentTrigger
-          aria-label={`View ${attachment.fileName}`}
-          onClick={onOpenImage}
-        />
-      ) : (
-        <AttachmentTrigger
-          asChild
-          aria-label={`Open ${attachment.fileName} in a new tab`}
-        >
-          <a href={href} target="_blank" rel="noreferrer" />
-        </AttachmentTrigger>
-      )}
+      <AttachmentTrigger
+        asChild
+        aria-label={`Open ${attachment.fileName} in a new tab`}
+      >
+        <a href={href} target="_blank" rel="noreferrer" />
+      </AttachmentTrigger>
     </Attachment>
   );
 }
@@ -154,17 +253,31 @@ export function MessageAttachments({
     isWebPreviewableImage(attachment.mimeType, attachment.fileName)
       ? () =>
           openImageViewer({
-            images: images.map(toViewerImage),
+            images: images.map(attachmentToViewerImage),
             index: images.findIndex((image) => image._id === attachment._id),
           })
       : undefined;
 
   if (attachments.length === 1) {
+    const attachment = attachments[0];
+    if (
+      isWebPreviewableImage(attachment.mimeType, attachment.fileName) &&
+      !isGifAttachment(attachment)
+    ) {
+      return (
+        <div className="mt-2 max-w-full">
+          <MessageAttachmentCard
+            attachment={attachment}
+            onOpenImage={openImage(attachment)}
+          />
+        </div>
+      );
+    }
     return (
       <AttachmentGroup className="mt-2 max-w-full gap-2 py-0">
         <MessageAttachmentCard
-          attachment={attachments[0]}
-          onOpenImage={openImage(attachments[0])}
+          attachment={attachment}
+          onOpenImage={openImage(attachment)}
         />
       </AttachmentGroup>
     );

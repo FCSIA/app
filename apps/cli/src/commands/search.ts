@@ -38,7 +38,6 @@ const search: CommandSpec = {
       kind: "channel" as const,
       name: sanitizeRemoteText(channel.name),
       where: sanitizeRemoteText(channel.club.name),
-      description: channel.description ? sanitizeRemoteText(channel.description) : null,
       visibility: channel.visibility,
     }));
 

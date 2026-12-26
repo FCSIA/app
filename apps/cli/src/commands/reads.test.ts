@@ -128,6 +128,7 @@ describe("search", () => {
     expect(channels.channels).toEqual([
       expect.objectContaining({ id: "chan1", name: "builds", where: "Robotics Club" }),
     ]);
+    expect(channels.channels[0]).not.toHaveProperty("description");
 
     const none = await invoke(["search", "zzz"]);
     expect(none.stderr).toBe('Nothing matches "zzz".\n');

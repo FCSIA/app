@@ -7,6 +7,11 @@ import { MENTION_URL_PROTOCOL, mentionHref } from '~/apps/shared/chat/protocol';
 
 export type ClubChannelMessageRichBody = Value;
 
+/** Slash commands start only in a genuinely empty, enabled composer. */
+export function canTriggerChannelCommand(enabled: boolean, text: string) {
+  return enabled && text.length === 0;
+}
+
 export type RichTextLeaf = {
   text: string;
   bold?: boolean;
@@ -71,6 +76,10 @@ function serializeNodePlainText(node: RichTextNode): string {
 
   if (node.type === 'mention' && typeof node.value === 'string') {
     return `@${node.value}`;
+  }
+
+  if (node.type === 'whiteboard_link' && typeof node.value === 'string' && typeof node.url === 'string') {
+    return `${node.value} (${node.url})`;
   }
 
   return joinInline(node.children ?? [], serializeNodePlainText);
@@ -156,6 +165,11 @@ function serializeNodeMarkdown(node: RichTextNode): string {
     return `[@${node.value}](${mentionHref(token)})`;
   }
 
+  if (node.type === 'whiteboard_link' && typeof node.value === 'string' && typeof node.url === 'string') {
+    const url = allowedMessageHref(node.url);
+    return url ? `[${escapeMarkdownText(node.value)}](${url})` : escapeMarkdownText(node.value);
+  }
+
   const content = joinInline(node.children ?? [], serializeNodeMarkdown);
   if (node.type === 'blockquote') {
     return content
@@ -199,5 +213,17 @@ export function allowedMessageHref(href?: string) {
     return ['http:', 'https:', MENTION_URL_PROTOCOL].includes(url.protocol) ? href : null;
   } catch {
     return null;
+  }
+}
+
+export function isWhiteboardHref(href: string, currentOrigin = '') {
+  try {
+    const url = new URL(href);
+    return !url.username && !url.password &&
+      (url.origin === 'https://app.fcsia.com' || (!!currentOrigin && url.origin === currentOrigin)) &&
+      /^\/clubs\/[^/]+\/channels\/[^/]+$/.test(url.pathname) &&
+      url.searchParams.get('view') === 'whiteboard' && !!url.searchParams.get('board');
+  } catch {
+    return false;
   }
 }

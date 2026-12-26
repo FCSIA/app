@@ -252,8 +252,8 @@ export function fakeBackend(options: FakeBackendOptions = {}) {
     },
   ];
   const channels = [
-    { _id: "chan1", clubId: "club1", name: "builds", description: "Build talk.", visibility: "PUBLIC" },
-    { _id: "chan2", clubId: "club1", name: "leaders", description: null, visibility: "RESTRICTED" },
+    { _id: "chan1", clubId: "club1", name: "builds", visibility: "PUBLIC" },
+    { _id: "chan2", clubId: "club1", name: "leaders", visibility: "RESTRICTED" },
   ];
   const messages: Array<Record<string, unknown>> = [
     {
@@ -706,8 +706,8 @@ export function fakeBackend(options: FakeBackendOptions = {}) {
             sponsors: [{ _id: "sponsor1", user: sponsor, joinedAt: "2026-09-01" }],
             roles: [],
             channels: [
-              { _id: "chan1", clubId, name: "builds", description: null, visibility: "PUBLIC" },
-              { _id: "chan2", clubId, name: "leaders", description: null, visibility: "RESTRICTED" },
+              { _id: "chan1", clubId, name: "builds", visibility: "PUBLIC" },
+              { _id: "chan2", clubId, name: "leaders", visibility: "RESTRICTED" },
             ],
             tags: [{ _id: "tag1", clubId, name: "robotics", slug: "robotics", createdById: "user2", createdAt: 0, members: [] }],
             directory: [],

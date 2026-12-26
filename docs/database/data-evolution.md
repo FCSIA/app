@@ -71,6 +71,18 @@ before them, move both back into `meta` (`auditSource: "system"`,
 
 ## Running Backfills
 
+The `events.by_clubId_and_status_and_startAt` index can ship in one deploy: production had
+no events on Dec 26, 2026, so there is nothing to backfill.
+
+Channel subtitles are retired in two steps. Deploy the readers and writers that
+stop using `clubChannels.description`, then run `clubs/migrations:clearChannelDescriptions`
+and wait for it to finish. Only after it completes, remove the optional
+`description` field from `clubChannels` in `schema.ts` and deploy that narrowing.
+The create and update mutations accept but ignore the legacy `description` argument
+for installed clients; remove those arguments with the field once those clients
+are no longer supported.
+Do not run the migration as part of the code change.
+
 Migrations live beside the domain they belong to (`src/announcements/migrations.ts`,
 `src/clubs/migrations.ts`, `src/flexFriday/migrations.ts`,
 `src/schedule/migrations.ts`) and run from the CLI:

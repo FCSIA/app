@@ -48,17 +48,14 @@ class SeedRandom {
 function buildChannelBlueprints(club: SeedClubDefinition, rng: SeedRandom) {
   const channels: Array<{
     name: string;
-    description: string;
     visibility: ClubChannelVisibility;
   }> = [
     {
       name: "general",
-      description: `Main conversation space for ${club.name}.`,
       visibility: "PUBLIC",
     },
     {
       name: "announcements",
-      description: `Read-only updates and reminders for ${club.name}.`,
       visibility: "MEMBER_READONLY",
     },
   ];
@@ -67,18 +64,14 @@ function buildChannelBlueprints(club: SeedClubDefinition, rng: SeedRandom) {
     channels.push(
       {
         name: "projects",
-        description:
-          "Build logs, project checkpoints, and student work reviews.",
         visibility: "PUBLIC",
       },
       {
         name: "resources",
-        description: "Reference links, competition docs, and mentor notes.",
         visibility: "MEMBER_READONLY",
       },
       {
         name: "officers",
-        description: "Leadership planning and sponsor coordination.",
         visibility: "PRIVATE",
       },
     );
@@ -86,17 +79,14 @@ function buildChannelBlueprints(club: SeedClubDefinition, rng: SeedRandom) {
     channels.push(
       {
         name: "competition-prep",
-        description: "Roster prep, study plans, and event readiness.",
         visibility: "MEMBER_READONLY",
       },
       {
         name: "practice",
-        description: "Weekly drills, scrimmage notes, and improvement goals.",
         visibility: "PUBLIC",
       },
       {
         name: "officers",
-        description: "Leadership logistics and travel coordination.",
         visibility: "PRIVATE",
       },
     );
@@ -104,17 +94,14 @@ function buildChannelBlueprints(club: SeedClubDefinition, rng: SeedRandom) {
     channels.push(
       {
         name: "planning",
-        description: "Event planning, service ideas, and leadership updates.",
         visibility: "MEMBER_READONLY",
       },
       {
         name: "class-voice",
-        description: "Student feedback, concerns, and classwide ideas.",
         visibility: "PUBLIC",
       },
       {
         name: "officers",
-        description: "Officer-only planning and sponsor communication.",
         visibility: "PRIVATE",
       },
     );
@@ -122,17 +109,14 @@ function buildChannelBlueprints(club: SeedClubDefinition, rng: SeedRandom) {
     channels.push(
       {
         name: "service",
-        description: "Honor society service projects and outreach updates.",
         visibility: "MEMBER_READONLY",
       },
       {
         name: "tutoring",
-        description: "Peer support, study help, and academic mentoring.",
         visibility: "PUBLIC",
       },
       {
         name: "officers",
-        description: "Leadership and sponsor planning.",
         visibility: "PRIVATE",
       },
     );
@@ -140,17 +124,14 @@ function buildChannelBlueprints(club: SeedClubDefinition, rng: SeedRandom) {
     channels.push(
       {
         name: "showcases",
-        description: "Works in progress, prompts, and spotlight opportunities.",
         visibility: "PUBLIC",
       },
       {
         name: "feedback",
-        description: "Structured critique notes and reference material.",
         visibility: "MEMBER_READONLY",
       },
       {
         name: "officers",
-        description: "Editorial and leadership planning.",
         visibility: "PRIVATE",
       },
     );
@@ -158,17 +139,14 @@ function buildChannelBlueprints(club: SeedClubDefinition, rng: SeedRandom) {
     channels.push(
       {
         name: "service-events",
-        description: "Volunteer signups and event updates.",
         visibility: "PUBLIC",
       },
       {
         name: "logistics",
-        description: "Planning docs and sponsor-approved operational notes.",
         visibility: "MEMBER_READONLY",
       },
       {
         name: "officers",
-        description: "Core planning team coordination.",
         visibility: "PRIVATE",
       },
     );
@@ -176,12 +154,10 @@ function buildChannelBlueprints(club: SeedClubDefinition, rng: SeedRandom) {
     channels.push(
       {
         name: "resources",
-        description: "Study materials, reference links, and member notes.",
         visibility: "MEMBER_READONLY",
       },
       {
         name: "officers",
-        description: "Leadership planning and sponsor coordination.",
         visibility: "PRIVATE",
       },
     );
@@ -190,7 +166,6 @@ function buildChannelBlueprints(club: SeedClubDefinition, rng: SeedRandom) {
   if (club.category !== "LEADERSHIP" && rng.int(0, 99) < 60) {
     channels.push({
       name: "events",
-      description: "Meeting reminders, calendars, and event logistics.",
       visibility: "PUBLIC",
     });
   }
@@ -511,7 +486,6 @@ export const run = internalMutation({
         const channelId = await ctx.db.insert("clubChannels", {
           clubId,
           name: bp.name,
-          description: bp.description,
           visibility: bp.visibility,
           createdById: leaderId,
           createdAt: now,

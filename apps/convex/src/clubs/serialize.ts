@@ -36,7 +36,7 @@ export const clubViewerStateValidator = v.object({
   hasPendingJoinRequest: v.boolean(),
 });
 
-export const visibleClubChannelValidator = schema.doc("clubChannels").extend({
+export const visibleClubChannelValidator = schema.doc("clubChannels").omit("description").extend({
   viewerCanRead: v.boolean(),
   viewerCanPost: v.boolean(),
   memberships: v.array(v.object({ userId: v.id("users") })),
@@ -44,7 +44,7 @@ export const visibleClubChannelValidator = schema.doc("clubChannels").extend({
 
 export const workspaceClubChannelValidator = schema
   .doc("clubChannels")
-  .omit("_creationTime")
+  .omit("_creationTime", "description")
   .extend({
     memberships: v.array(v.object({ userId: v.id("users") })),
     viewerCanPost: v.boolean(),
@@ -215,7 +215,6 @@ export async function getVisibleChannels(
       postingPolicy: channel.postingPolicy,
       whiteboardsEnabled: channel.whiteboardsEnabled,
       name: channel.name,
-      description: channel.description,
       visibility: channel.visibility,
       createdById: channel.createdById,
       createdAt: channel.createdAt,

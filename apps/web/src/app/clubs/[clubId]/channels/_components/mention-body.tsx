@@ -1,14 +1,17 @@
 'use client';
+import { PenTool } from 'lucide-react';
 
 import { Fragment, type ReactNode } from 'react';
 import type { Value } from 'platejs';
 import { MarkdownBody } from '@/components/ui/markdown-body';
 import { cn } from '@/lib/utils';
+import { useOrigin } from '@/hooks/use-origin';
 import { extractChatGifLinks, hideChatGifLinks } from '~/apps/shared/chat/gifs';
 import { isMentionHref } from '~/apps/shared/chat/protocol';
 import {
   allowedMessageHref,
   isRichTextLeaf,
+  isWhiteboardHref,
   normalizeClubChannelMessageBody,
   serializeClubChannelMessageMarkdown,
   serializeClubChannelMessagePlainText,
@@ -23,6 +26,16 @@ type MentionBodyProps = {
   bodyRich?: ClubChannelMessageRichBody | null;
   className?: string;
 };
+
+/** A board linked from a message. It opens in the app, not in a new tab. */
+function WhiteboardTag({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} className="relative z-10 inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 align-middle font-medium text-primary-ink no-underline outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring">
+      <PenTool className="size-3.5 shrink-0" aria-hidden />
+      {children}
+    </a>
+  );
+}
 
 function renderLeafContent(leaf: RichTextLeaf, keyBase: string) {
   return leaf.text.split(/(@[A-Za-z0-9_-]+)/g).map((part, index) => {
@@ -48,7 +61,7 @@ function renderLeafContent(leaf: RichTextLeaf, keyBase: string) {
   });
 }
 
-function renderInlineNode(node: RichTextNode, keyBase: string): ReactNode {
+function renderInlineNode(node: RichTextNode, keyBase: string, origin: string): ReactNode {
   if (isRichTextLeaf(node)) {
     return renderLeafContent(node, keyBase);
   }
@@ -64,12 +77,18 @@ function renderInlineNode(node: RichTextNode, keyBase: string): ReactNode {
     );
   }
 
+  if (node.type === 'whiteboard_link' && typeof node.value === 'string' && typeof node.url === 'string') {
+    if (isWhiteboardHref(node.url, origin)) return <WhiteboardTag key={keyBase} href={node.url}>{node.value}</WhiteboardTag>;
+    const href = allowedMessageHref(node.url);
+    return href ? <a key={keyBase} href={href} target="_blank" rel="noreferrer noopener">{node.value}</a> : node.value;
+  }
+
   return (node.children ?? []).map((child, index) =>
-    renderInlineNode(child, `${keyBase}-${index}`),
+    renderInlineNode(child, `${keyBase}-${index}`, origin),
   );
 }
 
-function renderBlockNode(node: RichTextNode, index: number) {
+function renderBlockNode(node: RichTextNode, index: number, origin: string) {
   if (isRichTextLeaf(node)) {
     return (
       <p key={`leaf-${index}`} className="whitespace-pre-wrap">
@@ -79,7 +98,7 @@ function renderBlockNode(node: RichTextNode, index: number) {
   }
 
   const content = (node.children ?? []).map((child, childIndex) =>
-    renderInlineNode(child, `node-${index}-${childIndex}`),
+    renderInlineNode(child, `node-${index}-${childIndex}`, origin),
   );
   const isEmpty = content.every((child) => child === null);
 
@@ -106,6 +125,7 @@ function messageUrlTransform(url: string) {
 }
 
 export function MentionBody({ body, bodyMarkdown, bodyRich, className }: MentionBodyProps) {
+  const origin = useOrigin();
   const source = bodyMarkdown || body;
   if (extractChatGifLinks(source).length) {
     bodyMarkdown = hideChatGifLinks(bodyMarkdown || serializeClubChannelMessageMarkdown(
@@ -134,6 +154,7 @@ export function MentionBody({ body, bodyMarkdown, bodyRich, className }: Mention
                   </span>
                 );
               }
+              if (isWhiteboardHref(safeHref, origin)) return <WhiteboardTag href={safeHref}>{children}</WhiteboardTag>;
               return (
                 <a
                   href={safeHref}
@@ -167,7 +188,7 @@ export function MentionBody({ body, bodyMarkdown, bodyRich, className }: Mention
 
   return (
     <div className={cn('typeset typeset-chat text-foreground', className)}>
-      {value.map((node, index) => renderBlockNode(node, index))}
+      {value.map((node, index) => renderBlockNode(node, index, origin))}
     </div>
   );
 }

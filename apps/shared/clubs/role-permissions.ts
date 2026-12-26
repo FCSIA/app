@@ -43,7 +43,7 @@ export const CLUB_PERMISSION_GROUPS: ReadonlyArray<{
       {
         key: "editChannels",
         label: "Rename and edit channels",
-        description: "Change channel names, descriptions, and visibility.",
+        description: "Change channel names and visibility.",
       },
       {
         key: "deleteChannels",

@@ -57,8 +57,9 @@ export function ChannelSearch({
       </Tooltip>
       {/* Opens toward the conversation: the trigger now follows the channel name. */}
       <PopoverContent
+        inset="compact"
         align="start"
-        className="w-96 max-w-[calc(100vw-2rem)] p-2"
+        className="w-96 max-w-[calc(100vw-2rem)]"
       >
         <Input
           aria-label={`Search messages in #${channelName}`}
@@ -67,71 +68,73 @@ export function ChannelSearch({
           onChange={(event) => setSearch(event.target.value)}
           autoFocus
         />
-        <div className="max-h-80 overflow-y-auto pt-2" aria-live="polite">
-          {query.length === 0 ? null : query.length < 2 ? (
-            <p className="p-2 text-sm text-muted-foreground">
-              Type at least two characters.
-            </p>
-          ) : results === undefined ? (
-            <Skeleton className="h-16 w-full" />
-          ) : results.length === 0 ? (
-            <p className="p-2 text-sm text-muted-foreground">
-              No messages in #{channelName} match “{query}”.
-            </p>
-          ) : (
-            <>
-              <p className="px-2 pb-1 text-xs text-muted-foreground">
-                {results.length}
-                {results.length === MAX_CHANNEL_SEARCH_RESULTS ? '+' : ''}{' '}
-                {results.length === 1 ? 'result' : 'results'}
+        {query.length > 0 ? (
+          <div className="max-h-80 overflow-y-auto pt-2" aria-live="polite">
+            {query.length < 2 ? (
+              <p className="p-2 text-sm text-muted-foreground">
+                Type at least two characters.
               </p>
-              {results.map((message) => (
-                <button
-                  key={message._id}
-                  className="flex w-full gap-2 rounded-lg p-2 text-left hover:bg-hover focus-visible:bg-hover"
-                  onClick={() => {
-                    setOpen(false);
-                    onJump(
-                      message._id,
-                      message.parentMessageId
-                        ? message.threadRootId
-                        : undefined,
-                    );
-                  }}
-                >
-                  <UserAvatar
-                    person={message.author}
-                    className="size-7"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-xs text-muted-foreground">
-                      {displayName(message.author)} ·{' '}
-                      {formatMessageTime(message.createdAt)}
+            ) : results === undefined ? (
+              <Skeleton className="h-16 w-full" />
+            ) : results.length === 0 ? (
+              <p className="p-2 text-sm text-muted-foreground">
+                No messages in #{channelName} match “{query}”.
+              </p>
+            ) : (
+              <>
+                <p className="px-2 pb-1 text-xs text-muted-foreground">
+                  {results.length}
+                  {results.length === MAX_CHANNEL_SEARCH_RESULTS ? '+' : ''}{' '}
+                  {results.length === 1 ? 'result' : 'results'}
+                </p>
+                {results.map((message) => (
+                  <button
+                    key={message._id}
+                    className="flex w-full gap-2 rounded-lg p-2 text-left hover:bg-hover focus-visible:bg-hover"
+                    onClick={() => {
+                      setOpen(false);
+                      onJump(
+                        message._id,
+                        message.parentMessageId
+                          ? message.threadRootId
+                          : undefined,
+                      );
+                    }}
+                  >
+                    <UserAvatar
+                      person={message.author}
+                      className="size-7"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-xs text-muted-foreground">
+                        {displayName(message.author)} ·{' '}
+                        {formatMessageTime(message.createdAt)}
+                      </span>
+                      {/* Inside typeset so <mark> uses the shared highlight,
+                          not the browser's yellow-on-black default. */}
+                      <span className="typeset typeset-chat line-clamp-2 whitespace-pre-wrap break-words">
+                        {message.body
+                          .split(
+                            new RegExp(
+                              `(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`,
+                              'gi',
+                            ),
+                          )
+                          .map((part, index) =>
+                            part.toLowerCase() === query.toLowerCase() ? (
+                              <mark key={index}>{part}</mark>
+                            ) : (
+                              part
+                            ),
+                          )}
+                      </span>
                     </span>
-                    {/* Inside typeset so <mark> uses the shared highlight,
-                        not the browser's yellow-on-black default. */}
-                    <span className="typeset typeset-chat line-clamp-2 whitespace-pre-wrap break-words">
-                      {message.body
-                        .split(
-                          new RegExp(
-                            `(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`,
-                            'gi',
-                          ),
-                        )
-                        .map((part, index) =>
-                          part.toLowerCase() === query.toLowerCase() ? (
-                            <mark key={index}>{part}</mark>
-                          ) : (
-                            part
-                          ),
-                        )}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </>
-          )}
-        </div>
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+        ) : null}
         {/* Phones show one search control in a channel; this keeps the
             app-wide search one tap away. */}
         <Button

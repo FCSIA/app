@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  createContext,
+  useContext,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -24,11 +26,16 @@ import {
   Send,
   Underline,
   X,
+  PenTool,
 } from 'lucide-react';
-import type { Value } from 'platejs';
+import { createSlatePlugin, type TComboboxInputElement, type TElement, type Value } from 'platejs';
 import {
   Plate,
   PlateContent,
+  PlateElement,
+  createPlatePlugin,
+  toPlatePlugin,
+  type PlateElementProps,
   useEditorRef,
   useEditorSelection,
   usePlateEditor,
@@ -39,6 +46,8 @@ import {
   UnderlinePlugin,
 } from '@platejs/basic-nodes/react';
 import { MentionInputPlugin, MentionPlugin } from '@platejs/mention/react';
+import { withTriggerCombobox, type TriggerComboboxPluginOptions } from '@platejs/combobox';
+import { InlineCombobox, InlineComboboxContent, InlineComboboxEmpty, InlineComboboxInput, InlineComboboxItem } from '@/components/ui/inline-combobox';
 import type { Id } from '~/apps/convex/src/_generated/dataModel';
 import { Button } from '@/components/ui/button';
 import {
@@ -58,6 +67,7 @@ import { Separator } from '@/components/ui/separator';
 import { Tooltip } from '@/components/ui/tooltip';
 import {
   deserializeClubChannelMessageBody,
+  canTriggerChannelCommand,
   createEmptyClubChannelMessageValue,
   serializeClubChannelMessageMarkdown,
   serializeClubChannelMessagePlainText,
@@ -83,6 +93,11 @@ import {
   MAX_CHANNEL_POLL_QUESTION_CHARACTERS,
 } from '~/apps/shared/chat/protocol';
 import { AnimatedGif } from '@/components/media/animated-gif';
+import { useMutation, useQuery } from '@/lib/convex-react';
+import { useToast } from '@/hooks/use-toast';
+import { api } from '~/apps/convex/src/_generated/api';
+import { clubChannelHref } from '~/apps/shared/routes';
+import { MAX_WHITEBOARD_TITLE_CHARACTERS } from '~/apps/shared/chat/whiteboard-limits';
 
 export type ChannelMentionSuggestion = {
   token: string;
@@ -137,7 +152,47 @@ type ChannelMessageComposerProps = {
   onCancel?: () => void;
   onEditLast?: () => void;
   replyTo?: { author: string; excerpt: string; onCancel: () => void };
+  whiteboard?: { clubId: Id<'clubs'>; channelId: Id<'clubChannels'>; enabled: boolean };
 };
+
+const ComposerCommandContext = createContext<(() => void) | undefined>(undefined);
+const COMPOSER_COMMANDS = [{ name: 'whiteboard', detail: 'Create or link a whiteboard' }];
+
+function CommandInput(props: PlateElementProps<TComboboxInputElement>) {
+  const [search, setSearch] = useState('');
+  const onWhiteboard = useContext(ComposerCommandContext);
+  return (
+    <PlateElement {...props} as="span">
+      <InlineCombobox value={search} setValue={setSearch} element={props.element} trigger="/">
+        <InlineComboboxInput />
+        <InlineComboboxContent className="my-2 max-h-60 w-56 rounded-xl border-0 bg-surface-3 p-1 shadow-surface-3">
+          <InlineComboboxEmpty>No commands found.</InlineComboboxEmpty>
+          {COMPOSER_COMMANDS.map((command) => (
+            <InlineComboboxItem key={command.name} value={command.name} onClick={onWhiteboard}>
+              <span><span className="block font-medium">/{command.name}</span><span className="block text-xs text-muted-foreground">{command.detail}</span></span>
+            </InlineComboboxItem>
+          ))}
+        </InlineComboboxContent>
+      </InlineCombobox>
+      {props.children}
+    </PlateElement>
+  );
+}
+
+function WhiteboardLinkElement(props: PlateElementProps<TElement>) {
+  const label = typeof props.element.value === 'string' ? props.element.value : 'Whiteboard';
+  return (
+    <PlateElement {...props} as="span" attributes={{ ...props.attributes, contentEditable: false }}
+      className="mx-0.5 inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-sm font-medium text-primary-ink">
+      <PenTool className="size-3.5" aria-hidden />{label}{props.children}
+    </PlateElement>
+  );
+}
+
+const WhiteboardLinkPlugin = createPlatePlugin({
+  key: 'whiteboard_link',
+  node: { isElement: true, isInline: true, isVoid: true },
+}).withComponent(WhiteboardLinkElement);
 
 export type ChannelMessageComposerHandle = {
   /**
@@ -309,8 +364,17 @@ export function ChannelMessageComposer({
   onTypingActivity,
   onEditLast,
   replyTo,
+  whiteboard,
 }: ChannelMessageComposerProps) {
   const isComment = variant === 'comment';
+  const [boardPickerOpen, setBoardPickerOpen] = useState(false);
+  const [boardName, setBoardName] = useState('');
+  const [creatingBoard, setCreatingBoard] = useState(false);
+  const [activeSince] = useState(() => Date.now() - 60_000);
+  const boards = useQuery(api.clubs.whiteboards.listForChannel,
+    boardPickerOpen && whiteboard?.enabled ? { channelId: whiteboard.channelId, activeSince } : 'skip');
+  const createBoard = useMutation(api.clubs.whiteboards.create);
+  const { toast } = useToast();
   const canAttach = !isComment && allowAttachments;
   const canCreatePoll = !isComment && allowPolls;
   const initialValue = useMemo(
@@ -321,12 +385,27 @@ export function ChannelMessageComposer({
       ),
     [initialBody, initialBodyMarkdown, initialBodyRich],
   );
+  const commandEnabled = useRef(false);
+  commandEnabled.current = !!whiteboard?.enabled && mode !== 'edit' && !isComment;
+  const commandPlugin = useMemo(() => toPlatePlugin(createSlatePlugin<'composer_command', TriggerComboboxPluginOptions>({
+    key: 'composer_command',
+    options: {
+      trigger: '/',
+      triggerPreviousCharPattern: /^$/,
+      triggerQuery: (editor) => canTriggerChannelCommand(commandEnabled.current, editor.api.string([])),
+      createComboboxInput: () => ({ type: 'composer_command_input', children: [{ text: '' }] }),
+    },
+  }).overrideEditor(withTriggerCombobox)).configure({
+    plugins: [createPlatePlugin({ key: 'composer_command_input', node: { isElement: true, isInline: true, isVoid: true } }).withComponent(CommandInput)],
+  }), []);
   const editor = usePlateEditor(
     {
       plugins: [
         BoldPlugin,
         ItalicPlugin,
         UnderlinePlugin,
+        commandPlugin,
+        WhiteboardLinkPlugin,
         // A space after a picked mention, so the next word never runs into it.
         MentionPlugin.configure({
           options: { insertSpaceAfterMention: true },
@@ -339,6 +418,31 @@ export function ChannelMessageComposer({
   );
   const isMarkdownSource =
     !isComment && !initialBodyRich && !!initialBodyMarkdown?.trim();
+  const insertBoardLink = (boardId: Id<'clubWhiteboards'>, title: string) => {
+    if (!whiteboard) return;
+    const url = new URL(clubChannelHref(whiteboard.clubId, whiteboard.channelId, { whiteboardId: boardId }), window.location.origin).href;
+    if (!editor.selection) editor.tf.select(editor.api.end([]));
+    editor.tf.focus();
+    editor.tf.insertNodes({ type: 'whiteboard_link', value: title, url, children: [{ text: '' }] });
+    editor.tf.move({ unit: 'offset' });
+    editor.tf.insertText(' ');
+    setBoardPickerOpen(false);
+    setBoardName('');
+  };
+  const createNamedBoard = async () => {
+    if (!whiteboard || !boardName.trim() || creatingBoard) return;
+    setCreatingBoard(true);
+    try {
+      const title = Array.from(boardName.replace(/\s+/g, ' ').trim()).slice(0, MAX_WHITEBOARD_TITLE_CHARACTERS).join('').trim();
+      const boardId = await createBoard({ channelId: whiteboard.channelId, title });
+      insertBoardLink(boardId, title);
+    } catch (error) {
+      const detail = (error as { data?: unknown }).data;
+      toast({ title: 'Could not create whiteboard', description: typeof detail === 'string' ? detail : undefined, variant: 'destructive' });
+    } finally {
+      setCreatingBoard(false);
+    }
+  };
   const isSourceInput = isComment || isMarkdownSource;
   const markdownSourceRef = useRef<HTMLTextAreaElement>(null);
   // Plain focus: asking Plate to move the caret first defers the DOM focus
@@ -477,6 +581,8 @@ export function ChannelMessageComposer({
         setPollOptions(['', '']);
         setAttachmentError(null);
         setToolsOpen(false);
+        setBoardPickerOpen(false);
+        setBoardName('');
       },
     }),
     [editor, isSourceInput, onTypingActivity],
@@ -600,6 +706,7 @@ export function ChannelMessageComposer({
       }}
     >
       <div className="relative">
+        <ComposerCommandContext.Provider value={() => setBoardPickerOpen(true)}>
         <MentionablesProvider items={mentionables}>
           <div
             className={cn(
@@ -768,6 +875,27 @@ export function ChannelMessageComposer({
               </PopoverContent>
             </Popover>
 
+            {boardPickerOpen ? (
+              <div className="rounded-xl bg-surface-3 p-3 shadow-surface-3" aria-label="Choose a whiteboard">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium">Add a whiteboard</p>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Close whiteboard menu" onClick={() => setBoardPickerOpen(false)}><X /></Button>
+                </div>
+                {!whiteboard?.enabled || boards === null ? (
+                  <p className="text-sm text-muted-foreground">Whiteboards are unavailable in this channel.</p>
+                ) : boards === undefined ? <p className="text-sm text-muted-foreground">Loading whiteboards…</p> : (
+                  <>
+                    <div className="mt-2 flex gap-2">
+                      <Input aria-label="New whiteboard name" placeholder="New whiteboard name" value={boardName} maxLength={MAX_WHITEBOARD_TITLE_CHARACTERS} onChange={(event) => setBoardName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void createNamedBoard(); } }} />
+                      <Button type="button" size="sm" disabled={!boardName.trim() || creatingBoard || boards.boards.length >= boards.activeLimit} onClick={() => void createNamedBoard()}>New whiteboard</Button>
+                    </div>
+                    {boards.boards.length ? <div className="mt-2" aria-label="Existing whiteboards">{boards.boards.map((board) => (
+                      <Button key={board._id} type="button" variant="ghost" size="sm" className="w-full justify-start" onMouseDown={(event) => event.preventDefault()} onClick={() => insertBoardLink(board._id, board.title)}>{board.title}</Button>
+                    ))}</div> : <p className="mt-2 text-sm text-muted-foreground">No existing whiteboards.</p>}
+                  </>
+                )}
+              </div>
+            ) : null}
             <InputControl
               className={cn(
                 'h-auto min-h-10 overflow-hidden',
@@ -964,6 +1092,7 @@ export function ChannelMessageComposer({
             ) : null}
           </div>
         </MentionablesProvider>
+        </ComposerCommandContext.Provider>
 
         {canAttach ? (
           <SchoolGifPicker

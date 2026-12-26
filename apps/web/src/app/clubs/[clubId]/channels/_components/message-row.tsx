@@ -602,7 +602,7 @@ export function MessageRow({
                       />
                       {message.author.clubRole &&
                       !message.author.clubRole.isDefault ? (
-                        <span className="min-w-0 max-w-[40%] shrink truncate text-xs text-muted-foreground">
+                        <span className="hidden min-w-0 max-w-[40%] shrink truncate text-xs text-muted-foreground sm:inline">
                           {message.author.clubRole.name}
                         </span>
                       ) : null}

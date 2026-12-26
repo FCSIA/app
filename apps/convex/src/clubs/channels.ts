@@ -91,6 +91,7 @@ import {
   insertClubChannel,
 } from "./channelPolicy";
 import { contentRateLimiter } from "../rateLimits";
+import { getWhiteboardCounts } from "./whiteboards";
 import { deletedChannelMessagePatch } from "./channelDeletionPolicy";
 import {
   REPLY_PREVIEW_CHARACTERS,
@@ -158,6 +159,8 @@ const messageAttachmentValidator = v.object({
   fileUrl: v.string(),
   mimeType: v.optional(v.string()),
   size: v.optional(v.number()),
+  width: v.optional(v.number()),
+  height: v.optional(v.number()),
   createdAt: v.string(),
 });
 const messageReactionValidator = v.object({
@@ -544,7 +547,6 @@ export const getById = query({
       channel: v.object({
         _id: v.id("clubChannels"),
         name: v.string(),
-        description: v.union(v.string(), v.null()),
         visibility: clubChannelVisibilityValidator,
       }),
     }),
@@ -562,7 +564,6 @@ export const getById = query({
       channel: {
         _id: gate.channel._id,
         name: gate.channel.name,
-        description: gate.channel.description ?? null,
         visibility: gate.channel.visibility,
       },
     };
@@ -571,7 +572,7 @@ export const getById = query({
 
 export const list = query({
   args: { clubId: v.id("clubs") },
-  returns: v.array(schema.doc("clubChannels")),
+  returns: v.array(schema.doc("clubChannels").omit("description")),
   handler: async (ctx, args) => {
     const user = await getMaybeCurrentAppUser(ctx);
     if (!user) return [];
@@ -591,9 +592,9 @@ export const list = query({
       user._id,
     );
 
-    return channels.filter(
-      (channel) => accessByChannelId.get(channel._id)!.canView,
-    );
+    return channels
+      .filter((channel) => accessByChannelId.get(channel._id)!.canView)
+      .map(({ description: _description, ...channel }) => channel);
   },
 });
 
@@ -601,6 +602,7 @@ export const create = mutation({
   args: {
     clubId: v.id("clubs"),
     name: v.string(),
+    // Legacy clients send this; remove with clubChannels.description.
     description: v.optional(v.string()),
     ownerUnitId: v.optional(v.id("clubUnits")),
     accessRoleIds: v.optional(v.array(v.id("clubRoles"))),
@@ -662,7 +664,6 @@ export const create = mutation({
       accessUnitId: args.accessUnitId,
       postingPolicy,
       name: args.name,
-      description: args.description,
       visibility: deriveChannelVisibility({ restricted, postingPolicy }),
       createdById: user._id,
       now: Date.now(),
@@ -752,7 +753,6 @@ export const createMissingUnitChannels = mutation({
           accessUnitId: unit._id,
           postingPolicy: "AUDIENCE",
           name: unit.name,
-          description: unit.description,
           visibility: "PRIVATE",
           createdById: user._id,
           now,
@@ -1462,7 +1462,6 @@ const channelConversationContextValidator = v.union(
     lastReadAt: v.number(),
     channel: v.object({
       name: v.string(),
-      description: v.union(v.string(), v.null()),
       visibility: clubChannelVisibilityValidator,
       viewerCanPost: v.boolean(),
     }),
@@ -1470,6 +1469,8 @@ const channelConversationContextValidator = v.union(
     canPinMessages: v.boolean(),
     canModerateMessages: v.boolean(),
     whiteboardsEnabled: v.boolean(),
+    hasActiveWhiteboards: v.boolean(),
+    hasWhiteboards: v.boolean(),
   }),
   v.null(),
 );
@@ -1498,12 +1499,12 @@ export const getConversationContext = query({
         q.eq("userId", user._id).eq("channelId", channel._id),
       )
       .unique();
+    const counts = await getWhiteboardCounts(ctx, channel._id);
     return {
       clubName: context.club.name,
       lastReadAt: receipt?.lastReadAt ?? 0,
       channel: {
         name: channel.name,
-        description: channel.description ?? null,
         visibility: channel.visibility,
         viewerCanPost: access.canPost,
       },
@@ -1511,6 +1512,8 @@ export const getConversationContext = query({
       canPinMessages: context.permissions.pinMessages,
       canModerateMessages: context.permissions.moderateMessages,
       whiteboardsEnabled: channelWhiteboardsEnabled(channel),
+      hasActiveWhiteboards: counts.active > 0,
+      hasWhiteboards: counts.active + counts.archived > 0,
     };
   },
 });
@@ -1642,6 +1645,8 @@ const channelLibraryAttachmentValidator = v.object({
   fileUrl: v.string(),
   mimeType: v.optional(v.string()),
   size: v.optional(v.number()),
+  width: v.optional(v.number()),
+  height: v.optional(v.number()),
   createdAt: v.number(),
 });
 
@@ -1695,6 +1700,8 @@ export const getChannelLibrary = query({
             fileUrl: attachment.fileUrl,
             mimeType: attachment.mimeType,
             size: attachment.size,
+            width: attachment.width,
+            height: attachment.height,
             createdAt: attachment.createdAt,
           };
           const isMedia = /^(image|video)\//.test(attachment.mimeType ?? "");
@@ -2054,6 +2061,7 @@ export const update = mutation({
   args: {
     channelId: v.id("clubChannels"),
     name: v.optional(v.string()),
+    // Legacy clients send this; remove with clubChannels.description.
     description: v.optional(v.string()),
     ownerUnitId: v.optional(v.union(v.id("clubUnits"), v.null())),
     accessRoleIds: v.optional(v.array(v.id("clubRoles"))),
@@ -2130,7 +2138,7 @@ export const update = mutation({
         : "AUDIENCE");
     const restricted =
       accessRoleIds.length > 0 || !!accessUnitId || explicitCount > 0;
-    const { channelId, memberIds: _memberIds, ...updates } = args;
+    const { channelId, memberIds: _memberIds, description: _description, ...updates } = args;
     await ctx.db.patch(channelId, {
       ...updates,
       accessPolicyVersion: 2,

@@ -13,6 +13,7 @@ import {
   createClientMessageIdentity,
   optimisticallyInsertPostedMessage,
 } from '~/apps/shared/chat/optimistic-message';
+import { isWebPreviewableImage } from '~/apps/shared/chat/attachments';
 
 export type SendMode = 'root' | 'thread';
 
@@ -50,6 +51,36 @@ export type SendingUser = {
   preferredName?: string | null;
   avatarUrl?: string | null;
 };
+
+/** Reads an image's display dimensions for layout reservation, when the browser can decode it. */
+export async function readChatImageDimensions(
+  file: File,
+): Promise<{ width?: number; height?: number }> {
+  if (
+    !isWebPreviewableImage(file.type, file.name) ||
+    typeof createImageBitmap !== 'function'
+  ) {
+    return {};
+  }
+  let bitmap: ImageBitmap | undefined;
+  try {
+    bitmap = await createImageBitmap(file);
+    const { width, height } = bitmap;
+    if (
+      !Number.isInteger(width) ||
+      !Number.isInteger(height) ||
+      width <= 0 ||
+      height <= 0
+    ) {
+      return {};
+    }
+    return { width, height };
+  } catch {
+    return {};
+  } finally {
+    bitmap?.close();
+  }
+}
 
 function sendFailureReason(error: unknown) {
   if (error instanceof ConvexError && typeof error.data === 'string')
@@ -96,10 +127,12 @@ function useStagedAttachments() {
             },
             file,
           );
+          const dimensions = await readChatImageDimensions(file);
           return finalizeChatAttachment({
             uploadIntentId,
             storageId,
             fileName: file.name,
+            ...dimensions,
           });
         }),
       );

@@ -750,7 +750,7 @@ export function ClubChatScreen({
                     {channelContext?.whiteboardsEnabled ? (
                       <IconButton
                         icon={PencilRuler}
-                        label="Whiteboards"
+                        label={channelContext.hasActiveWhiteboards ? "Whiteboards" : "Create whiteboard"}
                         size="xs"
                         variant="ghost"
                         onPress={() =>

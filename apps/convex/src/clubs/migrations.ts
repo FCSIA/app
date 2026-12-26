@@ -5,6 +5,14 @@ import { countClubChannels, countClubMembers } from "./counts";
 
 const migrations = new Migrations<DataModel>(components.migrations);
 
+/** Clear legacy channel subtitles before removing their schema field. */
+export const clearChannelDescriptions = migrations.define({
+  table: "clubChannels",
+  batchSize: 100,
+  migrateOne: async (_ctx, channel) =>
+    channel.description === undefined ? undefined : { description: undefined },
+});
+
 /**
  * Fill in `clubs.memberCount` and `clubs.channelCount` for clubs written before
  * the counters existed.

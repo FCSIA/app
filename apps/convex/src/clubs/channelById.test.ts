@@ -58,6 +58,17 @@ async function fixture() {
 }
 
 describe("channels.getById", () => {
+  test("legacy descriptions are accepted but never written", async () => {
+    const { t, memberId, clubId } = await fixture();
+    await t.run(async (ctx) => {
+      const member = await ctx.db.query("clubMembers").withIndex("by_clubId_and_userId", q => q.eq("clubId", clubId).eq("userId", memberId)).unique();
+      await ctx.db.patch(member!._id, { role: "LEADER" });
+    });
+    const leader = t.withIdentity({ subject: memberId });
+    const id = await leader.mutation(api.clubs.channels.create, { clubId, name: "legacy", description: "ignored" });
+    await leader.mutation(api.clubs.channels.update, { channelId: id, description: "still ignored" });
+    expect(await t.run(ctx => ctx.db.get(id))).not.toHaveProperty("description");
+  });
   test("returns a readable channel and its club, and nothing to people outside the club", async () => {
     const { t, memberId, outsiderId, publicChannelId } = await fixture();
     const member = t.withIdentity({ subject: memberId });
@@ -66,10 +77,11 @@ describe("channels.getById", () => {
       channel: {
         _id: publicChannelId,
         name: "builds",
-        description: "Build talk.",
         visibility: "PUBLIC",
       },
     });
+    const listing = await member.query(api.clubs.channels.list, { clubId: (await member.query(api.clubs.channels.getById, { channelId: publicChannelId }))!.club._id });
+    expect(listing.find((channel) => channel._id === publicChannelId)).not.toHaveProperty("description");
     expect(await t.query(api.clubs.channels.getById, { channelId: publicChannelId })).toBeNull();
     expect(
       await t.withIdentity({ subject: outsiderId }).query(api.clubs.channels.getById, { channelId: publicChannelId }),

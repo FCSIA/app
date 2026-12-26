@@ -1,9 +1,10 @@
 'use client';
 
-import { ExternalLink, Share } from 'lucide-react';
-import { useEffect } from 'react';
+import { ArrowLeft, ExternalLink, Share } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
 import Lightbox, {
-  IconButton,
+  PLUGIN_ZOOM,
+  useController,
   useLightboxState,
 } from 'yet-another-react-lightbox';
 import Counter from 'yet-another-react-lightbox/plugins/counter';
@@ -15,21 +16,21 @@ import { useToast } from '@/hooks/use-toast';
 import { canShareFile, shareFile, shareUrl } from '@/lib/share';
 import { AnimatedGif } from '@/components/media/animated-gif';
 import { isGifAttachment } from '~/apps/shared/chat/gifs';
+import { formatWebAttachmentSize } from '~/apps/shared/chat/attachments';
 
 declare module 'yet-another-react-lightbox' {
-  interface Labels {
-    Share?: string;
-    'Open original'?: string;
-  }
   interface SlideTypes {
     gif: { type: 'gif'; src: string; alt: string };
   }
 }
 
 export type ViewerImage = {
+  /** Attachment id when the image belongs to a channel message. */
+  id?: string;
   src: string;
   fileName: string;
   mimeType?: string;
+  size?: number | null;
 };
 
 // Each image is fetched once when it comes on screen, so Share can hand the
@@ -77,6 +78,79 @@ function prefetchImageFile(image: ViewerImage | undefined) {
     });
 }
 
+function viewerImageType(image: ViewerImage) {
+  const extension = /\.([a-z0-9]{1,8})$/i.exec(image.fileName.trim());
+  if (extension) return extension[1].toUpperCase();
+  const subtype = image.mimeType
+    ?.split(';', 1)[0]
+    .split('/')[1]
+    ?.trim()
+    .replace(/^x-/, '');
+  return subtype ? subtype.toUpperCase() : 'Image';
+}
+
+function viewerImageMeta(image: ViewerImage) {
+  return [viewerImageType(image), formatWebAttachmentSize(image.size)]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function ViewerHeaderButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-white/90 outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/80 active:bg-white/15 [&_svg]:size-5 [&_svg]:shrink-0"
+    >
+      {children}
+    </button>
+  );
+}
+
+function ViewerHeaderLeft({ images }: { images: ViewerImage[] }) {
+  const { close } = useController();
+  const { currentIndex } = useLightboxState();
+  const image = images[currentIndex];
+  if (!image) return null;
+
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-1">
+      <ViewerHeaderButton label="Close viewer" onClick={close}>
+        <ArrowLeft aria-hidden="true" />
+      </ViewerHeaderButton>
+      <span
+        className="min-w-0 truncate text-sm font-medium text-white"
+        title={image.fileName}
+      >
+        {image.fileName}
+      </span>
+    </div>
+  );
+}
+
+function ViewerHeaderMeta({ images }: { images: ViewerImage[] }) {
+  const { currentIndex } = useLightboxState();
+  const image = images[currentIndex];
+  const meta = image ? viewerImageMeta(image) : '';
+  if (!meta) return null;
+
+  return (
+    <span className="shrink-0 whitespace-nowrap text-xs text-white/75">
+      {meta}
+    </span>
+  );
+}
+
 function ShareImageButton({ images }: { images: ViewerImage[] }) {
   const { currentIndex } = useLightboxState();
   const image = images[currentIndex];
@@ -85,9 +159,8 @@ function ShareImageButton({ images }: { images: ViewerImage[] }) {
   if (!image) return null;
 
   return (
-    <IconButton
+    <ViewerHeaderButton
       label="Share"
-      icon={Share}
       onClick={() => {
         // Decided synchronously: the share sheet needs the tap's activation.
         const file = imageFiles.get(image.src);
@@ -106,7 +179,9 @@ function ShareImageButton({ images }: { images: ViewerImage[] }) {
             }),
         );
       }}
-    />
+    >
+      <Share aria-hidden="true" />
+    </ViewerHeaderButton>
   );
 }
 
@@ -115,28 +190,32 @@ function OpenOriginalButton({ images }: { images: ViewerImage[] }) {
   const image = images[currentIndex];
   if (!image) return null;
   return (
-    <IconButton
+    <ViewerHeaderButton
       label="Open original"
-      icon={ExternalLink}
       onClick={() => window.open(image.src, '_blank', 'noopener,noreferrer')}
-    />
+    >
+      <ExternalLink aria-hidden="true" />
+    </ViewerHeaderButton>
   );
 }
 
 /**
- * Full-screen viewer for message and announcement images: swipe between a message's images, pinch
- * or double-tap to zoom, and pull down to close, without leaving the app.
+ * Full-screen viewer for message and announcement images: swipe between the
+ * conversation's images, pinch or double-tap to zoom, and pull down to close,
+ * without leaving the app.
  */
 export function ImageViewer({
   images,
   index,
   open,
   onClose,
+  onIndexChange,
 }: {
   images: ViewerImage[];
   index: number;
   open: boolean;
   onClose: () => void;
+  onIndexChange?: (index: number) => void;
 }) {
   const isTouchPrimary = useTouchPrimary();
   const single = images.length <= 1;
@@ -161,7 +240,10 @@ export function ImageViewer({
       controller={{ closeOnPullDown: true, closeOnBackdropClick: true }}
       on={{
         entering: () => prefetchImageFile(images[index]),
-        view: ({ index: viewed }) => prefetchImageFile(images[viewed]),
+        view: ({ index: viewed }) => {
+          prefetchImageFile(images[viewed]);
+          onIndexChange?.(viewed);
+        },
       }}
       zoom={{
         maxZoomPixelRatio: 3,
@@ -171,9 +253,11 @@ export function ImageViewer({
       }}
       toolbar={{
         buttons: [
+          <ViewerHeaderLeft key="header-left" images={images} />,
+          <ViewerHeaderMeta key="header-meta" images={images} />,
+          PLUGIN_ZOOM,
           <ShareImageButton key="share" images={images} />,
           <OpenOriginalButton key="open" images={images} />,
-          'close',
         ],
       }}
       render={{
@@ -187,24 +271,44 @@ export function ImageViewer({
               maxWidth={rect.width}
             />
           ) : undefined,
-        // Touch has pinch and swipe; the buttons are for pointers.
+        // Touch has pinch; the zoom buttons are for pointers.
         buttonZoom: isTouchPrimary ? () => null : undefined,
-        buttonPrev: single || isTouchPrimary ? () => null : undefined,
-        buttonNext: single || isTouchPrimary ? () => null : undefined,
+        buttonPrev: single ? () => null : undefined,
+        buttonNext: single ? () => null : undefined,
       }}
-      labels={{ Close: 'Close viewer' }}
+      labels={{
+        Close: 'Close viewer',
+        Previous: 'Previous image',
+        Next: 'Next image',
+      }}
       styles={{
         // Under the app's toasts, so a "copied" toast stays visible.
         root: {
           '--yarl__portal_zindex': 90,
           '--yarl__color_backdrop': 'rgb(0 0 0 / 0.94)',
-          '--yarl__counter_top': 'env(safe-area-inset-top, 0px)',
-          '--yarl__counter_left': 'env(safe-area-inset-left, 0px)',
+          '--yarl__counter_top': 'auto',
+          '--yarl__counter_bottom':
+            'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+          '--yarl__counter_left':
+            'calc(env(safe-area-inset-left, 0px) + 12px)',
         },
-        // Clear of the status bar and notch in the installed app.
+        // A full-width header: back and file name on the left, metadata and
+        // actions on the right, clear of the status bar and notch.
         toolbar: {
-          top: 'env(safe-area-inset-top, 0px)',
-          right: 'env(safe-area-inset-right, 0px)',
+          top: 0,
+          right: 0,
+          bottom: 'auto',
+          left: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-start',
+          gap: 4,
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 4px)',
+          paddingRight: 'calc(env(safe-area-inset-right, 0px) + 4px)',
+          paddingBottom: 12,
+          paddingLeft: 'calc(env(safe-area-inset-left, 0px) + 4px)',
+          background:
+            'linear-gradient(to bottom, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.35) 55%, transparent)',
         },
       }}
     />

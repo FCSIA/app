@@ -14,7 +14,6 @@ import type { Id } from '~/apps/convex/src/_generated/dataModel';
 import type { ClubChannelMessage } from '@/components/clubs/types';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { DeveloperBadge } from '@/components/ui/developer-badge';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardGroup } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -51,18 +50,19 @@ export function PinnedMessagesButton({
           <Button
             type="button"
             variant="ghost"
-            size={messages.length ? "compact" : "icon-compact"}
-            leadingIcon={messages.length ? Pin : undefined}
-            aria-label={`${messages.length}${hasMore ? '+' : ''} pinned ${messages.length === 1 ? 'message' : 'messages'}`}
+            size="icon-compact"
+            badge={messages.length}
+            aria-label={`Pinned messages${hasMore ? ' (more available)' : ''}`}
           >
-            {messages.length ? <Badge>{messages.length}{hasMore ? '+' : ''}</Badge> : <Pin />}
+            <Pin />
           </Button>
         </PopoverTrigger>
       </Tooltip>
       <PopoverContent
+        inset="none"
         side="bottom"
         align="start"
-        className="w-96 max-w-[calc(100vw-2rem)] overflow-hidden p-0"
+        className="w-96 max-w-[calc(100vw-2rem)] overflow-hidden"
       >
         <div className="flex items-center justify-between border-b px-3 py-2.5">
           <p className="text-sm font-semibold">Pinned messages</p>

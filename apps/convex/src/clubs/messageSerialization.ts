@@ -21,6 +21,8 @@ export function attachmentFileFields(attachment: Doc<"clubChannelMessageAttachme
     fileUrl: attachment.fileUrl,
     mimeType: attachment.mimeType,
     size: attachment.size,
+    width: attachment.width,
+    height: attachment.height,
     createdAt: new Date(attachment.createdAt).toISOString(),
   };
 }

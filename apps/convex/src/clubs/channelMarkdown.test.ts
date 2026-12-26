@@ -48,6 +48,19 @@ describe("portable club message bodies", () => {
     ).toEqual(["sreyas", "leaders"]);
   });
 
+  test("separates a linked mention from an immediately following word", () => {
+    expect(markdownToPlainText("[@all](user://all)We meet")).toBe("@all We meet");
+    expect(markdownToPlainText("[@all](user://all), meet")).toBe("@all, meet");
+    expect(markdownToPlainText("[@all](user://all) meet")).toBe("@all meet");
+  });
+
+  test("keeps whiteboard links usable in plain text", () => {
+    const url = "https://app.example/clubs/c/channels/ch?view=whiteboard&board=b";
+    expect(markdownToPlainText(`[Sketch](${url})`)).toBe(`Sketch (${url})`);
+    expect(markdownToPlainText(`[Sketch \\[A\\]](${url})`)).toBe(`Sketch [A] (${url})`);
+    expect(markdownToPlainText("[Other](https://example.com/)")).toBe("Other");
+  });
+
   test("detects inline images so uploads stay inside the attachment boundary", () => {
     expect(hasInlineMarkdownImage("![tracking pixel](https://example.com/pixel.png)")).toBe(true);
     expect(hasInlineMarkdownImage("![reference][avatar]")).toBe(true);

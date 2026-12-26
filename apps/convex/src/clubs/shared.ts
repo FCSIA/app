@@ -18,6 +18,8 @@ const channelAttachmentValidator = v.object({
   fileUrl: v.string(),
   mimeType: v.optional(v.string()),
   size: v.optional(v.number()),
+  width: v.optional(v.number()),
+  height: v.optional(v.number()),
   createdAt: v.string(),
   messageId: v.id("clubChannelMessages"),
   threadRootId: v.optional(v.id("clubChannelMessages")),

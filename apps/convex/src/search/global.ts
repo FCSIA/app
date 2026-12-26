@@ -28,7 +28,6 @@ const personResultValidator = v.object({
 const channelResultValidator = v.object({
   _id: v.id("clubChannels"),
   name: v.string(),
-  description: v.union(v.string(), v.null()),
   visibility: clubChannelVisibilityValidator,
   club: v.object({
     _id: v.id("clubs"),
@@ -104,7 +103,6 @@ export const palette = query({
     const channels: Array<{
       _id: Id<"clubChannels">;
       name: string;
-      description: string | null;
       visibility: ClubChannelVisibility;
       club: { _id: Id<"clubs">; name: string };
     }> = [];
@@ -120,7 +118,7 @@ export const palette = query({
 
       const matchingChannels = channelRows.filter((channel) =>
         matchesSearch(
-          `${channel.name} ${channel.description ?? ""} ${club.name}`,
+          `${channel.name} ${club.name}`,
           search,
         ),
       );
@@ -137,7 +135,6 @@ export const palette = query({
         channels.push({
           _id: channel._id,
           name: channel.name,
-          description: channel.description ?? null,
           visibility: channel.visibility,
           club: clubSummary(club),
         });

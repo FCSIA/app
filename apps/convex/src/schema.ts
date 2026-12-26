@@ -879,6 +879,7 @@ export const schema = defineSchema({
     // means on.
     whiteboardsEnabled: v.optional(v.boolean()),
     name: v.string(),
+    // Legacy field awaiting clearChannelDescriptions and subsequent removal.
     description: v.optional(v.string()),
     visibility: clubChannelVisibilityValidator,
     createdById: v.id("users"),
@@ -1139,6 +1140,8 @@ export const schema = defineSchema({
     fileUrl: v.string(),
     mimeType: v.optional(v.string()),
     size: v.optional(v.number()),
+    width: v.optional(v.number()),
+    height: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index("by_messageId_and_createdAt", ["messageId", "createdAt"])
@@ -1150,6 +1153,8 @@ export const schema = defineSchema({
     fileName: v.string(),
     mimeType: v.string(),
     size: v.number(),
+    width: v.optional(v.number()),
+    height: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index("by_storageId", ["storageId"]),
@@ -1290,6 +1295,7 @@ export const schema = defineSchema({
   })
     .index("by_clubId", ["clubId"])
     .index("by_clubId_and_status", ["clubId", "status"])
+    .index("by_clubId_and_status_and_startAt", ["clubId", "status", "startAt"])
     .index("by_status_and_startAt", ["status", "startAt"])
     .index("by_startAt", ["startAt"])
     // DRAFT and APPROVED were never set on an event; sponsors' decisions live

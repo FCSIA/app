@@ -45,7 +45,6 @@ export async function insertClubChannel(
     accessUnitId?: Id<"clubUnits">;
     postingPolicy: PostingPolicy;
     name: string;
-    description: string | undefined;
     visibility: Doc<"clubChannels">["visibility"];
     createdById: Id<"users">;
     now: number;

@@ -12,6 +12,7 @@ import { recordUploadUsage } from "./quota";
 import {
   STAGED_CHAT_ATTACHMENT_TTL_MS,
   assertStagedChatAttachmentOwner,
+  normalizeChatAttachmentDimensions,
   normalizeChatAttachmentFileName,
   validateChatAttachmentMetadata,
 } from "./chatAttachments";
@@ -257,15 +258,23 @@ export const finalizeChatAttachmentMutation = internalMutation({
     uploadIntentId: v.id("uploadIntents"),
     storageId: v.id("_storage"),
     fileName: v.string(),
+    width: v.optional(v.number()),
+    height: v.optional(v.number()),
   },
   returns: v.object({
     attachmentUploadId: v.id("clubChannelAttachmentUploads"),
     fileName: v.string(),
     mimeType: v.string(),
     size: v.number(),
+    width: v.optional(v.number()),
+    height: v.optional(v.number()),
   }),
   handler: async (ctx, args) => {
     const user = await getCurrentAppUser(ctx);
+    const requestedDimensions = normalizeChatAttachmentDimensions(
+      args.width,
+      args.height,
+    );
     await claimUploadIntent(ctx, {
       uploadIntentId: args.uploadIntentId,
       storageId: args.storageId,
@@ -278,11 +287,16 @@ export const finalizeChatAttachmentMutation = internalMutation({
       .unique();
     if (existing) {
       assertStagedChatAttachmentOwner(existing, user._id);
+      const existingDimensions = normalizeChatAttachmentDimensions(
+        existing.width,
+        existing.height,
+      );
       return {
         attachmentUploadId: existing._id,
         fileName: existing.fileName,
         mimeType: existing.mimeType,
         size: existing.size,
+        ...existingDimensions,
       };
     }
 
@@ -307,6 +321,7 @@ export const finalizeChatAttachmentMutation = internalMutation({
       fileName,
       mimeType: validated.mimeType,
       size: validated.size,
+      ...requestedDimensions,
       createdAt: Date.now(),
     });
     await ctx.scheduler.runAfter(
@@ -320,16 +335,43 @@ export const finalizeChatAttachmentMutation = internalMutation({
       fileName,
       mimeType: validated.mimeType,
       size: validated.size,
+      ...requestedDimensions,
     };
   },
 });
 
 export const finalizeChatAttachment = action({
-  args: { uploadIntentId: v.id("uploadIntents"), storageId: v.id("_storage"), fileName: v.string() },
-  returns: v.object({ attachmentUploadId: v.id("clubChannelAttachmentUploads"), fileName: v.string(), mimeType: v.string(), size: v.number() }),
-  handler: async (ctx, args): Promise<{ attachmentUploadId: Id<"clubChannelAttachmentUploads">; fileName: string; mimeType: string; size: number }> => {
+  args: {
+    uploadIntentId: v.id("uploadIntents"),
+    storageId: v.id("_storage"),
+    fileName: v.string(),
+    width: v.optional(v.number()),
+    height: v.optional(v.number()),
+  },
+  returns: v.object({
+    attachmentUploadId: v.id("clubChannelAttachmentUploads"),
+    fileName: v.string(),
+    mimeType: v.string(),
+    size: v.number(),
+    width: v.optional(v.number()),
+    height: v.optional(v.number()),
+  }),
+  handler: async (ctx, args): Promise<{
+    attachmentUploadId: Id<"clubChannelAttachmentUploads">;
+    fileName: string;
+    mimeType: string;
+    size: number;
+    width?: number;
+    height?: number;
+  }> => {
+    const dimensions = normalizeChatAttachmentDimensions(args.width, args.height);
     await validateStoredUpload(ctx, { uploadIntentId: args.uploadIntentId, storageId: args.storageId, purpose: "CHAT_ATTACHMENT" });
-    return ctx.runMutation(internal.uploads.files.finalizeChatAttachmentMutation, args);
+    return ctx.runMutation(internal.uploads.files.finalizeChatAttachmentMutation, {
+      uploadIntentId: args.uploadIntentId,
+      storageId: args.storageId,
+      fileName: args.fileName,
+      ...dimensions,
+    });
   },
 });
 

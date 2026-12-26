@@ -34,6 +34,29 @@ export function normalizeChatAttachmentFileName(fileName: string) {
   return normalized;
 }
 
+const MAX_CHAT_ATTACHMENT_DIMENSION = 100_000;
+
+/** Image dimensions are optional, but when present they must be a positive pair. */
+export function normalizeChatAttachmentDimensions(
+  width: number | undefined,
+  height: number | undefined,
+) {
+  if (width === undefined && height === undefined) return {};
+  if (
+    width === undefined ||
+    height === undefined ||
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    width > MAX_CHAT_ATTACHMENT_DIMENSION ||
+    height > MAX_CHAT_ATTACHMENT_DIMENSION
+  ) {
+    throw new ConvexError("Image dimensions are invalid");
+  }
+  return { width, height };
+}
+
 export function validateChatAttachmentMetadata(metadata: StorageMetadataInput) {
   const mimeType = normalizeStoredFileMime(
     metadata.contentType ?? "application/octet-stream",
@@ -101,6 +124,10 @@ export async function consumeStagedChatAttachments(
     ) {
       throw new ConvexError("Attachment metadata changed");
     }
+    const dimensions = normalizeChatAttachmentDimensions(
+      staged.width,
+      staged.height,
+    );
     const fileUrl = await ctx.storage.getUrl(staged.storageId);
     if (!fileUrl) throw new ConvexError("Attachment upload not found");
 
@@ -112,6 +139,7 @@ export async function consumeStagedChatAttachments(
       fileUrl,
       mimeType: authoritative.mimeType,
       size: authoritative.size,
+      ...dimensions,
       createdAt: Date.now(),
     });
     await ctx.db.delete(staged._id);

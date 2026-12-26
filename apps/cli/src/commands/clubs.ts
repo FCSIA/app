@@ -155,7 +155,6 @@ const channelsList: CommandSpec = {
         channels: channels.map((channel) => ({
           id: channel._id,
           name: sanitizeRemoteText(channel.name),
-          description: channel.description ? sanitizeRemoteText(channel.description) : null,
           visibility: channel.visibility,
         })),
       });
@@ -166,12 +165,11 @@ const channelsList: CommandSpec = {
       return;
     }
     out.table(
-      ["ID", "Name", "Visibility", "About"],
+      ["ID", "Name", "Visibility"],
       channels.map((channel) => [
         channel._id,
         sanitizeRemoteText(channel.name),
         channel.visibility.toLowerCase().replace(/_/g, " "),
-        channel.description ? preview(channel.description, 50) : "",
       ]),
     );
   },

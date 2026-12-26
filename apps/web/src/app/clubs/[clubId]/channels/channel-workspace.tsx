@@ -70,7 +70,11 @@ import { clubChannelViewQuery, parseClubChannelLink } from '~/apps/shared/routes
 import { FailedSends } from './_components/failed-send';
 import { richBodyOf } from './_components/message-body';
 import { ChannelSearch } from './_components/channel-search';
+import type { ViewerImage } from '@/components/media/image-viewer';
+import { reconcileViewerSelection } from '@/components/chat/viewer-selection';
+import { isWebPreviewableImage } from '~/apps/shared/chat/attachments';
 import {
+  attachmentToViewerImage,
   ImageViewer,
   ImageViewerContext,
   type ImageViewerRequest,
@@ -137,7 +141,7 @@ export function ChannelWorkspace() {
   const rootComposerRef = useRef<ChannelMessageComposerHandle>(null);
   const replyComposerRef = useRef<ChannelMessageComposerHandle>(null);
   const [imageViewer, setImageViewer] = useState<
-    (ImageViewerRequest & { open: boolean }) | null
+    { id: string; index: number } | null
   >(null);
 
   // The workspace is intentionally persistent across channel navigation. Clear
@@ -190,6 +194,7 @@ export function ChannelWorkspace() {
   }, [replyingToMessageId, editingMessageId]);
   // Clubs can turn whiteboards off; a stale whiteboard link then shows chat.
   const whiteboardsEnabled = conversationContext?.whiteboardsEnabled ?? false;
+  const hasWhiteboards = whiteboardsEnabled && !!conversationContext?.hasWhiteboards;
   const showWhiteboard = whiteboardRequested && whiteboardsEnabled;
   const mentionContext = useQuery(
     api.clubs.channels.getMentionContext,
@@ -393,6 +398,17 @@ export function ChannelWorkspace() {
     () => [...timelineMessages, ...threadReplies],
     [threadReplies, timelineMessages],
   );
+  const conversationImages = useMemo<ViewerImage[]>(
+    () =>
+      flattenedMessages.flatMap((message) =>
+        message.attachments
+          .filter((attachment) =>
+            isWebPreviewableImage(attachment.mimeType, attachment.fileName),
+          )
+          .map(attachmentToViewerImage),
+      ),
+    [flattenedMessages],
+  );
   const friendshipTargetIds = useMemo(
     () =>
       [
@@ -441,10 +457,21 @@ export function ChannelWorkspace() {
     setReportReason('');
   };
 
-  const openImageViewer = useCallback(
-    (request: ImageViewerRequest) => setImageViewer({ ...request, open: true }),
-    [],
-  );
+  const openImageViewer = useCallback((request: ImageViewerRequest) => {
+    const id = request.images[request.index]?.id;
+    if (!id) return;
+    const index = conversationImages.findIndex((image) => image.id === id);
+    if (index >= 0) setImageViewer({ id, index });
+  }, [conversationImages]);
+  const viewerIndex = imageViewer
+    ? Math.max(0, conversationImages.findIndex((image) => image.id === imageViewer.id))
+    : 0;
+  useEffect(() => {
+    setImageViewer((current) => {
+      if (!current) return null;
+      return reconcileViewerSelection(current, conversationImages);
+    });
+  }, [conversationImages]);
 
   const copyMessageText = (message: ClubChannelMessage) => {
     copyText(message.body).then(
@@ -628,7 +655,7 @@ export function ChannelWorkspace() {
       />
       <div className="flex shrink-0 items-center gap-1">
         <div className="hidden items-center gap-1 sm:flex">
-          {whiteboardsEnabled ? (
+          {hasWhiteboards ? (
             <TabsSubtle
               selectedIndex={showWhiteboard ? 1 : 0}
               onSelect={(index) =>
@@ -761,6 +788,7 @@ export function ChannelWorkspace() {
             placeholder="Reply in thread…"
             submitLabel="Reply"
             canCreatePoll={conversationContext.canCreatePolls}
+            whiteboard={{ clubId, channelId, enabled: whiteboardsEnabled }}
             onMentionIntent={() => setMentionContextRequested(true)}
           />
         ) : selectedThread.isDeleted ? (
@@ -778,7 +806,7 @@ export function ChannelWorkspace() {
 
   return (
     <ImageViewerContext.Provider value={openImageViewer}>
-      <MediaPlaybackContext.Provider value={!imageViewer?.open}>
+      <MediaPlaybackContext.Provider value={!imageViewer}>
         <ClubWorkspace
           title={title}
           rightPane={rightPane}
@@ -944,6 +972,7 @@ export function ChannelWorkspace() {
                       }
                       isPending={sendingMode === 'root'}
                       suggestionEntries={suggestionEntries}
+                      whiteboard={{ clubId, channelId, enabled: whiteboardsEnabled }}
                       placeholder={
                         replyingToMessage
                           ? `Reply to ${displayName(replyingToMessage.author)}`
@@ -1014,12 +1043,14 @@ export function ChannelWorkspace() {
       </MediaPlaybackContext.Provider>
       {imageViewer ? (
         <ImageViewer
-          images={imageViewer.images}
-          index={imageViewer.index}
-          open={imageViewer.open}
-          onClose={() =>
-            setImageViewer((current) => current && { ...current, open: false })
-          }
+          images={conversationImages}
+          index={conversationImages.some((image) => image.id === imageViewer.id) ? viewerIndex : Math.min(imageViewer.index, conversationImages.length - 1)}
+          open={conversationImages.length > 0}
+          onIndexChange={(index) => {
+            const id = conversationImages[index]?.id;
+            if (id) setImageViewer({ id, index });
+          }}
+          onClose={() => setImageViewer(null)}
         />
       ) : null}
     </ImageViewerContext.Provider>

@@ -41,7 +41,7 @@ async function fixture() {
     });
     const attachmentId = await ctx.db.insert('clubChannelMessageAttachments', {
       messageId: replyId, fileName: 'old-proof.pdf', fileUrl: 'https://example.com/proof.pdf',
-      mimeType: 'application/pdf', createdAt: 2,
+      mimeType: 'application/pdf', width: 1280, height: 720, createdAt: 2,
     });
     for (let index = 0; index < 305; index++) {
       await ctx.db.insert('clubChannelMessages', {
@@ -80,6 +80,7 @@ describe('channel attachment library', () => {
     expect(page.isDone).toBe(true);
     expect(attachments).toMatchObject([{
       _id: attachmentId, messageId: replyId, threadRootId: rootId, fileName: 'old-proof.pdf',
+      width: 1280, height: 720,
     }]);
   });
 

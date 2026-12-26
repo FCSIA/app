@@ -61,6 +61,7 @@ describe("clubs", () => {
       expect.objectContaining({ id: "chan1", name: "builds", visibility: "PUBLIC" }),
       expect.objectContaining({ id: "chan2", name: "leaders", visibility: "RESTRICTED" }),
     ]);
+    expect(channels[0]).not.toHaveProperty("description");
   });
 
   test("reads a channel's messages and refuses one you can't read", async () => {

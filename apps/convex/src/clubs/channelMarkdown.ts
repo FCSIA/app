@@ -1,6 +1,6 @@
 import { INLINE_MARKDOWN_IMAGE_SOURCE, MENTION_MARKDOWN_LINK } from "../../../shared/chat/protocol";
 
-const MARKDOWN_LINK = /!?\[([^\]]*)\]\((?:\\.|[^)])*\)/g;
+const MARKDOWN_LINK = /!?\[((?:\\.|[^\]\\])*)\]\((?:\\.|[^)])*\)/g;
 const MARKDOWN_AUTOLINK = /<((?:https?:\/\/)[^>]+)>/g;
 const FENCED_CODE = /```[^\n]*\n([\s\S]*?)```/g;
 const INLINE_CODE = /`([^`\n]+)`/g;
@@ -20,6 +20,19 @@ export function markdownToPlainText(markdown: string) {
     .replace(/\r\n?/g, "\n")
     .replace(FENCED_CODE, "$1")
     .replace(INLINE_CODE, "$1")
+    .replace(/\[((?:\\.|[^\]\\])+)\]\((https?:\/\/[^\s)]+)\)/g, (source, label: string, href: string) => {
+      try {
+        const url = new URL(href);
+        return /^\/clubs\/[^/]+\/channels\/[^/]+$/.test(url.pathname) &&
+          url.searchParams.get("view") === "whiteboard" && url.searchParams.has("board")
+          ? `${label} (${href})` : source;
+      } catch {
+        return source;
+      }
+    })
+    // A mention is an inline node; adjacent typed words need a boundary in
+    // the plain-text projection even when the Markdown has no space there.
+    .replace(/\[([^\]]+)\]\(user:\/\/[A-Za-z0-9_-]+\)(?=[\p{L}\p{N}_])/gu, "$1 ")
     .replace(MARKDOWN_LINK, "$1")
     .replace(MARKDOWN_AUTOLINK, "$1")
     .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-+*]\s+|\d+[.)]\s+)/gm, "")

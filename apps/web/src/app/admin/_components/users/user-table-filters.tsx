@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import type { Table } from '@tanstack/react-table';
-import { ChevronDown, CircleHelp, ListFilter, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, CircleHelp, ListFilter, X } from 'lucide-react';
 import { USER_FILTER_KEYS, USER_FILTERS, type UserFilter } from '~/apps/shared/admin-user-filters';
 import { schoolYearLabel } from '~/apps/shared/school-time';
 import { Button } from '@/components/ui/button';
+import { DataTableMobileMore } from '@/components/data/data-table-section';
 import { Command, CommandInputSlot, CommandItem, CommandList } from '@/components/ui/command';
 import { DataTableSearch, DataTableSearchInput } from '@/components/ui/data-table';
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
@@ -121,30 +122,28 @@ export function UserFilterBar({ roster }: { roster: RosterFilters }) {
   );
 }
 
-export function UserFilterTools({ roster }: { roster: RosterFilters }) {
+function UserSearchHelp({ roster, labelled = false }: { roster: RosterFilters; labelled?: boolean }) {
+  return <Popover>
+    <PopoverTrigger asChild>
+      <Button type="button" variant="ghost" size={labelled ? 'default' : 'icon'} aria-label="User search help" leadingIcon={labelled ? CircleHelp : undefined}>{labelled ? 'Search help' : <CircleHelp />}</Button>
+    </PopoverTrigger>
+    <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] text-sm">
+      <p className="font-medium">Search users</p>
+      <p className="mt-2 text-muted-foreground">Search by name, ID, or email, or combine filters such as <code>grade:11 status:active</code>. Quote phrases and use <code>-</code> to exclude a term.</p>
+      <p className="mt-2 text-muted-foreground">Fields include name, id, email, grade, major, minor, role, status, flex, and password. Flex credits and attendance cover the {schoolYearLabel(roster.schoolYear)} school year.</p>
+    </PopoverContent>
+  </Popover>;
+}
+
+export function UserFilterTools({ roster, table }: { roster: RosterFilters; table: Table<AdminUserRecord> }) {
   const selectedCount = USER_FILTER_KEYS.filter((key) => roster.filters[key]?.length).length;
   return (
     <>
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button type="button" variant="ghost" size="icon" aria-label="User search help"><CircleHelp /></Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-80 text-sm">
-          <p className="font-medium">Search users</p>
-          <p className="mt-2 text-muted-foreground">
-            Search by name, ID, or email, or combine filters such as <code>grade:11 status:active</code>.
-            Quote phrases and use <code>-</code> to exclude a term.
-          </p>
-          <p className="mt-2 text-muted-foreground">
-            Fields include name, id, email, grade, major, minor, role, status, flex, and password.
-            Flex credits and attendance cover the {schoolYearLabel(roster.schoolYear)} school year.
-          </p>
-        </PopoverContent>
-      </Popover>
+      <div className="hidden md:block"><UserSearchHelp roster={roster} /></div>
       <div className="md:hidden">
         <Drawer>
           <DrawerTrigger asChild>
-            <Button type="button" variant="tertiary" size="icon" aria-label={`User filters${selectedCount ? ` (${selectedCount})` : ''}`}><SlidersHorizontal /></Button>
+            <Button type="button" variant="tertiary" size="icon" aria-label={`User filters${selectedCount ? ` (${selectedCount})` : ''}`}><ListFilter /></Button>
           </DrawerTrigger>
           <DrawerContent>
             <DrawerHeader>
@@ -166,6 +165,7 @@ export function UserFilterTools({ roster }: { roster: RosterFilters }) {
           </DrawerContent>
         </Drawer>
       </div>
+      <DataTableMobileMore table={table} help={<UserSearchHelp roster={roster} labelled />} />
     </>
   );
 }
@@ -202,7 +202,7 @@ export function UserRosterSearch({ table, search, error, onSearchChange }: {
             </CommandInputSlot>
           </DataTableSearch>
         </PopoverAnchor>
-        <PopoverContent align="start" className="w-[min(24rem,calc(100vw-2rem))] p-0" onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
+        <PopoverContent inset="none" align="start" className="w-[min(24rem,calc(100vw-2rem))]" onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
           <CommandList aria-label={`${field ?? ''} suggestions`}>
             {options.map(({ value, label }) => (
               <CommandItem key={value} value={value} onSelect={() => {

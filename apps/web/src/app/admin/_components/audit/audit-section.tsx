@@ -1,9 +1,9 @@
 'use client';
 
 import { Fragment, useEffect, useState } from 'react';
-import { CircleHelp, SlidersHorizontal, X } from 'lucide-react';
+import { CircleHelp, ListFilter, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { DataTableCount, DataTableSection } from '@/components/data/data-table-section';
+import { DataTableCount, DataTableMobileMore, DataTableSection } from '@/components/data/data-table-section';
 import {
   DataTableViewOptions,
 } from '@/components/ui/data-table';
@@ -81,8 +81,8 @@ export function AuditSection() {
           <>
           <div className="flex items-center gap-2">
             <AuditSearch audit={audit} table={table} />
-            <DataTableViewOptions table={table} className="ml-auto" />
-            <Popover>
+            <DataTableViewOptions table={table} className="ml-auto hidden md:inline-flex" />
+            <div className="hidden md:block"><Popover>
               <PopoverTrigger asChild>
                 <Button
                   type="button"
@@ -104,7 +104,7 @@ export function AuditSection() {
                   ))}
                 </dl>
               </PopoverContent>
-            </Popover>
+            </Popover></div>
             <div className="md:hidden">
               <Drawer>
                 <DrawerTrigger asChild>
@@ -114,7 +114,7 @@ export function AuditSection() {
                     size="icon"
                     aria-label={`Filters${audit.auditFilterChips.length ? ` (${audit.auditFilterChips.length})` : ''}`}
                   >
-                    <SlidersHorizontal />
+                    <ListFilter />
                   </Button>
                 </DrawerTrigger>
                 <DrawerContent>
@@ -157,7 +157,16 @@ export function AuditSection() {
                 </DrawerContent>
               </Drawer>
             </div>
-            <DataTableCount>{count}</DataTableCount>
+            <DataTableMobileMore table={table} help={<Popover>
+              <PopoverTrigger asChild><Button variant="ghost" leadingIcon={CircleHelp}>Search help</Button></PopoverTrigger>
+              <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] text-sm">
+                <p className="font-medium">Search activity</p>
+                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-muted-foreground">
+                  {SEARCH_HELP.map(([term, meaning]) => <Fragment key={term}><dt className="font-mono text-xs leading-5 text-foreground">{term}</dt><dd>{meaning}</dd></Fragment>)}
+                </dl>
+              </PopoverContent>
+            </Popover>} />
+            <span className="hidden md:inline"><DataTableCount>{count}</DataTableCount></span>
           </div>
           {audit.advancedError ? (
             <p

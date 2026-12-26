@@ -7,7 +7,7 @@ import type { UserFilter } from '~/apps/shared/admin-user-filters';
 import { SCHOOL_TIME_ZONE } from '~/apps/shared/school-time';
 import { displayName } from '~/apps/shared/user-name';
 
-import { createContext, forwardRef, useContext, useState } from 'react';
+import { createContext, forwardRef, useContext, useRef, useState } from 'react';
 import type { HeaderContext } from '@tanstack/react-table';
 import { useSearchParams } from 'next/navigation';
 import { KeyRound, Trash2, UserCheck, UserX } from 'lucide-react';
@@ -24,8 +24,9 @@ import {
   type ColumnDef,
 } from '@/components/ui/data-table';
 import { AdminDataTable } from '../admin-data-table';
-import { Card, CardDescription, CardFooter, CardGroup, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardDescription, CardGroup, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tooltip } from '@/components/ui/tooltip';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -74,9 +75,13 @@ function RoleSummary({ roles }: { roles: string[] }) {
       title={fullLabel}
     >
       {visibleRoles.map((role) => (
-        <Badge key={role} variant="solid" size="sm" className="shrink-0">
-          {formatRoleLabel(role)}
-        </Badge>
+        role.toUpperCase() === 'STUDENT' ? (
+          <span key={role} className="shrink-0">{formatRoleLabel(role)}</span>
+        ) : (
+          <Badge key={role} variant="solid" size="sm" className="shrink-0">
+            {formatRoleLabel(role)}
+          </Badge>
+        )
       ))}
       {overflowCount > 0 ? (
         <Badge variant="solid" color="gray" size="sm" className="shrink-0">
@@ -87,20 +92,20 @@ function RoleSummary({ roles }: { roles: string[] }) {
   );
 }
 
-const IconActionButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(
-  function IconActionButton({ label, children, ...props }, ref) {
+const IconActionButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string; text?: string }>(
+  function IconActionButton({ label, text, children, ...props }, ref) {
     return (
       <Tooltip content={label} side="top" delayDuration={250}>
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size={text ? 'default' : 'icon-sm'}
           {...props}
           ref={ref}
           aria-label={label}
           title={label}
         >
-          {children}
+          {children}{text ? <span>{text}</span> : null}
         </Button>
       </Tooltip>
     );
@@ -111,9 +116,11 @@ function ResetPasswordAction({
   user,
   disabled,
   onResetPassword,
+  labelled = false,
 }: {
   user: AdminUserRecord;
   disabled: boolean;
+  labelled?: boolean;
   onResetPassword: (user: AdminUserRecord) => Promise<string | undefined>;
 }) {
   const [open, setOpen] = useState(false);
@@ -136,7 +143,7 @@ function ResetPasswordAction({
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger asChild>
-        <IconActionButton label={label} disabled={disabled}>
+        <IconActionButton label={label} text={labelled ? 'Reset password' : undefined} disabled={disabled}>
           <KeyRound className="size-4" />
         </IconActionButton>
       </AlertDialogTrigger>
@@ -327,11 +334,15 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
     });
   };
 
-  const userActions = (user: AdminUserRecord) => (
+  const personTriggerRef = useRef<HTMLElement | null>(null);
+  const [personId, setPersonId] = useState<string | null>(null);
+  const person = users.find((user) => user._id === personId);
+  const userActions = (user: AdminUserRecord, labelled = false) => (
     <>
-      {canManage(user) || isSuperAdmin ? (
+      <span className={labelled ? "flex items-center justify-start" : "flex items-center justify-center"}>{canManage(user) || isSuperAdmin ? (
         <UserPermissionsPopover
           user={user}
+          labelled={labelled}
           isSuperAdmin={isSuperAdmin}
           canEditRoles={canManage(user)}
           isPending={isUserPending(user._id)}
@@ -339,23 +350,26 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
           onSetDeveloper={onSetDeveloper}
         />
       ) : null}
-      {canResetPassword(user) && user._id !== currentUserId ? (
+      </span><span className={labelled ? "flex items-center justify-start" : "flex items-center justify-center"}>{canResetPassword(user) && user._id !== currentUserId ? (
         <ResetPasswordAction
           user={user}
           disabled={isUserPending(user._id)}
           onResetPassword={onResetPassword}
+          labelled={labelled}
         />
       ) : null}
-      {isSuperAdmin && user._id !== currentUserId && !isPrivilegedAccount(user) ? (
+      </span><span className={labelled ? "flex items-center justify-start" : "flex items-center justify-center"}>{isSuperAdmin && user._id !== currentUserId && !isPrivilegedAccount(user) ? (
         <ImpersonateUserAction
           userId={user._id}
           name={displayName(user)}
+          labelled={labelled}
         />
       ) : null}
-      {canManage(user) && user._id !== currentUserId ? (
+      </span><span className={labelled ? "flex items-center justify-start" : "flex items-center justify-center"}>{canManage(user) && user._id !== currentUserId ? (
         user.isActive ? (
           <IconActionButton
             label={`Deactivate ${displayName(user)}`}
+            text={labelled ? 'Deactivate' : undefined}
             onClick={() => onDeactivate(user._id)}
             disabled={isUserPending(user._id)}
             className="text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -365,6 +379,7 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
         ) : (
           <IconActionButton
             label={`Activate ${displayName(user)}`}
+            text={labelled ? 'Activate' : undefined}
             onClick={() => onActivate(user._id)}
             disabled={isUserPending(user._id)}
             className="text-tone-positive hover:bg-tone-positive/10 hover:text-tone-positive"
@@ -372,7 +387,7 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
             <UserCheck className="size-4" />
           </IconActionButton>
         )
-      ) : null}
+      ) : null}</span>
     </>
   );
 
@@ -477,7 +492,7 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
       enableResizing: false,
       enableHiding: false,
       cell: ({ row }) => (
-        <DataTableControls className="justify-end">{userActions(row.original)}</DataTableControls>
+        <DataTableControls className="grid grid-cols-4 items-center justify-end align-middle">{userActions(row.original)}</DataTableControls>
       ),
       meta: { label: 'Actions' },
     },
@@ -515,13 +530,14 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
   });
 
   return (
+    <>
     <AdminDataTable
       label="All Users"
       table={table}
       loading={isLoading}
       empty={emptyMessage}
       searchControl={<UserRosterSearch table={table} search={search} error={roster.searchError} onSearchChange={onSearchChange} />}
-      controls={<UserFilterTools roster={roster} />}
+      controls={<UserFilterTools roster={roster} table={table} />}
       count={countLabel}
       toolbarBelow={
         <>
@@ -557,7 +573,10 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
         ) : (
           <CardGroup border="none" corners="compact">
             {users.map((user) => (
-              <Card key={user._id}>
+              <Card key={user._id} onClick={() => {
+                personTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                setPersonId(user._id);
+              }}>
                 <CardHeader>
                   <CardTitle>
                     <span className="flex min-w-0 items-center justify-between gap-2">
@@ -569,20 +588,32 @@ function UserTableSection({ roster }: { roster: ReturnType<typeof useAdminUsers>
                     </span>
                   </CardTitle>
                   <CardDescription className="truncate">
-                    {[user.gradeLevel ? `Grade ${user.gradeLevel}` : null, (user.roles ?? []).map(formatRoleLabel).join(', '), user.roster?.flex ? `${user.roster.flex.earned} Flex credits` : null]
+                    {[(user.roles ?? []).map(formatRoleLabel).join(', '), user.gradeLevel ? `Grade ${user.gradeLevel}` : null]
                       .filter(Boolean)
                       .join(' · ')}
                   </CardDescription>
                 </CardHeader>
-                <CardFooter>
-                  <div className="flex items-center gap-1">{userActions(user)}</div>
-                </CardFooter>
               </Card>
             ))}
           </CardGroup>
         )
       }
     />
+    <Sheet open={!!person} onOpenChange={(open) => { if (!open) setPersonId(null); }}>
+      {person ? <SheetContent side="bottom" onCloseAutoFocus={(event) => {
+        if (personTriggerRef.current?.isConnected) {
+          event.preventDefault();
+          personTriggerRef.current.focus();
+        }
+      }}>
+        <SheetHeader>
+          <SheetTitle>{displayName(person)}</SheetTitle>
+          <SheetDescription>{[(person.roles ?? []).map(formatRoleLabel).join(', '), person.gradeLevel ? `Grade ${person.gradeLevel}` : null, !person.isActive ? 'Inactive' : null].filter(Boolean).join(' · ')}</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-col items-start gap-1 py-4">{userActions(person, true)}</div>
+      </SheetContent> : null}
+    </Sheet>
+    </>
   );
 }
 

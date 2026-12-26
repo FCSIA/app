@@ -20,9 +20,7 @@ User management is handled through Convex functions and the Users page under Adm
 - Stores dashboard widget order and optional desktop column positions for each user.
 
 Each admin page has its own URL and title. Open permitted destinations under
-**Admin** in the main sidebar or in **More** on mobile web. On narrow screens,
-user-table columns scroll horizontally. Filters and selection controls wrap
-to the available width, and pagination stays below the scrolling records.
+**Admin** in the main sidebar or in **More** on mobile web. On narrow screens, the Users page shows compact person rows. Open a row to access the actions permitted for that person; search, filters, and pagination remain available.
 
 The Users table opens with all users. The toolbar has searchable filters for grade, pathways, role, account
 status, password reset, and Flex Friday progress. Select multiple values in

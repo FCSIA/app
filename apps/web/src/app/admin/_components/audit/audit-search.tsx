@@ -40,7 +40,7 @@ export function AuditSearch({ audit, table }: { audit: ReturnType<typeof useAdmi
           </CommandInputSlot>
         </DataTableSearch>
       </PopoverAnchor>
-      <PopoverContent align="start" className="w-[min(32rem,calc(100vw-2rem))] p-0" onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
+      <PopoverContent inset="none" align="start" className="w-[min(32rem,calc(100vw-2rem))]" onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
         <CommandList aria-label={`${field} suggestions`}>
           {suggestions.map((suggestion) => <CommandItem key={suggestion.value} value={suggestion.value} onSelect={() => {
             if (!match) return;

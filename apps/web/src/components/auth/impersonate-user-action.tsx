@@ -20,9 +20,11 @@ import type { Id } from "~/apps/convex/src/_generated/dataModel";
 export function ImpersonateUserAction({
   userId,
   name,
+  labelled = false,
 }: {
   userId: Id<"users"> | string;
   name: string;
+  labelled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -74,11 +76,12 @@ export function ImpersonateUserAction({
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size={labelled ? "default" : "icon-sm"}
+          leadingIcon={labelled ? Eye : undefined}
           aria-label={`Impersonate ${name}`}
           onClick={() => setOpen(true)}
         >
-          <Eye className="size-4" />
+          {labelled ? "Impersonate" : <Eye className="size-4" />}
         </Button>
       </Tooltip>
       <AlertDialogContent>

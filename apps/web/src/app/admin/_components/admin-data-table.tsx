@@ -69,7 +69,7 @@ export function AdminDataTable<T>({
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {controls}
           <DataTableViewOptions table={table} className="hidden md:inline-flex" />
-          {count != null ? <DataTableCount>{count}</DataTableCount> : null}
+          {count != null ? <span className="hidden md:inline"><DataTableCount>{count}</DataTableCount></span> : null}
         </div>
       </SearchToolbarRow>
       {toolbarBelow}

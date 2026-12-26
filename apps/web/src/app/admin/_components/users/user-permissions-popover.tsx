@@ -11,6 +11,7 @@ import { getAssignableRoleOptions } from '../../_lib/user-roles';
 import type { AdminUserRecord } from '../../_lib/types';
 
 type UserPermissionsPopoverProps = {
+  labelled?: boolean;
   user: AdminUserRecord;
   isSuperAdmin: boolean;
   canEditRoles: boolean;
@@ -22,6 +23,7 @@ type UserPermissionsPopoverProps = {
 
 export function UserPermissionsPopover({
   user,
+  labelled = false,
   isSuperAdmin,
   canEditRoles,
   isPending,
@@ -43,11 +45,12 @@ export function UserPermissionsPopover({
       <DropdownTrigger render={
         <Button
           variant="ghost"
-          size="icon-sm"
+          size={labelled ? 'default' : 'icon-sm'}
+          leadingIcon={labelled ? ShieldCheck : undefined}
           aria-label={`Permissions for ${fullName}`}
           title="Permissions"
         >
-          <ShieldCheck />
+          {labelled ? 'Permissions' : <ShieldCheck />}
         </Button>
       } />
       <DropdownContent align="end" checkedIndices={[...checkedIndices, ...(user.isDeveloper ? [roleOptions.length] : [])]}>

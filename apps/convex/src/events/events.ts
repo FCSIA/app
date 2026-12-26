@@ -6,7 +6,7 @@ import { mutation, query } from "../_generated/server";
 import { getCurrentAppUser } from "../../lib/currentUser";
 import { serializeEventDetail, serializeEvents, serializedEventDetailValidator, serializedEventValidator } from "./serialize";
 import { publishEvent } from "./_publish";
-import { getClubContext } from "../clubs/access";
+import { getClubContext, getChannelViewerContext } from "../clubs/access";
 import { activeClubSponsorIds, clearPendingApprovals } from "./approvals";
 import {
   normalizeEventTitle,
@@ -47,6 +47,28 @@ export const list = query({
     events.sort((a, b) => a.startAt - b.startAt);
 
     return serializeEvents(ctx, events);
+  },
+});
+
+/** The caller supplies displayed club IDs in batches of at most ten. */
+export const nextForClubs = query({
+  args: { clubIds: v.array(v.id("clubs")), from: v.number() },
+  returns: v.array(v.object({ clubId: v.id("clubs"), title: v.string(), startAt: v.number() })),
+  handler: async (ctx, { clubIds, from }) => {
+    const user = await getCurrentAppUser(ctx);
+    if (clubIds.length > 10) throw new ConvexError("At most ten clubs are allowed");
+    const results = await Promise.all([...new Set(clubIds)].map(async (clubId) => {
+      // A club left or closed while the page is open just drops out of the answer.
+      const club = await ctx.db.get(clubId);
+      if (!club?.isActive) return null;
+      const context = await getChannelViewerContext(ctx, club, user);
+      if (!context.isMember && !context.isSponsor) return null;
+      const event = await ctx.db.query("events")
+        .withIndex("by_clubId_and_status_and_startAt", q => q.eq("clubId", clubId).eq("status", "PUBLISHED").gte("startAt", from))
+        .first();
+      return event ? { clubId, title: event.title, startAt: event.startAt } : null;
+    }));
+    return results.filter((event) => event !== null);
   },
 });
 

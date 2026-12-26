@@ -10,13 +10,7 @@ export function MyClubsWidget() {
     includeActivity: true,
   });
   return (
-    <Panel
-      title="My clubs"
-      href="/clubs"
-      count={data?.clubs.length}
-      loading={!data}
-      flush
-    >
+    <Panel title="My clubs" href="/clubs" loading={!data} flush>
       {data?.clubs.length ? (
         <CardGroup orientation="inline" corners="panel">
           {data.clubs.slice(0, 3).map((club) => (
@@ -24,13 +18,8 @@ export function MyClubsWidget() {
               key={club._id}
               club={club}
               density="compact"
-              meta={
-                club.unreadChannels
-                  ? `${club.unreadChannels}${club.unreadHasMore ? '+' : ''} unread ${club.unreadChannels === 1 && !club.unreadHasMore ? 'channel' : 'channels'}`
-                  : club.unreadHasMore
-                    ? 'Open club'
-                    : undefined
-              }
+              unreadChannels={club.unreadChannels}
+              unreadHasMore={club.unreadHasMore}
             />
           ))}
         </CardGroup>

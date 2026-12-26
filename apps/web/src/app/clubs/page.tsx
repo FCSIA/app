@@ -3,12 +3,13 @@
 import { isSuperAdmin } from "~/apps/shared/roles";
 import { displayName } from '~/apps/shared/user-name';
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useMutation, useQuery } from "@/lib/convex-react";
+import { useMutation, useQueries, useQuery } from "@/lib/convex-react";
 import { ArrowRight, Check, Shield, UsersRound, X } from "lucide-react";
 import { api } from "~/apps/convex/src/_generated/api";
 import { AppShell } from "@/components/layout/AppShell";
+import { useAnnouncementFeedClock } from "@/components/announcements/use-announcement-feed-clock";
 import { ClubListRow } from "@/components/clubs/club-list-row";
 import { ClubMark } from "@/components/media/club-mark";
 import { Badge } from "@/components/ui/badge";
@@ -50,8 +51,12 @@ function ClubsLandingWorkspace() {
   );
   const myData = useQuery(
     api.clubs.management.getMyClubs,
-    hasAdministrativeClubAccess ? "skip" : {},
+    hasAdministrativeClubAccess ? "skip" : { includeActivity: true, activityLimit: 10 },
   );
+  const minuteNow = useAnnouncementFeedClock(60_000);
+  // Asking from a fixed time keeps the query's arguments, and so its result, steady
+  // from minute to minute. Events that have started since are hidden below.
+  const [eventsFrom] = useState(() => Math.floor(Date.now() / 60_000) * 60_000);
   const invites =
     useQuery(
       api.clubs.management.listMyInvites,
@@ -60,6 +65,9 @@ function ClubsLandingWorkspace() {
   const respondToInvite = useMutation(api.clubs.invitations.respondToInvite);
 
   const myClubs = useMemo(() => {
+    const activityByClubId = new Map(
+      (myData?.clubs ?? []).map((club) => [club._id, club]),
+    );
     const entries = [
       ...(myData?.memberOf ?? []).map((c) => ({
         ...c,
@@ -70,14 +78,44 @@ function ClubsLandingWorkspace() {
         kind: "sponsor" as const,
       })),
     ];
-    const map = new Map<string, (typeof entries)[number]>();
-    for (const entry of entries) map.set(entry._id, entry);
+    const map = new Map<
+      string,
+      (typeof entries)[number] & {
+        unreadChannels?: number;
+        unreadHasMore?: boolean;
+      }
+    >();
+    for (const entry of entries) {
+      const activity = activityByClubId.get(entry._id);
+      map.set(entry._id, {
+        ...entry,
+        unreadChannels: activity?.unreadChannels,
+        unreadHasMore: activity?.unreadHasMore,
+      });
+    }
     return Array.from(map.values());
   }, [myData]);
+
+  const eventRequests = useMemo(() => {
+    if (hasAdministrativeClubAccess || !user) return {};
+    const requests: Record<string, { query: typeof api.events.events.nextForClubs; args: { clubIds: typeof myClubs[number]['_id'][]; from: number } }> = {};
+    for (let i = 0; i < myClubs.length; i += 10) {
+      requests[String(i)] = { query: api.events.events.nextForClubs, args: { clubIds: myClubs.slice(i, i + 10).map((club) => club._id), from: eventsFrom } };
+    }
+    return requests;
+  }, [hasAdministrativeClubAccess, user, myClubs, eventsFrom]);
+  const eventResults = useQueries(eventRequests);
+  const nextEventsByClubId = new Map<string, { title: string; startAt: number }>();
+  for (const result of Object.values(eventResults)) {
+    // The next event is extra: without it the club list still stands.
+    if (!result || result instanceof Error) continue;
+    for (const event of result) if (event.startAt >= minuteNow) nextEventsByClubId.set(event.clubId, event);
+  }
 
   const listedClubs = hasAdministrativeClubAccess
     ? (allClubsData ?? [])
     : myClubs;
+  const memberClubById = new Map(myClubs.map((club) => [club._id, club]));
   const isLoading = hasAdministrativeClubAccess
     ? allClubsData === undefined
     : myData === undefined;
@@ -167,14 +205,25 @@ function ClubsLandingWorkspace() {
           className="flex flex-col gap-2"
           aria-labelledby="club-list-heading"
         >
-          <h2 id="club-list-heading" className="text-sm font-semibold">
-            {hasAdministrativeClubAccess ? "All clubs" : "Your clubs"}{" "}
-            {!isLoading ? (
-              <span className="ml-2 font-normal tabular-nums text-muted-foreground">
-                {listedClubs.length}
-              </span>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="club-list-heading" className="text-sm font-semibold">
+              {hasAdministrativeClubAccess ? "All clubs" : "Your clubs"}{" "}
+              {!isLoading ? (
+                <span className="ml-2 font-normal tabular-nums text-muted-foreground">
+                  {listedClubs.length}
+                </span>
+              ) : null}
+            </h2>
+            {hasAdministrativeClubAccess || myClubs.length > 0 ? (
+              <Button asChild variant="tertiary" trailingIcon={ArrowRight}>
+                <Link href="/clubs/discover">
+                  {hasAdministrativeClubAccess
+                    ? "Search clubs"
+                    : "Discover more clubs"}
+                </Link>
+              </Button>
             ) : null}
-          </h2>
+          </div>
           {isLoading ? (
             <div className="flex flex-col gap-2 p-3">
               {CLUB_SKELETON_IDS.map((id) => (
@@ -187,26 +236,34 @@ function ClubsLandingWorkspace() {
               border="outlined"
               className={cn("bg-card", CARD_SURFACE_FOREGROUND)}
             >
-              {listedClubs.map((club) => (
-                <ClubListRow
-                  key={club._id}
-                  club={club}
-                  badge={
-                    !hasAdministrativeClubAccess &&
-                    "kind" in club &&
-                    club.kind === "sponsor" ? (
-                      <Badge
-                        variant="solid"
-                        color="indigo"
-                        className="shrink-0"
-                      >
-                        <Shield data-icon="inline-start" />
-                        Sponsor
-                      </Badge>
-                    ) : undefined
-                  }
-                />
-              ))}
+              {listedClubs.map((club) => {
+                const memberClub = memberClubById.get(club._id);
+                return (
+                  <ClubListRow
+                    key={club._id}
+                    club={club}
+                    unreadChannels={memberClub?.unreadChannels}
+                    unreadHasMore={memberClub?.unreadHasMore}
+                    nextEvent={
+                      memberClub
+                        ? nextEventsByClubId.get(club._id)
+                        : undefined
+                    }
+                    badge={
+                      memberClub?.kind === "sponsor" ? (
+                        <Badge
+                          variant="solid"
+                          color="indigo"
+                          className="shrink-0"
+                        >
+                          <Shield data-icon="inline-start" />
+                          Sponsor
+                        </Badge>
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
             </CardGroup>
           ) : (
             <Empty size="inline">
@@ -233,18 +290,6 @@ function ClubsLandingWorkspace() {
             </Empty>
           )}
         </section>
-
-        {hasAdministrativeClubAccess || myClubs.length > 0 ? (
-          <div className="flex justify-end">
-            <Button asChild variant="tertiary" trailingIcon={ArrowRight}>
-              <Link href="/clubs/discover">
-                {hasAdministrativeClubAccess
-                  ? "Search clubs"
-                  : "Discover more clubs"}
-              </Link>
-            </Button>
-          </div>
-        ) : null}
       </div>
     </AppShell>
   );

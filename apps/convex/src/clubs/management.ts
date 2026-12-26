@@ -716,7 +716,7 @@ export const removeMember = mutation({
 });
 
 export const getMyClubs = query({
-  args: { includeActivity: v.optional(v.boolean()) },
+  args: { includeActivity: v.optional(v.boolean()), activityLimit: v.optional(v.number()) },
   returns: v.object({
     memberOf: v.array(clubSummaryValidator),
     sponsoring: v.array(clubSummaryValidator),
@@ -763,10 +763,12 @@ export const getMyClubs = query({
       if (!unique.has(club._id) || roleRank(club.role) > roleRank(unique.get(club._id)!.role)) unique.set(club._id, club);
     }
     for (const club of sponsoring) unique.set(club._id, club);
+    const activityLimit = Math.min(10, Math.max(0, Math.floor(args.activityLimit ?? 3)));
     const clubs: Array<(typeof memberOf)[number] & { unreadChannels?: number; unreadHasMore?: boolean }> = await Promise.all([...unique.values()].map(async (summary, index) => {
-      // Only the three dashboard rows need activity. Bound the channel scan and
+      // The dashboard needs activity for three rows and the Clubs page for up to
+      // ten; a club past the limit has no unread fields. Bound the channel scan and
       // apply the same access policy as the workspace before reading messages.
-      if (!args.includeActivity || index >= 3) return summary;
+      if (!args.includeActivity || index >= activityLimit) return summary;
       const club = await ctx.db.get(summary._id);
       if (!club) return summary;
       const context = await getChannelViewerContext(ctx, club, user);

@@ -515,7 +515,7 @@ export function ClubWorkspace({
           {rightPane ? (
             <aside
               className={cn(
-                "hidden w-80 shrink-0 overflow-hidden border-l border-border bg-surface-1 xl:block",
+                "hidden w-60 shrink-0 overflow-hidden border-l border-border bg-surface-1 xl:block",
                 resizableRightPane && "channel-thread-surface",
               )}
             >
@@ -1159,7 +1159,7 @@ function ChannelRows({
   children,
 }: ChannelRowsProps) {
   return (
-    <>
+    <div className="space-y-0.5">
       {channels.length > 0 ? (
         <CardGroup
           orientation="inline"
@@ -1183,7 +1183,7 @@ function ChannelRows({
         </CardGroup>
       ) : null}
       {children}
-    </>
+    </div>
   );
 }
 
@@ -1237,6 +1237,7 @@ function ChannelRow({
         channel.hasUnreadMessages
           ? "font-semibold text-foreground"
           : "font-medium text-muted-foreground",
+        active && "text-foreground",
       )}
     >
       <div className="relative z-30 flex size-6 shrink-0 items-center justify-center">
@@ -1365,9 +1366,10 @@ function UnitChannelTree({
   const reachable =
     directChannels.length > 0 ||
     children.some((child) => unitHasVisibleChannels(child, units, channels));
-  // Nested units sit among channel rows, so they share their height and type.
+  // Nested units sit among channel rows, so they share their height and indent
+  // while reading as muted folder labels rather than channels.
   const unitRowClassName = cn(
-    "flex w-full items-center gap-1.5 rounded-md px-2 text-[13px] font-medium",
+    "flex w-full items-center gap-1.5 rounded-md px-2 text-[11px] font-medium",
     density === "mobile"
       ? "min-h-9"
       : "min-h-8 pointer-coarse:min-h-11",
@@ -1380,7 +1382,7 @@ function UnitChannelTree({
     >
       {children.length && !directChannels.length ? (
         depth === 0 ? (
-          <div className="flex h-7 items-center px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="flex h-7 items-center px-2 text-[11px] font-medium text-muted-foreground">
             {reachable ? (
               <CollapsibleTrigger asChild>
                 <button
@@ -1474,7 +1476,12 @@ function UnitChannelTree({
       ) : null}
       {children.length && reachable ? (
         <CollapsibleContent>
-          <div className={directChannels.length ? "ml-4 border-l" : ""}>
+          <div
+            className={cn(
+              "space-y-0.5",
+              directChannels.length && "ml-4 border-l",
+            )}
+          >
             {children.map((child) => (
               <UnitChannelTree
                 key={child._id}

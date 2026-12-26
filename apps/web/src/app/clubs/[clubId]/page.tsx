@@ -110,14 +110,28 @@ function MemberLimitMeter({ club }: { club: ClubDetail }) {
   );
 }
 
+function useInlineRosterColumns() {
+  const [columns, setColumns] = useState(1);
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(min-width: 640px)");
+    const sync = () => setColumns(mediaQuery.matches ? 2 : 1);
+    sync();
+    mediaQuery.addEventListener("change", sync);
+    return () => mediaQuery.removeEventListener("change", sync);
+  }, []);
+  return columns;
+}
+
 function OverviewRoster({
   title,
   people,
   roleName,
+  columns,
 }: {
   title: string;
   people: UserProfilePerson[];
   roleName?: string;
+  columns: number;
 }) {
   const onlineCount = useOnlineMemberCount(people.map((person) => person._id));
   if (people.length === 0) return null;
@@ -126,7 +140,12 @@ function OverviewRoster({
       title={title}
       meta={onlineCount ? `${onlineCount} online` : undefined}
     >
-      <CardGroup orientation="inline" separated className="gap-0">
+      <CardGroup
+        orientation="inline"
+        separated
+        columns={columns}
+        className={columns > 1 ? "gap-x-4 gap-y-0" : "gap-0"}
+      >
         {people.map((person) => (
           <PersonRow
             key={person._id}
@@ -235,7 +254,13 @@ function RequestsPanel({ club }: { club: ClubDetail }) {
   );
 }
 
-function RoleRoster({ club }: { club: ClubDetail }) {
+function RoleRoster({
+  club,
+  columns,
+}: {
+  club: ClubDetail;
+  columns: number;
+}) {
   const membersByRole = new Map<string, typeof club.directory>();
   for (const person of club.directory) {
     if (person.kind !== "MEMBER" || !person.roleId) continue;
@@ -255,6 +280,7 @@ function RoleRoster({ club }: { club: ClubDetail }) {
       title={role.name}
       people={members}
       roleName={role.name}
+      columns={columns}
     />
   ));
 }
@@ -546,6 +572,7 @@ function PublicClubOverview({ club }: { club: ClubDetail }) {
 
 export default function ClubOverviewPage() {
   const announcementNow = useAnnouncementFeedClock();
+  const inlineRosterColumns = useInlineRosterColumns();
   const clubId = useClubId();
   const searchParams = useSearchParams();
   const user = useCurrentUser();
@@ -669,7 +696,7 @@ export default function ClubOverviewPage() {
   // Members, sponsors, and roles: a side pane on wide screens, and inline
   // under the announcements everywhere else (phones reach this page from the
   // club list's "Club name ›" title, so it is also the club's people page).
-  const roster = (
+  const roster = (columns: number) => (
     <div className="flex flex-col gap-1 py-2">
       <OverviewMembers club={club} />
 
@@ -686,13 +713,14 @@ export default function ClubOverviewPage() {
         title="Sponsors"
         people={club.sponsors.map((sponsor) => sponsor.user)}
         roleName="Sponsor"
+        columns={columns}
       />
 
-      <RoleRoster club={club} />
+      <RoleRoster club={club} columns={columns} />
     </div>
   );
 
-  const rightPane = <ScrollArea className="size-full">{roster}</ScrollArea>;
+  const rightPane = <ScrollArea className="size-full">{roster(1)}</ScrollArea>;
 
   return (
     <ClubWorkspace title={title} rightPane={rightPane}>
@@ -792,7 +820,7 @@ export default function ClubOverviewPage() {
         </CardGroup>
 
         <section aria-label="People" className="xl:hidden">
-          {roster}
+          {roster(inlineRosterColumns)}
           <Button asChild variant="ghost" size="sm" className="mt-1">
             <Link href={`/clubs/${clubId}/people`}>All people</Link>
           </Button>

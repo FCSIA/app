@@ -32,6 +32,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { uploadFileToConvex } from "@/lib/convex-upload";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { nestedRadius } from "@/lib/shape-context";
 import { CARD_SURFACE_FOREGROUND } from "@/lib/surface-classes";
 
 export function ClubHero({
@@ -172,6 +173,7 @@ export function ClubHero({
   const logoUrl = club.logoUrl;
   const accent = club.accentColor || undefined;
   const clubInitial = club.name.trim().charAt(0).toUpperCase() || "C";
+  const logoFallbackRadius = nestedRadius(8, 0, 4);
   const cropDialog = (
     <ImageCropDialog
       open={Boolean(pendingCrop)}
@@ -254,14 +256,15 @@ export function ClubHero({
             containerClassName="absolute -top-8 left-4 size-16"
             className="size-full rounded-lg border-4 border-background bg-muted"
             fallback={clubInitial}
-            fallbackClassName="rounded-md bg-primary/10 text-lg text-foreground"
-            fallbackStyle={
-              accent
+            fallbackClassName="bg-primary/10 text-lg text-foreground"
+            fallbackStyle={{
+              borderRadius: logoFallbackRadius,
+              ...(accent
                 ? {
                     background: `linear-gradient(135deg, ${accent}55, ${accent}22)`,
                   }
-                : undefined
-            }
+                : undefined),
+            }}
             imageUrl={logoUrl}
             loading={uploadingLogo}
             onUpload={(file) => beginCrop("logo", file)}

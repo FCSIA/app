@@ -3,10 +3,8 @@
 import { useState } from 'react';
 import { useMutation } from '@/lib/convex-react';
 import { api } from '~/apps/convex/src/_generated/api';
-import { FRIDAY_PROTOTYPE_ENABLED } from '@/lib/friday-prototype';
 import { routePath } from '@/lib/routes';
 import { CalendarDays, History } from 'lucide-react';
-import { FridayPrototype } from '@/features/friday-prototype/friday-workspace';
 import { AppShell } from '@/components/layout/AppShell';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
@@ -33,9 +31,6 @@ import type {
 } from './_types';
 
 export default function FlexFridayPage() {
-  if (FRIDAY_PROTOTYPE_ENABLED) {
-    return <FridayPrototype />;
-  }
   return <FlexFridayWorkspace />;
 }
 

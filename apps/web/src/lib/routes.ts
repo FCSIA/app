@@ -1,5 +1,3 @@
-import { FRIDAY_PROTOTYPE_ENABLED } from '@/lib/friday-prototype';
-
 export type NavSection = 'primary' | 'social' | 'account';
 
 /**
@@ -20,7 +18,7 @@ export const APP_ROUTES = [
   {
     id: 'clubs',
     path: '/clubs',
-    label: FRIDAY_PROTOTYPE_ENABLED ? 'Community' : 'Clubs',
+    label: 'Clubs',
     nav: 'social',
     mobileTab: true,
   },

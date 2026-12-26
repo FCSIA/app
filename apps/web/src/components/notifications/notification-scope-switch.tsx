@@ -115,13 +115,15 @@ export function NotificationScopeSwitch({
     >
       {locked ? <Lock className="size-4 shrink-0 text-muted-foreground" aria-label="Required notification" /> : null}
       <Switch
-        label={compact ? <span className="sr-only">{label}</span> : label}
+        label={label}
+        controlOnly={compact}
+        shape="rounded"
         aria-label={`${label}: ${enabled ? 'on' : 'off'}`}
         size={compact ? "compact" : undefined}
         checked={enabled}
         onToggle={() => void togglePreference(!enabled)}
         disabled={disabled}
-        className="min-w-0 flex-1"
+        className={compact ? undefined : "min-w-0 flex-1"}
       />
     </div>
   );

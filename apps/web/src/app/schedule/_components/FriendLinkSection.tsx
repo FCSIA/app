@@ -141,6 +141,7 @@ export function FriendLinkSection() {
         <div className="flex items-center justify-between gap-3">
           <Switch
             label="Require approval"
+            className="px-0"
             checked={shareMode === "REQUEST"}
             onToggle={() =>
               setShareMode(shareMode === "REQUEST" ? "AUTO_ACCEPT" : "REQUEST")
@@ -148,7 +149,7 @@ export function FriendLinkSection() {
           />
           <Button
             size="sm"
-            variant="secondary"
+            variant="ghost"
             leadingIcon={Link2}
             loading={pending === "link"}
             onClick={() => void handleCreateLink()}

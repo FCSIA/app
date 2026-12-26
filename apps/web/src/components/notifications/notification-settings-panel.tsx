@@ -88,12 +88,12 @@ export function NotificationSettingsPanel() {
   const clubsLoading = myClubs === undefined;
 
   return (
-    <div className="flex w-full min-w-0 max-w-4xl flex-col gap-6">
+    <div className="flex w-full min-w-0 mx-auto max-w-[640px] flex-col gap-6">
       <PushNotificationSettings />
       <section className="flex flex-col gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <BellRing className="size-4 text-primary-ink" aria-hidden />
+            <BellRing className="size-4 text-[color:var(--switch-on)]" aria-hidden />
             <h2 className="text-sm font-semibold text-foreground">General notifications</h2>
           </div>
         </div>
@@ -117,7 +117,7 @@ export function NotificationSettingsPanel() {
                   <Icon
                     className={cn(
                       'size-4 shrink-0',
-                      enabled ? 'text-primary-ink' : 'text-muted-foreground',
+                      enabled ? 'text-[color:var(--switch-on)]' : 'text-muted-foreground',
                     )}
                     aria-hidden
                   />
@@ -149,7 +149,7 @@ export function NotificationSettingsPanel() {
         <section className="flex flex-col gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <AtSign className="size-4 text-primary-ink" aria-hidden />
+              <AtSign className="size-4 text-[color:var(--switch-on)]" aria-hidden />
               <h2 className="text-sm font-semibold text-foreground">Club notifications</h2>
               {involvedClubs.length > 0 ? (
                 <Tooltip content="Mentions follow your general setting until you change a channel. Turning off a club pauses its alerts.">
@@ -229,7 +229,7 @@ function ClubNotificationChannels({ clubId, clubName, preferences }: {
       className={cn('border border-border/50 bg-card', shape.mergedBg)}
     >
       <div className="flex min-w-0 items-center gap-2 px-3 py-2">
-        <Megaphone className={cn('size-4 shrink-0', clubEnabled ? 'text-primary-ink' : 'text-muted-foreground')} aria-hidden />
+        <Megaphone className={cn('size-4 shrink-0', clubEnabled ? 'text-[color:var(--switch-on)]' : 'text-muted-foreground')} aria-hidden />
         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold" title={clubName}>{clubName}</h3>
         <CollapsibleTrigger asChild>
           <Button

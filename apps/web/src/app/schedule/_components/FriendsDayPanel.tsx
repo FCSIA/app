@@ -4,8 +4,8 @@ import { displayName, greetingName } from "~/apps/shared/user-name";
 
 import { Fragment, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { addDays, format } from "date-fns";
-import { Plus, UsersRound } from "lucide-react";
+import { format } from "date-fns";
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, UsersRound } from "lucide-react";
 import type { FunctionReturnType } from "convex/server";
 import { useKeepAliveQueries, useMutation, useQuery } from "@/lib/convex-react";
 import { api } from "~/apps/convex/src/_generated/api";
@@ -48,12 +48,13 @@ import {
   FilterToggleItem,
 } from "@/components/ui/filter-toggle-group";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { TabsSubtle, TabsSubtleItem } from "@/components/ui/tabs-subtle";
+import { Calendar } from "@/components/ui/calendar";
 import { ToggleGroup } from "@/components/ui/toggle-group";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { FriendScheduleDialog } from "@/components/schedule/friend-schedule-dialog";
@@ -86,13 +87,14 @@ export function FriendsDayPanel() {
   const searchParams = useSearchParams();
 
   const days = useMemo(() => upcomingSchoolDays(5), []);
-  const [dayIndex, setDayIndex] = useState(() =>
-    data?.resolvedDay?.dateKey === days[0] &&
-    schoolDayIsOver(data.resolvedDay.blocks)
-      ? 1
-      : 0,
+  const [dateKey, setDateKey] = useState(() =>
+    data?.resolvedDay?.dateKey === days[0] && schoolDayIsOver(data.resolvedDay.blocks)
+      ? days[1]!
+      : days[0]!,
   );
-  const dateKey = days[dayIndex] ?? days[0]!;
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const previousSchoolDay = useQuery(api.schedule.dashboard.nearestSchoolDay, { dateKey, direction: -1 });
+  const nextSchoolDay = useQuery(api.schedule.dashboard.nearestSchoolDay, { dateKey, direction: 1 });
   const weekday = weekdayForDateKey(dateKey);
   const day = useQuery(api.schedule.dashboard.getDay, { dateKey });
 
@@ -200,33 +202,32 @@ export function FriendsDayPanel() {
               </FilterToggleItem>
             ))}
           </ToggleGroup>
-          <NewGroupButton onCreated={selectGroup} />
+          <NewGroupButton onCreated={selectGroup} friends={data.friends} />
         </div>
-        <TabsSubtle
-          selectedIndex={dayIndex}
-          onSelect={(index) => {
-            setDayIndex(index);
-            setOpenKey(undefined);
-          }}
-          aria-label="Day"
-        >
-          {days.map((key, index) => (
-            <TabsSubtleItem key={key} index={index} label={dayLabel(key)} />
-          ))}
-        </TabsSubtle>
       </div>
 
       <IncomingRequests />
 
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <Panel
-          title={format(new Date(`${dateKey}T12:00:00`), "EEEE, MMMM d")}
+          title={
+            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" trailingIcon={ChevronDown} className="-ml-3 text-base font-semibold text-foreground">{format(new Date(`${dateKey}T12:00:00`), "EEEE, MMMM d")}</Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-auto p-0">
+                <Calendar mode="single" selected={new Date(`${dateKey}T12:00:00`)} onSelect={(date) => {
+                  if (date) { setDateKey(format(date, "yyyy-MM-dd")); setOpenKey(undefined); setCalendarOpen(false); }
+                }} />
+              </PopoverContent>
+            </Popover>
+          }
           actions={
-            day?.source === "DATE_OVERRIDE" ? (
-              <Badge variant="dot" color="orange" size="sm">
-                {day.name}
-              </Badge>
-            ) : undefined
+            <div className="flex items-center gap-1">
+              {day?.source === "DATE_OVERRIDE" ? <Badge variant="dot" color="orange" size="sm">{day.name}</Badge> : null}
+              <Button variant="ghost" size="icon" aria-label="Previous school day" disabled={!previousSchoolDay} onClick={() => { if (previousSchoolDay) { setDateKey(previousSchoolDay); setOpenKey(undefined); } }}><ChevronLeft /></Button>
+              <Button variant="ghost" size="icon" aria-label="Next school day" disabled={!nextSchoolDay} onClick={() => { if (nextSchoolDay) { setDateKey(nextSchoolDay); setOpenKey(undefined); } }}><ChevronRight /></Button>
+            </div>
           }
           loading={day === undefined}
           loadingRows={8}
@@ -388,9 +389,13 @@ function DetailHeading({ label, count }: { label: string; count: number }) {
 
 function NewGroupButton({
   onCreated,
+  friends,
 }: {
   onCreated: (groupId: GroupId) => void;
+  friends: ScheduleFriend[];
 }) {
+  const addMember = useMutation(api.schedule.groups.addMember);
+  const [selected, setSelected] = useState<Set<Id<"users">>>(new Set());
   const createGroup = useMutation(api.schedule.groups.create);
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -403,8 +408,14 @@ function NewGroupButton({
     setPending(true);
     try {
       const result = await createGroup({ name: groupName });
+      try {
+        for (const friendId of selected) await addMember({ groupId: result.id, friendId });
+      } catch {
+        toast({ title: "Group created, but some friends could not be added. Add them from the group.", variant: "destructive" });
+      }
       setOpen(false);
       setName("");
+      setSelected(new Set());
       onCreated(result.id);
     } catch (error) {
       toast({
@@ -421,7 +432,7 @@ function NewGroupButton({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" leadingIcon={Plus}>
-          New group
+          <span className="max-sm:sr-only">New group</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-3">
@@ -440,6 +451,21 @@ function NewGroupButton({
             placeholder="Group name"
             onChange={(event) => setName(event.target.value)}
           />
+          <fieldset className="max-h-48 overflow-y-auto">
+            <legend className="text-sm text-muted-foreground">Friends</legend>
+            {friends.map((friend) => (
+              <label key={friend.user._id} className="flex items-center gap-2 py-1 text-sm">
+                <Checkbox checked={selected.has(friend.user._id)} onCheckedChange={(checked) => {
+                  setSelected((current) => {
+                    const next = new Set(current);
+                    if (checked) next.add(friend.user._id); else next.delete(friend.user._id);
+                    return next;
+                  });
+                }} />
+                {displayName(friend.user)}
+              </label>
+            ))}
+          </fieldset>
           <Button type="submit" loading={pending} disabled={!name.trim()}>
             Create group
           </Button>
@@ -528,9 +554,3 @@ function blockTitle(block: Block) {
     : block.displayLabel;
 }
 
-function dayLabel(key: string) {
-  const today = calendarDate();
-  if (key === schoolDateKey(today)) return "Today";
-  if (key === schoolDateKey(addDays(today, 1))) return "Tomorrow";
-  return format(new Date(`${key}T12:00:00`), "EEE");
-}

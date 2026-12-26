@@ -281,12 +281,16 @@ async function replaceDateBlocks(
   }
 }
 
-export async function loadDayPlanSource(ctx: DatabaseCtx, rawDateKey: string) {
-  const dateKey = normalizeDateKey(rawDateKey);
-  const settings = await ctx.db
+export async function loadScheduleSettings(ctx: DatabaseCtx) {
+  return await ctx.db
     .query("schoolScheduleSettings")
     .withIndex("by_key", (q) => q.eq("key", SETTINGS_KEY))
     .unique();
+}
+
+export async function loadDayPlanSource(ctx: DatabaseCtx, rawDateKey: string, settings?: Doc<"schoolScheduleSettings"> | null) {
+  const dateKey = normalizeDateKey(rawDateKey);
+  settings = settings === undefined ? await loadScheduleSettings(ctx) : settings;
   const start = settings?.academicYearStartDateKey;
   const end = settings?.academicYearEndDateKey;
   const calendarSetupRequired = isCalendarSetupRequired(start, end);

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, ChevronLeft, ChevronRight, Pencil, Save, TriangleAlert, Utensils } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Ellipsis, Pencil, Save, TriangleAlert, Utensils } from "lucide-react";
 import { useState } from "react";
 import { calendarDate } from "@/components/calendar/calendar-date";
 import { ScheduleDatePicker } from "@/components/schedule/schedule-date-picker";
@@ -17,6 +17,9 @@ import { RadioGroup, RadioItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip } from "@/components/ui/tooltip";
 import { schoolDateKey } from "~/apps/shared/school-time";
+import { useQuery } from "@/lib/convex-react";
+import { api } from "~/apps/convex/src/_generated/api";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useScheduleWorkspace } from "./ScheduleWorkspaceProvider";
 
 function shiftDateKey(dateKey: string, amount: number) {
@@ -47,6 +50,7 @@ export function MySchedulePanel() {
     user,
   } = useScheduleWorkspace();
   const [editing, setEditing] = useState(false);
+  const nextSchoolDay = useQuery(api.schedule.dashboard.nearestSchoolDay, { dateKey: selectedDateKey, direction: 1 });
   const day = data?.resolvedDay.dateKey === selectedDateKey ? data.resolvedDay : undefined;
   const now = calendarDate();
   const currentBlockKey = day?.dateKey === schoolDateKey(now)
@@ -54,8 +58,8 @@ export function MySchedulePanel() {
     : undefined;
 
   return (
-    <section aria-label="My schedule" className="flex w-full min-w-0 max-w-4xl flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+    <section aria-label="My schedule" className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-4">
+      <header className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1">
           <Tooltip content="Previous day">
             <Button
@@ -81,7 +85,7 @@ export function MySchedulePanel() {
             </Button>
           </Tooltip>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="hidden items-center gap-x-4 sm:flex">
           <Switch
             label="Visible to friends"
             size="compact"
@@ -108,6 +112,22 @@ export function MySchedulePanel() {
             </Button>
           ) : null}
         </div>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="ghost" size="icon" aria-label="Schedule options" className="sm:hidden">
+              <Ellipsis />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="flex w-56 flex-col gap-2 p-3 sm:hidden">
+            <Switch label="Visible to friends" size="compact" checked={isPublic} onToggle={() => setIsPublic((visible) => !visible)} />
+            <Button type="button" variant="ghost" onClick={() => setEditing((value) => !value)}>
+              {editing ? "View schedule" : "Edit schedule"}
+            </Button>
+            {isScheduleDirty || pendingActions.has("save-schedule") ? (
+              <Button type="button" leadingIcon={Save} loading={pendingActions.has("save-schedule")} disabled={hasScheduleConflict} onClick={handleSaveSchedule}>Save schedule</Button>
+            ) : null}
+          </PopoverContent>
+        </Popover>
       </header>
 
       {hasScheduleConflict ? (
@@ -122,15 +142,7 @@ export function MySchedulePanel() {
         </Alert>
       ) : null}
 
-      {editing ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <LunchPeriodPicker lunchPeriod={lunchPeriod} onChange={setLunchPeriod} />
-          <ScheduleImportDialog courses={courses} onApply={applyImportedSchedule} />
-          <Button asChild variant="ghost" size="sm" leadingIcon={BookOpen}>
-            <Link href="/courses">Course catalog</Link>
-          </Button>
-        </div>
-      ) : null}
+
 
       {day?.isSpecial && day.blocks.length > 0 ? (
         <div className="flex items-center gap-2">
@@ -149,7 +161,21 @@ export function MySchedulePanel() {
         </Alert>
       ) : null}
 
-      {day ? (
+      {day && !editing && day.blocks.length === 0 ? (
+        <Empty size="inline">
+          <EmptyHeader>
+            <EmptyMedia>
+              <svg viewBox="0 0 64 64" className="size-16 text-primary" aria-hidden="true">
+                <path fill="currentColor" opacity=".45" d="M32 51 8 39l24-12 24 12z" />
+                <path fill="currentColor" d="M32 43c-4-8-5-14-2-20 2 1 4 3 5 6l4-1-3 5c3 2 7 2 12-2-2 7-7 11-16 12ZM28 39C18 38 12 33 9 24c6 5 11 7 17 7-7-5-10-11-9-18 4 7 8 11 14 14-3 4-4 8-3 12Z" />
+                <path fill="currentColor" opacity=".7" d="m32 43-7 13 7-4 7 4z" />
+              </svg>
+            </EmptyMedia>
+            <EmptyTitle>No classes</EmptyTitle>
+          </EmptyHeader>
+          <Button variant="tertiary" disabled={!nextSchoolDay} onClick={() => { if (nextSchoolDay) setSelectedDateKey(nextSchoolDay); }}>Go to next school day</Button>
+        </Empty>
+      ) : day ? (
         <ScheduleDayTable
           key={day.dateKey}
           day={day}
@@ -167,6 +193,16 @@ export function MySchedulePanel() {
       ) : (
         <p role="status" className="py-4 text-sm text-muted-foreground">Loading school day…</p>
       )}
+
+      {editing ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <LunchPeriodPicker lunchPeriod={lunchPeriod} onChange={setLunchPeriod} />
+          <ScheduleImportDialog courses={courses} onApply={applyImportedSchedule} />
+          <Button asChild variant="ghost" size="sm" leadingIcon={BookOpen}>
+            <Link href="/courses">Course catalog</Link>
+          </Button>
+        </div>
+      ) : null}
 
       {day?.isSpecial && day.blocks.length > 0 && day.omittedPeriods.length > 0 ? (
         <p className="text-sm text-muted-foreground">

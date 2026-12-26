@@ -51,6 +51,7 @@ import {
   type InboxFilter,
 } from '~/apps/shared/notification-inbox';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 import { Elevated } from '@/lib/elevated';
 import { dismissAcknowledgedWebNotifications } from '@/lib/push-notifications';
 import type { NotificationCategory } from '~/apps/convex/src/validators';
@@ -129,7 +130,7 @@ function NotificationRow({
       <span className="min-w-0 flex-1">
         <span
           className={cn(
-            'line-clamp-2 text-sm leading-5 text-foreground',
+            'block truncate text-sm leading-5 text-foreground',
             isNew && 'font-semibold',
           )}
         >
@@ -157,6 +158,7 @@ function NotificationRow({
 
 export default function NotificationsPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const searchParams = useSearchParams();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<InboxFilter>('all');
@@ -338,7 +340,7 @@ export default function NotificationsPage() {
       }}
       headerSlot={
         <h1 className="truncate text-lg font-semibold tracking-tight text-foreground">
-          Notifications
+          {activeTab === 'inbox' ? 'Inbox' : 'Notification settings'}
         </h1>
       }
     >
@@ -364,6 +366,15 @@ export default function NotificationsPage() {
                         </ToggleGroupItem>
                       ))}
                     </ToggleGroup>
+                    <Button variant="ghost" size="sm" onClick={() => {
+                      void acknowledgeInbox({}).then(({ cutoff }) => {
+                        pendingDismissalRef.current = { cutoff, deliveryIds: new Set(unreadKey ? unreadKey.split(',') : []) };
+                        setDismissalRevision((current) => current + 1);
+                        setNewIds(new Set());
+                      }).catch(() => toast({ title: 'Could not mark notifications as read', variant: 'destructive' }));
+                    }}>
+                      Mark all as read
+                    </Button>
                     <SearchInput
                       value={search}
                       onValueChange={setSearch}

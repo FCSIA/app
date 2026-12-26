@@ -65,7 +65,6 @@ import {
 import { UserAvatar } from "@/components/ui/user-avatar";
 import type { ScheduleFriend } from "@/components/schedule/types";
 import { useToast } from "@/hooks/use-toast";
-import { Separator } from "@/components/ui/separator";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { FriendLinkSection } from "./FriendLinkSection";
 import { FriendSearch } from "./FriendSearch";
@@ -96,8 +95,7 @@ export function FriendsPeoplePanel({
   const [removing, setRemoving] = useState<ScheduleFriend | null>(null);
   return (
     <Panel
-      title={isGroup ? (group?.group.name ?? "Group") : "All friends"}
-      count={friends.length}
+      title="People"
       actions={
         isGroup ? (
           <div className="flex items-center gap-1">
@@ -486,7 +484,6 @@ function AddFriend() {
   const body = (
     <div className="flex flex-col gap-4">
       <FriendSearch autoFocus />
-      <Separator />
       <FriendLinkSection />
     </div>
   );

@@ -29,7 +29,29 @@ import {
   normalizeDateKey,
   resolveSchoolDay,
 } from "./dayResolver";
-import { loadDayPlanSource } from "./dayPlans";
+import { loadDayPlanSource, loadScheduleSettings } from "./dayPlans";
+
+export const nearestSchoolDay = query({
+  args: { dateKey: v.string(), direction: v.union(v.literal(-1), v.literal(1)) },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { dateKey, direction }) => {
+    if (!await getMaybeCurrentAppUser(ctx)) return null;
+    const settings = await loadScheduleSettings(ctx);
+    const yearStart = settings?.academicYearStartDateKey;
+    const yearEnd = settings?.academicYearEndDateKey;
+    if (!yearStart || !yearEnd) return null;
+    const start = normalizeDateKey(dateKey);
+    const date = new Date(`${start}T12:00:00.000Z`);
+    for (let offset = 0; offset < 120; offset++) {
+      date.setUTCDate(date.getUTCDate() + direction);
+      const candidate = date.toISOString().slice(0, 10);
+      if ((direction === 1 && candidate > yearEnd) || (direction === -1 && candidate < yearStart)) break;
+      const day = await loadDayPlanSource(ctx, candidate, settings);
+      if (day.blocks.length > 0) return candidate;
+    }
+    return null;
+  },
+});
 
 export const get = query({
   args: { dateKey: v.optional(v.string()) },

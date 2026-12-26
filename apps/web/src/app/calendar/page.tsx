@@ -63,7 +63,6 @@ import type {
   EventCalendarRangeInfo,
   EventCalendarSlotDraft,
 } from '@/components/reui/event-calendar/event-calendar-types';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -163,12 +162,12 @@ function CalendarInvites() {
       <PopoverTrigger asChild>
         <Button
           variant="tertiary"
-          size="default"
+          size={isMobile ? "icon" : "default"}
           leadingIcon={isMobile ? undefined : Mail}
-          aria-label={`Calendar invites, ${invites.length} pending`}
+          badge={invites.length}
+          aria-label="Calendar invites"
         >
           {isMobile ? <Mail /> : 'Invites'}
-          {invites.length ? <Badge>{invites.length}</Badge> : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 space-y-4">

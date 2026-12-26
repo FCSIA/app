@@ -14,10 +14,20 @@ const PopoverTrigger = PopoverPrimitive.Trigger
 
 const PopoverAnchor = PopoverPrimitive.Anchor
 
+const popoverInsetClasses = {
+  none: "p-0",
+  compact: "p-2",
+  default: "p-4",
+} as const
+
+type PopoverInset = keyof typeof popoverInsetClasses
+
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
->(({ className, children, align = "center", sideOffset = 6, collisionPadding = 8, ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> & {
+    inset?: PopoverInset
+  }
+>(({ className, children, align = "center", inset = "default", sideOffset = 6, collisionPadding = 8, ...props }, ref) => {
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
@@ -35,7 +45,8 @@ const PopoverContent = React.forwardRef<
           className={cn(
             // Keep portal siblings on the shared overlay layer so a nested
             // Select, Dropdown, or Popover can paint above its parent.
-            "z-50 w-72 border-0 p-4 outline-none origin-(--radix-popover-content-transform-origin)",
+            "z-50 w-72 border-0 outline-none origin-(--radix-popover-content-transform-origin)",
+            popoverInsetClasses[inset],
             POPOVER_SURFACE_FOREGROUND,
             "popup-motion",
             // A hairline edge: dark shadows vanish against dark sheets, so the

@@ -81,8 +81,9 @@ export function RoomPicker({ id, value, onChange, placeholder }: RoomPickerProps
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        inset="none"
         align="start"
-        className="w-(--radix-popover-trigger-width) min-w-[min(20rem,calc(100vw-2rem))] p-0"
+        className="w-(--radix-popover-trigger-width) min-w-[min(20rem,calc(100vw-2rem))]"
       >
         <Command surface="inherit" shouldFilter={false} value={active} onValueChange={setActive}>
           <CommandInput value={query} onValueChange={handleQueryChange} placeholder="Type a room number or name" />

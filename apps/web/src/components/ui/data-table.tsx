@@ -48,6 +48,7 @@ import {
   type TableOptions,
 } from "@tanstack/react-table";
 import { createPortal, flushSync } from "react-dom";
+import { Columns2 } from "lucide-react";
 import {
   AnimatePresence,
   PresenceContext,
@@ -3487,15 +3488,15 @@ function DataTable<TData>({
               </div>
             </div>
             {fill && (
-              <div className="absolute inset-x-0 top-(--ff-head,0px) h-(--ff-vertical-cue-height,0px) bg-linear-to-b from-(--ff-vertical-cue-color,transparent) to-transparent opacity-0 transition-opacity duration-80 group-data-scrolled/scroll:opacity-100" />
+              <div className="absolute inset-x-0 top-(--ff-head,0px) h-(--ff-vertical-cue-height,32px) bg-linear-to-b from-(--scroll-cue-color) to-transparent opacity-0 transition-opacity duration-80 group-data-scrolled/scroll:opacity-100" />
             )}
             {fill && (
               // Filled, the rows scroll inside the box: while there are more
               // under its bottom edge they fade into the page there, over a
               // hairline in the frozen edge's color, as the header's shows
               // once rows have passed under it. Over the frozen columns too.
-              <div className="absolute inset-x-0 bottom-0 h-[var(--ff-vertical-cue-height,var(--ff-fade,48px))] opacity-0 transition-opacity duration-80 group-data-more-below/scroll:opacity-100">
-                <div className="absolute inset-0 bg-linear-to-t from-[var(--ff-vertical-cue-color,var(--data-table-substrate,var(--color-background)))] to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 h-[var(--ff-vertical-cue-height,32px)] opacity-0 transition-opacity duration-80 group-data-more-below/scroll:opacity-100">
+                <div className="absolute inset-0 bg-linear-to-t from-(--scroll-cue-color) to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 h-px bg-foreground/[0.08]" />
               </div>
             )}
@@ -3505,7 +3506,7 @@ function DataTable<TData>({
               // rows' content fades, a selected row keeps its fill. Masked
               // by the fade's own gradient, so the copy comes in as the fill
               // under the fade goes out and the two add up to one.
-              <div className="absolute inset-0 opacity-0 transition-opacity duration-80 group-data-more-below/scroll:opacity-100 [clip-path:inset(0_var(--pin-r,0px)_0_var(--pin-l,0px))] [mask-image:linear-gradient(to_top,black,transparent)] [mask-position:bottom] [mask-repeat:no-repeat] [mask-size:100%_var(--ff-vertical-cue-height,var(--ff-fade,48px))]">
+              <div className="absolute inset-0 opacity-0 transition-opacity duration-80 group-data-more-below/scroll:opacity-100 [clip-path:inset(0_var(--pin-r,0px)_0_var(--pin-l,0px))] [mask-image:linear-gradient(to_top,black,transparent)] [mask-position:bottom] [mask-repeat:no-repeat] [mask-size:100%_var(--ff-vertical-cue-height,32px)]">
                 <div className="ff-ride absolute inset-0">
                   <div ref={bottomFillHostRef} />
                   <div ref={bottomHoverRef} data-row-hover="" className="absolute inset-x-0 top-0 bg-hover opacity-0" />
@@ -6468,7 +6469,6 @@ function SelectEditor({
           checkedIndex={checked === -1 ? undefined : checked}
           collisionBoundary={boundary}
           collisionPadding={4}
-          className="w-56"
         >
           {items.map((option, i) => (
             <MenuItem
@@ -7376,7 +7376,7 @@ function DataTableFilters<TData>({
               </Button>
             }
           />
-          <DropdownContent align={add ? "start" : "end"} className="w-56">
+          <DropdownContent align={add ? "start" : "end"}>
             <DropdownSearch value={query} onValueChange={setQuery} placeholder="Filter by…" />
             {matches.map(({ column }, i) => (
               <MenuItem
@@ -8126,6 +8126,7 @@ interface DataTableViewOptionsProps<TData> {
   label?: string;
   size?: SizeVariant;
   className?: string;
+  labelled?: boolean;
 }
 
 /** A column's name in menus and filters: `meta.label`, a string header,
@@ -8245,10 +8246,9 @@ function DataTableViewOptions<TData>({
   label = "Columns",
   size,
   className,
+  labelled = false,
 }: DataTableViewOptionsProps<TData>) {
   "use no memo";
-  const icons = useIcons();
-  const Sliders = icons["sliders-horizontal"];
   const compact = useSize(size).variant === "compact";
   // In the table's display order, so the list reads like the header row.
   const order = drawnOrderOf(table);
@@ -8304,8 +8304,8 @@ function DataTableViewOptions<TData>({
         <DropdownMenu size={size} open={open} onOpenChange={setOpen}>
           <DropdownTrigger
             render={
-              <Button variant="ghost" size={compact ? "icon-compact" : "icon"} aria-label={label}>
-                <Sliders />
+              <Button variant="ghost" size={labelled ? "default" : compact ? "icon-compact" : "icon"} aria-label={label} leadingIcon={labelled ? Columns2 : undefined}>
+                {labelled ? label : <Columns2 />}
               </Button>
             }
           />
@@ -8397,7 +8397,7 @@ function DataTableRowActions({ children, label = "Row actions" }: DataTableRowAc
           }
         />
         {/* Short actions: the submenu width, not the 288px default. */}
-        <DropdownContent align="end" className="w-56">
+        <DropdownContent align="end">
           {children}
         </DropdownContent>
       </DropdownMenu>
@@ -8472,9 +8472,6 @@ function DataTablePagination<TData>({
     ? totalRows === null ? null : Math.max(1, Math.ceil(totalRows / pageSize))
     : Math.max(1, table.getPageCount());
   const page = Math.min(pageIndex + 1, pageCount ?? Infinity);
-  const pageRows = continuation
-    ? table.getRowModel().rows.length
-    : pageCount === 1 ? total : Math.max(0, Math.min(pageSize, total - (page - 1) * pageSize));
   const sizes = pageSizes.length
     ? [...new Set([...pageSizes, pageSize])].sort((a, b) => a - b)
     : [];
@@ -8487,16 +8484,12 @@ function DataTablePagination<TData>({
         className
       )}
     >
-      {/* 8px in, on the selection checkbox's line, like the search icon. */}
-      <span aria-live="polite" className="pl-2">
-        {selected > 0
-          ? `${selected} of ${total} ${total === 1 ? "row" : "rows"} selected`
-          : totalRows !== null && pageCount !== null && pageCount > 1
-            ? `${pageRows} / ${totalRows} rows`
-            : `${pageRows} ${pageRows === 1 ? "row" : "rows"}`}
-      </span>
-      {/* On a narrow bar the two groups wrap as wholes; their words don't. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 whitespace-nowrap">
+      {selected > 0 && (
+        <span aria-live="polite" className="pl-2">
+          {`${selected} of ${total} ${total === 1 ? "row" : "rows"} selected`}
+        </span>
+      )}
+      <div className="-mr-2 ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2 whitespace-nowrap">
         {sizes.length > 0 && (
           // A borderless select, so it reads as part of the sentence.
           <span className="flex items-center gap-1">

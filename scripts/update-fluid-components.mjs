@@ -30,6 +30,7 @@ const adaptedComponents = new Set([
   "dropdown",
   "file-thumbnail",
   "input-copy",
+  "popover",
   "radio-group",
   "scroll-area",
   "sidebar",

@@ -97,8 +97,9 @@ export function UnitTreePicker({
     >
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
+        inset="compact"
         align="end"
-        className="w-[min(20rem,calc(100vw-2rem))] overflow-hidden p-2"
+        className="w-[min(20rem,calc(100vw-2rem))] overflow-hidden"
         aria-label={ariaLabel}
       >
         <AnimatePresence initial={false} mode="wait" custom={direction}>

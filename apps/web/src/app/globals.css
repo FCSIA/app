@@ -16,6 +16,8 @@
   --color-primary: hsl(var(--primary));
   --color-primary-ink: color-mix(in srgb, hsl(var(--primary)) var(--primary-ink-brand-weight, 100%), hsl(var(--foreground)));
   --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-button-primary: var(--button-primary, hsl(var(--primary)));
+  --color-button-primary-foreground: var(--button-primary-foreground, hsl(var(--primary-foreground)));
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-muted: hsl(var(--muted));
@@ -168,6 +170,7 @@
     color-scheme: light;
     --focus-ring: hsl(var(--ring));
     --fluid-accent: hsl(var(--primary));
+    --switch-on: #6B97FF;
     --mention: var(--foreground);
     --mention-surface: var(--accent);
     /* Outer page backdrop — clean near-white */
@@ -380,6 +383,9 @@
 
     --primary: 24 94% 58%;
     --primary-foreground: 25 12% 8%;
+    /* White on the brand orange is 2.6 to 1; this darker orange gives button labels 4.7. */
+    --button-primary: #C2500A;
+    --button-primary-foreground: #FFFFFF;
 
     --secondary: 150 6% 12%;
     --secondary-foreground: 150 5% 92%;
@@ -502,6 +508,9 @@
     /* Brand accent — softer orange */
     --primary: 24 94% 58%;
     --primary-foreground: 25 12% 8%;
+    /* White on the brand orange is 2.6 to 1; this darker orange gives button labels 4.7. */
+    --button-primary: #C2500A;
+    --button-primary-foreground: #FFFFFF;
 
     --secondary: 220 18% 17%;
     --secondary-foreground: 210 16% 92%;
@@ -1056,6 +1065,11 @@
 
 /* A single reflected edge on raised controls, independent of press and focus
    shadows. The theme classes control the appropriate reflection strength. */
+/* The iPhone cards' lit edge on filled controls: it follows the corners and fades down the sides. */
+@utility surface-lit-edge {
+  box-shadow: inset 0 1px 0 0 light-dark(rgb(255 255 255 / 35%), rgb(255 255 255 / 26%));
+}
+
 @utility surface-top-edge {
   background-image: linear-gradient(to bottom, light-dark(rgb(255 255 255 / 30%), rgb(255 255 255 / 8%)), transparent 1px);
 }

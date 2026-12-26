@@ -119,8 +119,9 @@ function SetRoleDialogContent({ person }: { person: ClubDirectoryEntry }) {
           </Button>
         </PopoverTrigger>
         <PopoverContent
+          inset="compact"
           align="end"
-          className="w-[min(20rem,calc(100vw-2rem))] p-2"
+          className="w-[min(20rem,calc(100vw-2rem))]"
           aria-label={`Club role for ${displayName(person)}`}
         >
           <div className="px-2 pb-2 pt-1">

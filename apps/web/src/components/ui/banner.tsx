@@ -484,7 +484,7 @@ const Banner = forwardRef<HTMLDivElement, BannerProps>(
             "--banner-fill": fillFor(status, contrast),
             // A fixed bar stays opaque over the page scrolling under it;
             // inline, the fill blends with the surface below.
-            backgroundColor: fixed ? "hsl(var(--background))" : undefined,
+            backgroundColor: "var(--surface-5)",
             backgroundImage: "linear-gradient(var(--banner-fill), var(--banner-fill))",
             ...style,
           } as CSSProperties
@@ -620,9 +620,6 @@ const BannerActions = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>
           compact
             ? "group-data-described/banner:mt-1.5"
             : "group-data-described/banner:mt-2",
-          // Narrow banner
-          "@max-sm/banner:col-start-2 @max-sm/banner:row-start-3 @max-sm/banner:my-0 @max-sm/banner:ml-0",
-          compact ? "@max-sm/banner:mt-1.5" : "@max-sm/banner:mt-2",
           className
         )}
         {...props}

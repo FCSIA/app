@@ -151,9 +151,10 @@ export function ChannelNotificationSettings({
         </PopoverTrigger>
       </Tooltip>
       <PopoverContent
+        inset="compact"
         align="start"
         collisionPadding={8}
-        className="w-72 max-w-[calc(100vw-1rem)] p-2"
+        className="w-72 max-w-[calc(100vw-1rem)]"
       >
         {view === 'mute' ? (
           <div className="flex flex-col gap-1">

@@ -15,7 +15,7 @@ import * as SwitchPrimitive from "@radix-ui/react-switch";
 import { cn } from "@/lib/utils";
 import { spring } from "@/lib/springs";
 import { useSize, type SizeVariant } from "@/lib/size-context";
-import { useShape } from "@/lib/shape-context";
+import { useShape, shapeMap, type ShapeVariant } from "@/lib/shape-context";
 
 // ---------------------------------------------------------------------------
 // Switch is a whole labeled row: a click anywhere on it toggles, and the thumb
@@ -38,6 +38,10 @@ interface SwitchProps extends HTMLAttributes<HTMLDivElement> {
   /** Pins the switch to one step of the size ladder.
    *  Omitted, it follows the surrounding SizeProvider. */
   size?: SizeVariant;
+  /** Hide the visible label while retaining its accessible name. */
+  controlOnly?: boolean;
+  /** Override the surrounding shape for this control. */
+  shape?: ShapeVariant;
 }
 
 // Track/thumb geometry per ladder step. The hover pill-extend is the same 2px
@@ -70,14 +74,17 @@ const THUMB_OFFSET = 2;
 const DRAG_DEAD_ZONE = 2;
 
 const Switch = forwardRef<HTMLDivElement, SwitchProps>(
-  ({ label, checked, onToggle, disabled = false, thumbTransition, size, className, ...props }, ref) => {
+  ({ label, checked, onToggle, disabled = false, thumbTransition, size, controlOnly = false, shape, className, ...props }, ref) => {
     const labelId = useId();
     const hasMounted = useRef(false);
     const [hovered, setHovered] = useState(false);
     const [pressed, setPressed] = useState(false);
     const sizeClasses = useSize(size);
     // Sharp squares the track and thumb; rounded and pill keep the pill.
-    const sharp = useShape().variant === "sharp";
+    const contextShape = useShape();
+    const variant = shape ? shapeMap[shape].variant : contextShape.variant === "sharp" ? "sharp" : "pill";
+    const trackRadius = variant === "sharp" ? 0 : variant === "rounded" ? 6 : 999;
+    const thumbRadius = variant === "sharp" ? 0 : variant === "rounded" ? 4 : 999;
     const m = METRICS[sizeClasses.variant];
     const thumbTravel = m.trackWidth - m.thumbSize - THUMB_OFFSET * 2;
 
@@ -252,9 +259,10 @@ const Switch = forwardRef<HTMLDivElement, SwitchProps>(
           // from claiming a horizontal drag as a scroll (which would cancel
           // it); select-none keeps a drag from selecting the label.
           "relative z-10 flex items-center cursor-pointer select-none touch-none",
-          sizeClasses.gap,
-          sizeClasses.px,
-          sizeClasses.variant === "compact" ? "py-1" : "py-2",
+          controlOnly && "pointer-coarse:min-h-11",
+          !controlOnly && sizeClasses.gap,
+          !controlOnly && sizeClasses.px,
+          !controlOnly && (sizeClasses.variant === "compact" ? "py-1" : "py-2"),
           disabled && "opacity-50 pointer-events-none",
           className
         )}
@@ -288,23 +296,24 @@ const Switch = forwardRef<HTMLDivElement, SwitchProps>(
           tabIndex={0}
           className={cn(
             "relative shrink-0 outline-none cursor-pointer",
-            sharp ? "rounded-none" : "rounded-full",
+            controlOnly && "pointer-coarse:before:absolute pointer-coarse:before:left-1/2 pointer-coarse:before:top-1/2 pointer-coarse:before:h-11 pointer-coarse:before:w-11 pointer-coarse:before:-translate-x-1/2 pointer-coarse:before:-translate-y-1/2 pointer-coarse:before:content-['']",
             "transition-colors duration-80",
             // Only on :focus-visible, so a click leaves no ring. The 2px
             // offset is filled with the background to part it from the track.
             "focus-visible:ring-1 focus-visible:ring-[color:var(--focus-ring,#6B97FF)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           )}
           style={{
+            borderRadius: trackRadius,
             width: m.trackWidth,
             height: m.trackHeight,
-            // On: the accent (--fluid-accent, #6B97FF without the token),
+            // On: the shared switch blue,
             // mixing in 8% black on hover. Off: --accent, mixing in 10% of the
             // overlay color on hover (darker in light mode, lighter in dark),
             // crossfaded by transition-colors over 80ms.
             backgroundColor: checked
               ? hovered
-                ? "color-mix(in oklab, var(--fluid-accent, #6B97FF), black 8%)"
-                : "var(--fluid-accent, #6B97FF)"
+                ? "color-mix(in oklab, var(--switch-on, #6B97FF), black 8%)"
+                : "var(--switch-on, #6B97FF)"
               : hovered
                 ? "color-mix(in oklab, var(--color-accent), var(--color-foreground) 10%)"
                 : "var(--color-accent)",
@@ -319,9 +328,9 @@ const Switch = forwardRef<HTMLDivElement, SwitchProps>(
             <motion.span
               // Pinned to the top-left and placed only by the x and y transforms;
               // width and height carry the hover and press shapes.
-              className={cn("absolute top-0 left-0 block bg-white shadow-sm", sharp ? "rounded-none" : "rounded-full")}
+              className="absolute top-0 left-0 block bg-white shadow-sm"
               initial={false}
-              style={{ x: motionX }}
+              style={{ x: motionX, borderRadius: thumbRadius }}
               animate={{
                 y: thumbY,
                 width: thumbWidth,
@@ -340,7 +349,7 @@ const Switch = forwardRef<HTMLDivElement, SwitchProps>(
           className={cn(
             // text-box trim recenters the letterforms against the track; the
             // track is taller than the label, so layout doesn't change.
-            "[text-box:trim-both_cap_alphabetic] transition-[color] duration-80",
+            controlOnly ? "sr-only" : "[text-box:trim-both_cap_alphabetic] transition-[color] duration-80",
             sizeClasses.text,
             // Brightens when on (muted → foreground over 80ms), so
             // on/off reads in the label as well as the track color.

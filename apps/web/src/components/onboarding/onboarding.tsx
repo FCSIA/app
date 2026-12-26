@@ -103,7 +103,7 @@ export function OnboardingBanner() {
       <BannerTitle className="truncate">
         {started ? `Setup: ${progress}` : "Set up IA App"}
       </BannerTitle>
-      <BannerActions className="@max-sm/banner:!col-start-3 @max-sm/banner:!row-start-1 @max-sm/banner:!-my-1 @max-sm/banner:!ml-2">
+      <BannerActions>
         <BannerAction
           variant="primary"
           onClick={(event) => openSetup(event.currentTarget)}

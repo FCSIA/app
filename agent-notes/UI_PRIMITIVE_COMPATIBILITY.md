@@ -365,6 +365,12 @@ golden reference for `CardGroup` registration and highlight movement. See
 `agent-notes/WEB_UI_WORKFLOW.md` for the semantic `Table` versus `CardGroup`
 decision and escalation protocol.
 
+## Local changes a sync must keep
+
+- Switch control-only mode reserves 44px touch height and expands its invisible hit area to 44px without changing the track.
+
+- `PopoverContent` keeps its local `inset` prop (`none` = `p-0`, `compact` = `p-2`, `default` = `p-4`) so popup padding has one rule.
+
 ## Review questions
 
 - Is this source from the project's configured registry base?
@@ -402,3 +408,13 @@ See `contributions/fluid-functionalism/data-table-integration.md` for exact
 source differences, the implemented general composition API and restored native-input
 structured-search autocomplete. These are implementation diagnostics;
 visual-owner and real-browser review remain pending.
+
+
+- Switch supports control-only accessible labels, shape overrides with concentric corners, and the shared blue on-state token.
+- Button's primary fill and label use the button-primary tokens (white on a darker orange), and filled buttons have the lit edge that follows their corners.
+- Button and navigation share an icon-anchored count badge with accessible full counts.
+- Banner uses surface-5, because the page behind it is already surface-2, and keeps title-only actions on one line at narrow widths.
+- Table: muted medium headings, foreground cells, and optical-size-only row axes preserve nested font weights.
+- ScrollArea: 32px horizontal overflow cues remain visible at pinned edges and use the shared black scroll-cue color in both themes.
+- DataTable: show a 32px overflow cue and retain selection counts without repeating the toolbar total; align pagination arrows with the content edge, use a columns icon, and support labelled view-option triggers in the mobile toolbar.
+- Dropdown: content-sized menus use a half-row scroll boundary and a scroll-aware bottom shadow.

@@ -510,13 +510,11 @@ const TableRow = forwardRef<HTMLTableRowElement, TableRowProps>(
           lit && "is-active",
           className
         )}
-        // Weight goes through the variable font's axis with the same values
-        // every component uses: semibold header, normal body.
+        // Do not inherit a fixed weight axis: descendants may emphasize text.
         style={{
+          fontWeight: isBodyRow ? 400 : 500,
+          fontVariationSettings: isBodyRow ? "'opsz' 14" : "'opsz' 20",
           ...style,
-          fontVariationSettings: isBodyRow
-            ? fontWeights.normal
-            : fontWeights.semibold,
         }}
         {...props}
       />
@@ -548,7 +546,7 @@ const TableHead = forwardRef<HTMLTableCellElement, TableHeadProps>(({ hoverIndex
       }}
       data-head-hover={hoverIndex !== undefined || undefined}
       className={cn(
-        "text-left text-foreground",
+        "text-left font-medium text-muted-foreground",
         // py + line box lands the row on the ladder (36px / 28px).
         "py-(--table-cell-py)",
         sizeClasses.variant === "compact" ? "px-2.5" : "px-3",
@@ -571,10 +569,8 @@ const TableCell = forwardRef<
   return (
     <td
       ref={ref}
-      // Muted at rest, foreground on the lit row, on the same 80ms as the
-      // border fade. Same padding as TableHead so every row shares a height.
       className={cn(
-        "text-muted-foreground transition-colors duration-80 group-[.is-active]/row:text-foreground",
+        "text-foreground",
         "py-(--table-cell-py)",
         sizeClasses.variant === "compact" ? "px-2.5" : "px-3",
         className

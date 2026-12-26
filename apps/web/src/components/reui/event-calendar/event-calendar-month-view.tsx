@@ -1198,11 +1198,11 @@ function EventCalendarMoreIndicator({
               )
             : undefined
         }
-        // PopoverContent is unlayered (flex-col gap-4 p-4); override with !
+        inset="compact"
         // text-xs re-establishes the calendar's base type here because this
         // content is portaled out of the root subtree and cannot inherit it.
         className={cn(
-          "w-64 gap-1! p-2! text-xs",
+          "w-64 gap-1! text-xs",
           viewConfig.classNames?.morePopover
         )}
         onClick={(e: React.MouseEvent) => e.stopPropagation()}

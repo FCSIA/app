@@ -2151,7 +2151,7 @@ const ColorPickerPopover = forwardRef<HTMLDivElement, ColorPickerPopoverProps>(
               {triggerContent}
             </PopoverTrigger>
           )}
-          <PopoverContent align="start" className="w-auto p-0">
+          <PopoverContent inset="none" align="start" className="w-auto">
             <SurfaceProvider value={level}>
               <ColorPicker
                 {...pickerProps}

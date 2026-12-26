@@ -844,7 +844,7 @@ export function DashboardLayout({
           variant="ghost"
           size="sm"
           leadingIcon={RotateCcw}
-          className="hidden sm:inline-flex"
+          className="hidden text-foreground sm:inline-flex"
           onClick={handleReset}
           disabled={isSaving || Boolean(activeId)}
         >
@@ -853,6 +853,7 @@ export function DashboardLayout({
         <Button
           variant="ghost"
           size="icon-compact"
+          className="text-foreground"
           onClick={handleCancel}
           disabled={isSaving || Boolean(activeId)}
           aria-label="Cancel home customization"

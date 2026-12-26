@@ -29,9 +29,10 @@ export function SchoolGifPicker({
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverAnchor className="absolute bottom-0 left-0 size-px" />
       <PopoverContent
+        inset="compact"
         side="top"
         align="start"
-        className="w-96 max-w-[calc(100vw-2rem)] p-2"
+        className="w-96 max-w-[calc(100vw-2rem)]"
         aria-label="Choose a GIF"
       >
         <Command surface="inherit">

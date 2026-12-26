@@ -143,8 +143,9 @@ export function CoursePicker({
         )}
       </PopoverTrigger>
       <PopoverContent
+        inset="none"
         align="start"
-        className="w-[min(32rem,calc(100vw-2rem))] overflow-hidden rounded-2xl p-0"
+        className="w-[min(32rem,calc(100vw-2rem))] overflow-hidden rounded-2xl"
       >
         <Command shouldFilter={false}>
           <CommandInput

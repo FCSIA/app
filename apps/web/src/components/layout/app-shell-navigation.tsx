@@ -1,5 +1,7 @@
 "use client";
 
+import { CornerBadge } from "@/components/ui/button";
+
 import {
   useState,
   type ReactNode,
@@ -433,7 +435,7 @@ function AppShellMobileTabBar({
                 className="absolute inset-x-1 inset-y-1 rounded-2xl bg-active"
               />
             ) : null}
-            <Icon
+            <span className="relative inline-flex"><Icon
               aria-hidden
               className={cn(
                 "relative size-[22px]",
@@ -442,10 +444,8 @@ function AppShellMobileTabBar({
               strokeWidth={active ? 2.25 : 1.75}
             />
             {item.href === "#more" && props.unreadBadge ? (
-              <span className="absolute right-[18%] top-1 flex min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
-                {props.unreadBadge}
-              </span>
-            ) : null}
+              <CornerBadge count={props.unreadBadge} />
+            ) : null}</span>
           </>
         );
 
@@ -460,7 +460,7 @@ function AppShellMobileTabBar({
               key={item.href}
               type="button"
               className={className}
-              aria-label="Open more navigation"
+              aria-label={props.unreadBadge ? `Open more navigation, ${props.unreadBadge} unread` : "Open more navigation"}
               title="More"
               aria-current={active ? "page" : undefined}
               onClick={onOpenMenu}

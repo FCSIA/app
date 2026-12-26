@@ -57,8 +57,8 @@ const SCROLL_LINGER_MS = 600;
 
 /** Shades the side a horizontal area can still scroll toward. */
 const SIDE_CUES = cn(
-  "before:pointer-events-none before:absolute before:inset-y-0 before:left-[var(--pin-l,0px)] before:z-20 before:w-6 before:bg-linear-to-r before:from-black/15 before:to-transparent before:opacity-0 before:transition-opacity data-more-left:before:opacity-100 dark:before:from-black/45 data-pinned:before:hidden",
-  "after:pointer-events-none after:absolute after:inset-y-0 after:right-[var(--pin-r,0px)] after:z-20 after:w-6 after:bg-linear-to-l after:from-black/15 after:to-transparent after:opacity-0 after:transition-opacity data-more-right:after:opacity-100 dark:after:from-black/45 data-pinned:after:hidden",
+  "before:pointer-events-none before:absolute before:inset-y-0 before:left-[var(--pin-l,0px)] before:z-20 before:w-6 before:bg-linear-to-r before:from-(--scroll-cue-color) before:to-transparent before:opacity-0 before:transition-opacity data-more-left:before:opacity-100",
+  "after:pointer-events-none after:absolute after:inset-y-0 after:right-[var(--pin-r,0px)] after:z-20 after:w-6 after:bg-linear-to-l after:from-(--scroll-cue-color) after:to-transparent after:opacity-0 after:transition-opacity data-more-right:after:opacity-100",
 );
 
 type ScrollAreaOrientation = "vertical" | "horizontal" | "both";
@@ -85,6 +85,7 @@ function updateViewportEdges(viewport: HTMLDivElement) {
   viewport.dataset.atScrollEnd = String(atEnd);
   const root = viewport.parentElement;
   if (!root) return;
+  root.toggleAttribute("data-more-below", !atEnd);
   root.toggleAttribute("data-more-left", viewport.scrollLeft > 1);
   root.toggleAttribute(
     "data-more-right",
@@ -193,7 +194,7 @@ const ScrollArea = forwardRef<
             role="group"
             data-slot="scroll-area"
             aria-roledescription="scroll area"
-            className={cn("relative overflow-hidden", orientation !== "vertical" && SIDE_CUES, className)}
+            className={cn("relative overflow-hidden [--scroll-cue-color:rgb(0_0_0/0.11)] dark:[--scroll-cue-color:rgb(0_0_0/0.34)]", orientation !== "vertical" && SIDE_CUES, className)}
             {...props}
           >
             <div
@@ -217,7 +218,7 @@ const ScrollArea = forwardRef<
               ref={ref}
               data-slot="scroll-area"
               type="always"
-              className={cn("relative overflow-hidden", orientation !== "vertical" && SIDE_CUES, className)}
+              className={cn("relative overflow-hidden [--scroll-cue-color:rgb(0_0_0/0.11)] dark:[--scroll-cue-color:rgb(0_0_0/0.34)]", orientation !== "vertical" && SIDE_CUES, className)}
               onPointerEnter={handlePointerEnter}
               onPointerLeave={handlePointerLeave}
               {...props}

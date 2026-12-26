@@ -91,7 +91,7 @@ export function PeoplePicker({
             <span className="truncate">{placeholder}</span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] p-0">
+        <PopoverContent inset="none" align="start" className="w-[min(22rem,calc(100vw-2rem))]">
           <Command shouldFilter={false}>
             <CommandInput
               value={query}

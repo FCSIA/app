@@ -134,7 +134,7 @@ export function PushNotificationAnnouncement() {
     >
       <BannerTitle className="truncate">{title}</BannerTitle>
       {!blocked ? (
-        <BannerActions className="@max-sm/banner:!col-start-3 @max-sm/banner:!row-start-1 @max-sm/banner:!-my-1 @max-sm/banner:!ml-2">
+        <BannerActions>
           <BannerAction variant="primary" loading={busy} onClick={enable} aria-label={enableLabel}>
             Turn on
           </BannerAction>

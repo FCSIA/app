@@ -33,7 +33,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "text-primary-foreground",
+        primary: "text-button-primary-foreground",
         secondary: "text-foreground",
         tertiary: "text-foreground",
         ghost: "text-muted-foreground hover:text-foreground",
@@ -116,6 +116,8 @@ interface ButtonProps
    *  external open piece of UI (a popover, dropdown, etc.) so it reads as
    *  engaged while the menu is showing. */
   active?: boolean;
+  /** Count attached to the icon. Zero is hidden. */
+  badge?: number;
 }
 
 /* Press effect: the surface layer sits 1px inside the button and a
@@ -128,7 +130,7 @@ interface ButtonProps
    double up, since an outer shadow renders only outside the surface box. */
 const bgVariants: Record<string, string> = {
   primary:
-    "[--btn-bg:var(--color-primary)] group-hover:[--btn-bg:color-mix(in_oklab,var(--color-primary)_90%,var(--color-background))] group-active:[--btn-bg:color-mix(in_oklab,var(--color-primary)_80%,var(--color-background))] bg-[var(--btn-bg)] shadow-[0_0_0_1px_var(--btn-bg)] group-active:shadow-[0_0_0_0px_var(--btn-bg)]",
+    "[--btn-bg:var(--color-button-primary)] group-hover:[--btn-bg:color-mix(in_oklab,var(--color-button-primary)_90%,var(--color-background))] group-active:[--btn-bg:color-mix(in_oklab,var(--color-button-primary)_80%,var(--color-background))] bg-[var(--btn-bg)] shadow-[0_0_0_1px_var(--btn-bg)] group-active:shadow-[0_0_0_0px_var(--btn-bg)]",
   secondary:
     "[--btn-bg:var(--tint)] group-hover:[--btn-bg:var(--tint-hover)] group-active:[--btn-bg:var(--tint)] bg-[var(--btn-bg)] shadow-[0_0_0_1px_var(--btn-bg)] group-active:shadow-[0_0_0_0px_var(--btn-bg)]",
   // The border ring is an outer 1px shadow at rest that hands off to an
@@ -165,7 +167,7 @@ const loadingBgVariants: Record<string, string> = Object.fromEntries(
    geometric press-collapse still reacts on top. */
 const activeBgVariants: Record<string, string> = {
   primary:
-    "[--btn-bg:color-mix(in_oklab,var(--color-primary)_80%,var(--color-background))] bg-[var(--btn-bg)] shadow-[0_0_0_1px_var(--btn-bg)] group-active:shadow-[0_0_0_0px_var(--btn-bg)]",
+    "[--btn-bg:color-mix(in_oklab,var(--color-button-primary)_80%,var(--color-background))] bg-[var(--btn-bg)] shadow-[0_0_0_1px_var(--btn-bg)] group-active:shadow-[0_0_0_0px_var(--btn-bg)]",
   secondary:
     "[--btn-bg:var(--tint)] bg-[var(--btn-bg)] shadow-[0_0_0_1px_var(--btn-bg)] group-active:shadow-[0_0_0_0px_var(--btn-bg)]",
   tertiary:
@@ -189,6 +191,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       trailingIcon: TrailingIcon,
       shortcut,
       active = false,
+      badge,
       disabled,
       children,
       style,
@@ -255,18 +258,20 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ? loadingBgVariants[variant ?? "primary"]
         : bgVariants[variant ?? "primary"];
 
+    const count = badge && badge > 0 ? badge : undefined;
     const content = isIconOnly ? (
-      <span className="[&_svg]:stroke-[1.5] [&_svg]:transition-[stroke-width] [&_svg]:duration-80 group-hover:[&_svg]:stroke-[2]">
+      <span className="relative [&_svg]:stroke-[1.5] [&_svg]:transition-[stroke-width] [&_svg]:duration-80 group-hover:[&_svg]:stroke-[2]">
         {label}
+        {count ? <CornerBadge count={count} /> : null}
       </span>
     ) : (
       <>
         {LeadingIcon && (
-          <LeadingIcon
+          <span className="relative inline-flex"><LeadingIcon
             size={iconSize}
             strokeWidth={1.5}
             className="shrink-0 transition-[stroke-width] duration-80 group-hover:stroke-[2]"
-          />
+          />{count ? <CornerBadge count={count} /> : null}</span>
         )}
         {/* Trim the cap box of text labels only. Rich labels align their
             children as a row, so media never participates in a text baseline. */}
@@ -294,10 +299,13 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           aria-hidden
           className={cn(
             "absolute inset-px rounded-[inherit] transition-[box-shadow,background-color] [transition-duration:180ms,80ms] [transition-timing-function:cubic-bezier(0.23,1,0.32,1),ease] group-active:[transition-duration:80ms,80ms]",
-            variant !== "ghost" && "surface-top-edge",
+            variant === "tertiary" && "surface-top-edge",
             bgClass
           )}
         />
+        {variant !== "ghost" && variant !== "tertiary" && (
+          <span aria-hidden data-slot="button-edge" className="surface-lit-edge pointer-events-none absolute inset-0 rounded-[inherit] transition-[inset] duration-180 group-active:inset-px" />
+        )}
         <span className="relative inline-flex min-w-0 items-center justify-center gap-[inherit]">
           {loading ? (
             <>
@@ -332,6 +340,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
             </>
           ) : content}
         </span>
+        {count && !props["aria-label"] ? <span className="sr-only">, {count}</span> : null}
       </>
     );
 
@@ -356,6 +365,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         aria-keyshortcuts={hasShortcut ? ariaKeyShortcuts(shortcut) : undefined}
         style={style}
         {...props}
+        aria-label={count && props["aria-label"] ? `${props["aria-label"]}, ${count}` : props["aria-label"]}
       >
         {asChildElement
           ? cloneElement(asChildElement, undefined, internals)
@@ -365,7 +375,11 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   }
 );
 
+function CornerBadge({ count }: { count: number | string }) {
+  return <span aria-hidden className="pointer-events-none absolute -right-2.5 -top-2 z-10 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-[3px] text-[9px] font-semibold leading-none tabular-nums text-primary-foreground">{typeof count === "number" && count > 9 ? "9+" : count}</span>;
+}
+
 Button.displayName = "Button";
 
-export { Button, buttonVariants };
+export { Button, CornerBadge, buttonVariants };
 export type { ButtonProps, ButtonSize };

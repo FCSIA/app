@@ -179,7 +179,7 @@ const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
           }}
           role="group"
           className={cn(
-            `relative flex flex-col gap-0.5 w-72 max-w-full ${shape.container} p-1 select-none`,
+            `relative flex flex-col gap-0.5 w-max min-w-44 max-w-full ${shape.container} p-1 select-none`,
             className
           )}
           {...props}
@@ -628,6 +628,12 @@ interface DropdownContentProps {
   onCloseAutoFocus?: RadixContentProps["onCloseAutoFocus"];
 }
 
+/** Largest visible row midpoint that fits the available height. */
+export function dropdownScrollHeight(limit: number, contentHeight: number, rows: { top: number; height: number }[]) {
+  if (contentHeight <= limit) return limit;
+  return rows.map(({ top, height }) => top + height / 2).filter((midpoint) => midpoint <= limit).at(-1) ?? limit;
+}
+
 const DropdownContent = forwardRef<HTMLDivElement, DropdownContentProps>(
   (
     {
@@ -670,7 +676,6 @@ const DropdownContent = forwardRef<HTMLDivElement, DropdownContentProps>(
       host: searchHost,
       hasSearch,
       searchTakesFocus,
-      searchMounted,
       onKeyDownCapture: redirectTypingToSearch,
     } = useDropdownSearchHost(open);
 
@@ -703,6 +708,28 @@ const DropdownContent = forwardRef<HTMLDivElement, DropdownContentProps>(
     // Portal lifetime: mounts as soon as `open` flips true; on close it stays
     // mounted (forceMount below) until the exit tween finishes.
     const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+      if (!open || !mounted) return;
+      const frame = requestAnimationFrame(() => {
+        const list = containerRef.current;
+        const area = list?.closest<HTMLElement>('[data-slot="scroll-area"]');
+        const panel = area?.parentElement;
+        if (!list || !area || !panel) return;
+        const available = Number.parseFloat(getComputedStyle(panel).getPropertyValue('--radix-dropdown-menu-content-available-height')) || 480;
+        const limit = Math.min(480, available);
+        const listRect = list.getBoundingClientRect();
+        // The entrance animation scales the popup; measure in layout pixels.
+        const scale = list.offsetHeight ? listRect.height / list.offsetHeight : 1;
+        const origin = listRect.top;
+        const rows = Array.from(list.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]')).map((item) => {
+          const rect = item.getBoundingClientRect();
+          return { top: (rect.top - origin) / (scale || 1), height: rect.height / (scale || 1) };
+        }).filter((row) => row.height > 0);
+        panel.style.setProperty('--dropdown-list-height', `${dropdownScrollHeight(limit, list.scrollHeight, rows)}px`);
+      });
+      return () => cancelAnimationFrame(frame);
+    }, [open, mounted, children]);
 
     // Set during the render that opens it, so the portal mounts in the same
     // commit as `open` rather than one after.
@@ -950,13 +977,13 @@ const DropdownContent = forwardRef<HTMLDivElement, DropdownContentProps>(
                   // Base UI's --available-height to Radix's equivalent var.
                   // A submenu's anchor is a row, so it keeps its own
                   // narrower width instead.
-                  `flex flex-col ${sub ? "w-56" : "w-72 min-w-[var(--radix-dropdown-menu-trigger-width)]"} max-w-full max-h-[min(480px,var(--radix-dropdown-menu-content-available-height))] overflow-hidden ${shape.container} select-none outline-none`,
+                  `flex w-max min-w-[min(var(--radix-dropdown-menu-content-available-width,100vw),max(11rem,var(--radix-dropdown-menu-trigger-width,0px)))] max-w-[min(100vw,var(--radix-dropdown-menu-content-available-width,100vw))] flex-col max-h-[min(var(--dropdown-list-height,480px),var(--radix-dropdown-menu-content-available-height))] overflow-hidden ${shape.container} select-none outline-none`,
                   className
                 )}
               >
                 {/* The list scrolls inside a ScrollArea; this wrapper is the rows'
                     offsetParent, so the overlays scroll with them. */}
-                <ScrollArea className={popupScrollAreaClass} viewportClassName={cn(popupViewportClass, !searchMounted && "scroll-fade")}>
+                <ScrollArea className={cn(popupScrollAreaClass, "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-20 after:h-8 after:bg-linear-to-t after:from-(--scroll-cue-color) after:to-transparent after:opacity-0 after:transition-opacity data-more-below:after:opacity-100")} viewportClassName={popupViewportClass}>
                   <div
                     ref={containerRef}
                     className="relative flex flex-col gap-0.5 p-1"

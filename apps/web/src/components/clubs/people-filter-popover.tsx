@@ -76,8 +76,9 @@ export function PeopleFilterPopover({
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        inset="none"
         align="end"
-        className="w-[min(30rem,calc(100vw-2rem))] overflow-hidden p-0"
+        className="w-[min(30rem,calc(100vw-2rem))] overflow-hidden"
         aria-label="Filter people"
       >
         <div className="max-h-[min(38rem,var(--radix-popover-content-available-height))] overflow-y-auto p-3">

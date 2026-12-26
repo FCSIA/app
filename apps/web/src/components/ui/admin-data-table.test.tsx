@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, createRef } from 'react';
 import { createPortal } from 'react-dom';
+import { dropdownScrollHeight } from './dropdown';
 import { Command, CommandInputSlot, CommandList, CommandItem } from './command';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
@@ -13,6 +14,7 @@ import {
   DataTableSearchInput,
   DataTableSearch,
   DataTablePagination,
+  DataTableViewOptions,
   selectColumn,
   type ColumnDef,
 } from './data-table';
@@ -210,4 +212,29 @@ test('search decorators receive the actual input ref and preserve one filter sta
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
   });
   expect(document.activeElement).toBe(input);
+});
+
+
+test('pagination keeps the selection count without duplicating the total', async () => {
+  await mount();
+  expect(container.textContent).not.toContain('2 / 3 rows');
+  await act(() => table.getRow('member').toggleSelected(true));
+  expect(container.textContent).toContain('1 of 3 rows selected');
+});
+
+
+test('column options use a columns icon', async () => {
+  await mount();
+  await act(() => root.render(<><Fixture /><DataTableViewOptions table={table} /></>));
+  expect(container.querySelector('[aria-label="Columns"] svg')?.outerHTML).toContain('lucide-columns');
+  await act(() => root.render(<><Fixture /><DataTableViewOptions table={table} labelled /></>));
+  expect(container.querySelector('[aria-label="Columns"]')?.textContent).toContain('Columns');
+});
+
+
+test('long menus cut through the last visible row', () => {
+  const rows = Array.from({ length: 23 }, (_, i) => ({ top: 30 + i * 36, height: 36 }));
+  expect(dropdownScrollHeight(480, 858, rows)).toBe(480);
+  expect(dropdownScrollHeight(470, 858, rows)).toBe(444);
+  expect(dropdownScrollHeight(480, 100, rows.slice(0, 2))).toBe(480);
 });

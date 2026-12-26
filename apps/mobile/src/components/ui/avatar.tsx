@@ -50,7 +50,7 @@ export function Avatar({ person, name, seed, size = 40 }: AvatarProps & { person
   );
 }
 
-/** A club, looking the same as on the website: its logo, or its first letter on a soft accent circle. */
+/** A club, looking the same as on the website: its logo, or its first letter (or number, as in "10th Grade") on a soft accent circle. */
 export function ClubAvatar({ uri, name, size = 40 }: { uri?: string | null; name: string; size?: number }) {
   const { color } = useTheme();
   const shape = { width: size, height: size, borderRadius: radii.pill };
@@ -60,7 +60,7 @@ export function ClubAvatar({ uri, name, size = 40 }: { uri?: string | null; name
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ ...shape, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
       <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: color("primary"), opacity: 0.12 }} />
       <Txt maxFontSizeMultiplier={1} style={{ color: color("primary"), fontWeight: "600", fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5) }}>
-        {name.trim().charAt(0).toUpperCase() || "C"}
+        {name.trim().match(/^\d{1,2}|^./)?.[0].toUpperCase() ?? "C"}
       </Txt>
     </View>
   );

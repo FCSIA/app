@@ -12,13 +12,16 @@ import {
   SwitchRow,
   TextField,
   Txt,
+  MoreOptions,
+  WorkProgress,
   useToast,
 } from "@/components/ui";
-import { ClubFormField } from "@/features/clubs/club-management-controls";
+import { ClubFormField, FieldProblem } from "@/features/clubs/club-management-controls";
 import { useCurrentUser } from "@/lib/auth";
 import { useAction, useMutation } from "@/lib/convex-react";
 import { errorMessage } from "@/lib/errors";
-import { pickImages, uploadImage, type SelectedImage } from "@/lib/staged-image";
+import { pickImages, type SelectedImage } from "@/lib/staged-image";
+import { usePhotoUpload } from "@/lib/use-photo-upload";
 import { radii, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 import type { Id } from "~/apps/convex/src/_generated/dataModel";
@@ -30,6 +33,7 @@ import {
   MAX_ANNOUNCEMENT_IMAGE_BYTES,
   MAX_ANNOUNCEMENT_TITLE_CHARACTERS,
 } from "~/apps/shared/limits";
+import { readLink } from "~/apps/shared/forgiving-input";
 import { isAdmin } from "~/apps/shared/roles";
 
 type ComposeSheetProps = {
@@ -82,7 +86,9 @@ function ComposeForm({ onClose, clubId, needsApproval }: Omit<ComposeSheetProps,
   const [notify, setNotify] = useState(false);
   const [important, setImportant] = useState(false);
   const [problem, setProblem] = useState("");
+  const [linkProblem, setLinkProblem] = useState("");
   const [saving, setSaving] = useState(false);
+  const { step, setStep, uploadPhotos } = usePhotoUpload();
   const targeted = !clubId && audience === "some";
   const canPromote = !clubId && isAdmin(user);
 
@@ -101,10 +107,10 @@ function ComposeForm({ onClose, clubId, needsApproval }: Omit<ComposeSheetProps,
 
   /** The typed link added to the list, or null when it can't be used. */
   function withTypedLink() {
-    const url = link.trim();
-    if (!url) return links;
-    if (!/^https:\/\/\S+$/i.test(url)) {
-      setProblem("Links must start with https://");
+    if (!link.trim()) return links;
+    const url = readLink(link);
+    if (!url) {
+      setLinkProblem("Enter a web address, like school.org.");
       return null;
     }
     return links.includes(url) ? links : [...links, url];
@@ -119,12 +125,8 @@ function ComposeForm({ onClose, clubId, needsApproval }: Omit<ComposeSheetProps,
     setSaving(true);
     setProblem("");
     try {
-      const imageUploadIds = await Promise.all(
-        images.map(async (image) => {
-          const target = await generateUploadUrl({ purpose: "ANNOUNCEMENT_IMAGE" });
-          return (await finalizeImage(await uploadImage(image, target))).imageUploadId;
-        }),
-      );
+      const uploaded = await uploadPhotos(images, () => generateUploadUrl({ purpose: "ANNOUNCEMENT_IMAGE" }), finalizeImage);
+      if (uploaded.length) setStep({ label: needsApproval ? "Sending for approval" : "Posting" });
       await create({
         title: title.trim(),
         body: body.trim(),
@@ -145,7 +147,7 @@ function ComposeForm({ onClose, clubId, needsApproval }: Omit<ComposeSheetProps,
         isAdminGeneral: canPromote && notify,
         promoted: canPromote && important,
         expiresAt: expiresAt?.getTime(),
-        imageUploadIds,
+        imageUploadIds: uploaded.map((image) => image.imageUploadId),
         embedUrls,
       });
       onClose();
@@ -157,6 +159,7 @@ function ComposeForm({ onClose, clubId, needsApproval }: Omit<ComposeSheetProps,
     } catch (error) {
       setProblem(errorMessage(error));
       setSaving(false);
+      setStep(null);
     }
   }
 
@@ -191,40 +194,6 @@ function ComposeForm({ onClose, clubId, needsApproval }: Omit<ComposeSheetProps,
         <Button title="Add photos" icon={ImagePlus} size="sm" variant="secondary" disabled={saving} onPress={() => void addPhotos()} style={{ alignSelf: "flex-start" }} />
       ) : null}
 
-      {links.map((url) => (
-        <View key={url} style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-          <Txt variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>{url}</Txt>
-          <IconButton icon={X} label={`Remove link ${url}`} size="xs" variant="ghost" onPress={() => setLinks((current) => current.filter((item) => item !== url))} />
-        </View>
-      ))}
-      {links.length < MAX_ANNOUNCEMENT_EMBEDS ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-          <TextField
-            accessibilityLabel="Link"
-            placeholder="https:// link (optional)"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            value={link}
-            onChangeText={setLink}
-            style={{ flex: 1 }}
-          />
-          <Button
-            title="Add"
-            size="sm"
-            variant="tertiary"
-            disabled={!link.trim()}
-            onPress={() => {
-              const next = withTypedLink();
-              if (!next) return;
-              setLinks(next);
-              setLink("");
-              setProblem("");
-            }}
-          />
-        </View>
-      ) : null}
-
       {clubId ? null : (
         <ClubFormField label="Who sees it">
           <SegmentedControl
@@ -247,22 +216,62 @@ function ComposeForm({ onClose, clubId, needsApproval }: Omit<ComposeSheetProps,
           </ClubFormField>
         </>
       ) : null}
-      {clubId ? null : (
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <View style={{ flex: 1 }}>
-            <DateTimePicker label="Ends" mode="datetime" placeholder="Set an end date" value={expiresAt} onChange={setExpiresAt} minimumDate={new Date()} />
+      <MoreOptions>
+        {links.map((url) => (
+          <View key={url} style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+            <Txt variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>{url}</Txt>
+            <IconButton icon={X} label={`Remove link ${url}`} size="xs" variant="ghost" onPress={() => setLinks((current) => current.filter((item) => item !== url))} />
           </View>
-          {expiresAt ? <IconButton icon={X} label="Remove end date" size="sm" variant="ghost" onPress={() => setExpiresAt(undefined)} /> : null}
-        </View>
-      )}
-      <SwitchRow label="Allow comments" value={allowComments} onValueChange={setAllowComments} />
-      {canPromote ? (
-        <>
-          <SwitchRow label="Send a push notification" value={notify} onValueChange={setNotify} />
-          <SwitchRow label="Mark important for a month" value={important} onValueChange={setImportant} />
-        </>
-      ) : null}
-      {problem ? <Txt accessibilityRole="alert" variant="caption" tone="destructive">{problem}</Txt> : null}
+        ))}
+        {links.length < MAX_ANNOUNCEMENT_EMBEDS ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+            <TextField
+              accessibilityLabel="Link"
+              placeholder="Add a link"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              value={link}
+              state={linkProblem ? "invalid" : "default"}
+              onChangeText={(value) => {
+                setLink(value);
+                setLinkProblem("");
+              }}
+              style={{ flex: 1 }}
+            />
+            <Button
+              title="Add"
+              size="sm"
+              variant="tertiary"
+              disabled={!link.trim()}
+              onPress={() => {
+                const next = withTypedLink();
+                if (!next) return;
+                setLinks(next);
+                setLink("");
+              }}
+            />
+          </View>
+        ) : null}
+        {linkProblem ? <FieldProblem>{linkProblem}</FieldProblem> : null}
+        {clubId ? null : (
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <View style={{ flex: 1 }}>
+              <DateTimePicker label="Ends" mode="datetime" placeholder="Set an end date" value={expiresAt} onChange={setExpiresAt} minimumDate={new Date()} />
+            </View>
+            {expiresAt ? <IconButton icon={X} label="Remove end date" size="sm" variant="ghost" onPress={() => setExpiresAt(undefined)} /> : null}
+          </View>
+        )}
+        <SwitchRow label="Allow comments" value={allowComments} onValueChange={setAllowComments} />
+        {canPromote ? (
+          <>
+            <SwitchRow label="Send a push notification" value={notify} onValueChange={setNotify} />
+            <SwitchRow label="Mark important for a month" value={important} onValueChange={setImportant} />
+          </>
+        ) : null}
+      </MoreOptions>
+      {problem ? <FieldProblem>{problem}</FieldProblem> : null}
+      <WorkProgress step={step} />
       <Button title={needsApproval ? "Send for approval" : "Post"} loading={saving} disabled={saving || !title.trim() || !body.trim()} onPress={() => void post()} />
     </>
   );

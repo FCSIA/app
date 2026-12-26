@@ -6,11 +6,12 @@ import * as Device from "expo-device";
 import { ImagePlus, X } from "lucide-react-native";
 import { DataBoundary } from "@/components/data-boundary";
 import { FormScreen } from "@/components/screen";
-import { Card, Badge, Button, IconButton, Section, TextField, Txt, useToast } from "@/components/ui";
+import { Card, Badge, Button, IconButton, Section, TextField, Txt, useToast, WorkProgress } from "@/components/ui";
 import { useAction, useMutation, useQuery } from "@/lib/convex-react";
 import { errorMessage } from "@/lib/errors";
 import { timeAgo } from "@/lib/format";
-import { pickImages, uploadImage, type SelectedImage } from "@/lib/staged-image";
+import { usePhotoUpload } from "@/lib/use-photo-upload";
+import { pickImages, type SelectedImage } from "@/lib/staged-image";
 import { useTheme } from "@/lib/theme";
 import { layout, radii, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
@@ -49,6 +50,7 @@ export default function FeedbackScreen() {
   const [message, setMessage] = useState("");
   const [images, setImages] = useState<SelectedImage[]>([]);
   const [sending, setSending] = useState(false);
+  const { step, setStep, uploadPhotos } = usePhotoUpload();
   const trimmed = message.trim();
 
   async function addImages() {
@@ -61,21 +63,17 @@ export default function FeedbackScreen() {
     }
   }
 
-  async function upload(image: SelectedImage) {
-    const uploaded = await uploadImage(image, await generateUploadUrl({ purpose: "FEEDBACK_IMAGE" }));
-    return (await finalizeImage(uploaded)).imageUploadId;
-  }
-
   async function send() {
     if (!trimmed || sending) return;
     setSending(true);
     try {
-      const imageUploadIds = await Promise.all(images.map(upload));
+      const uploaded = await uploadPhotos(images, () => generateUploadUrl({ purpose: "FEEDBACK_IMAGE" }), finalizeImage);
+      if (uploaded.length) setStep({ label: "Sending feedback" });
       await submitReport({
         contentType: "GENERAL",
         contentId: "report-page",
         reason: trimmed,
-        imageUploadIds,
+        imageUploadIds: uploaded.map((image) => image.imageUploadId),
         appVersion: `${Platform.OS} ${Constants.expoConfig?.version ?? "app"}`,
         clientMetadata: feedbackMetadata(),
       });
@@ -86,6 +84,7 @@ export default function FeedbackScreen() {
       showToast({ title: "Feedback wasn’t sent", body: errorMessage(error), tone: "warning" });
     } finally {
       setSending(false);
+      setStep(null);
     }
   }
 
@@ -135,6 +134,7 @@ export default function FeedbackScreen() {
         <Txt variant="label" style={{ fontWeight: "400" }}>
           This is posted on GitHub with your device type and app version, so leave out personal information.
         </Txt>
+        <WorkProgress step={step} />
         <Button title="Send feedback" disabled={!trimmed} loading={sending} onPress={() => void send()} />
       </View>
 

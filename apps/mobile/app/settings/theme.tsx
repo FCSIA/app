@@ -198,25 +198,24 @@ export default function ThemeScreen() {
 function DisplaySettings() {
   const { autoplay, setAutoplay } = useGifAutoplay();
   const use24HourTime = useCurrentUser()?.use24HourTime ?? false;
-  const updateTimeFormat = useMutation(api.users.me.updateTimeFormat);
+  const updateTimeFormat = useMutation(api.users.me.updateTimeFormat).withOptimisticUpdate((store, { use24HourTime: next }) => {
+    const me = store.getQuery(api.users.me.me, {});
+    if (me) store.setQuery(api.users.me.me, {}, { ...me, use24HourTime: next });
+  });
   const { showToast } = useToast();
-  const [savingClock, setSavingClock] = useState(false);
 
   async function changeClock(next: boolean) {
-    setSavingClock(true);
     try {
       await updateTimeFormat({ use24HourTime: next });
     } catch (error) {
       showToast({ title: "Clock not changed", body: errorMessage(error), tone: "warning" });
-    } finally {
-      setSavingClock(false);
     }
   }
 
   return (
     <View style={{ gap: spacing.md }}>
       <ListRow title="24-hour clock" trailing={
-        <Switch label="24-hour clock" value={use24HourTime} disabled={savingClock} onValueChange={(next) => void changeClock(next)} />
+        <Switch label="24-hour clock" value={use24HourTime} onValueChange={(next) => void changeClock(next)} />
       } />
       <ListRow title="Autoplay GIFs" trailing={
         <Switch label="Autoplay GIFs" value={autoplay} onValueChange={(next) => {

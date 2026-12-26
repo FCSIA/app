@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 import {
   createClientMessageIdentity,
   createOptimisticMessageShape,
+  votedPoll,
   type OptimisticMessageShapeAuthor,
+  deletedMessage,
 } from "./optimistic-message-shape";
 
 const author = {
@@ -63,5 +65,39 @@ describe("mobile optimistic chat messages", () => {
     expect(first.clientSentAt).toBe(100);
     expect(second.clientSentAt).toBe(100);
     expect(first.clientGeneratedId).not.toBe(second.clientGeneratedId);
+  });
+});
+
+describe("votedPoll", () => {
+  const poll = {
+    question: "Lunch?",
+    options: [
+      { id: "a", label: "Pizza", count: 2, votedByCurrentUser: false },
+      { id: "b", label: "Tacos", count: 1, votedByCurrentUser: false },
+    ],
+    totalVotes: 3,
+  };
+  const counts = (value: typeof poll) => [...value.options.map((option) => option.count), value.totalVotes];
+
+  test("adds, moves and takes back a vote", () => {
+    const voted = votedPoll(poll, "a");
+    expect(counts(voted)).toEqual([3, 1, 4]);
+    const moved = votedPoll(voted, "b");
+    expect(counts(moved)).toEqual([2, 2, 4]);
+    expect(moved.options.map((option) => option.votedByCurrentUser)).toEqual([false, true]);
+    expect(counts(votedPoll(moved, "b"))).toEqual([2, 1, 3]);
+  });
+
+  test("ignores a choice that no longer exists", () => {
+    expect(votedPoll(poll, "gone")).toBe(poll);
+  });
+});
+
+test("a deleted message keeps its place and author but none of its content", () => {
+  const message = { _id: "m1", author: "Alex", body: "secret", isPinned: true, attachments: ["photo"], replyCount: 2 };
+  expect(deletedMessage(message, 0)).toMatchObject({
+    _id: "m1", author: "Alex", replyCount: 2,
+    body: "", isPinned: false, attachments: [], reactions: [], poll: null,
+    isDeleted: true, deletedAt: "1970-01-01T00:00:00.000Z",
   });
 });

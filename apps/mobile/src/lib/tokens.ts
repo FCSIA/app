@@ -19,13 +19,15 @@ export function fontForWeight(weight: TextStyle["fontWeight"]) {
   return value >= 700 ? fonts.bold : value >= 600 ? fonts.semibold : value >= 500 ? fonts.medium : fonts.regular;
 }
 
-/** The website's type sizes, one step larger where its text is meant for a mouse and a big screen. */
+/** The website's type sizes, one step larger where its text is meant for a mouse and a big screen. Large text is set tighter. */
 export const text = {
+  /** A number read at a glance, such as the time left in class. */
+  figure: { fontSize: 44, fontWeight: "600", lineHeight: 48, letterSpacing: -1.6 },
   /** The name of a tab, at the top of its page. */
-  largeTitle: { fontSize: 28, fontWeight: "700", lineHeight: 34 },
-  display: { fontSize: 26, fontWeight: "700", lineHeight: 32 },
-  title: { fontSize: 20, fontWeight: "600", lineHeight: 26 },
-  section: { fontSize: 16, fontWeight: "600", lineHeight: 24 },
+  largeTitle: { fontSize: 28, fontWeight: "700", lineHeight: 34, letterSpacing: -0.6 },
+  display: { fontSize: 26, fontWeight: "700", lineHeight: 32, letterSpacing: -0.5 },
+  title: { fontSize: 20, fontWeight: "600", lineHeight: 26, letterSpacing: -0.3 },
+  section: { fontSize: 16, fontWeight: "600", lineHeight: 24, letterSpacing: -0.2 },
   body: { fontSize: 15, fontWeight: "400", lineHeight: 22 },
   label: { fontSize: 14, fontWeight: "500", lineHeight: 20 },
   caption: { fontSize: 13, fontWeight: "400", lineHeight: 18 },

@@ -16,7 +16,7 @@ type ThemeContextValue = {
   color: (key: keyof ThemeTokens) => string;
   /** Cards stand out by their fill. Only high contrast, where every fill is black, needs an outline. */
   cardBorder: 0 | 1;
-  /** Light themes lift cards off a page that is nearly the same white. */
+  /** Lifts a card off the page: a close and a soft shadow on light themes, a lit top edge on dark ones. */
   cardShadow: string | undefined;
 };
 
@@ -75,11 +75,30 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       updateCustomToken,
       color: (key) => hsl(tokens[key]),
       cardBorder: name === "high-contrast" ? 1 : 0,
-      cardShadow: scheme === "light" ? "0px 2px 12px rgba(20, 30, 40, 0.08)" : undefined,
+      cardShadow: cardShadow(name, scheme),
     }),
     [customTokens, name, scheme, tokens]
   );
 
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+function cardShadow(name: ThemeName, scheme: "light" | "dark") {
+  if (name === "high-contrast") return undefined;
+  return scheme === "light"
+    ? "0px 1px 2px rgba(20, 30, 40, 0.05), 0px 8px 24px rgba(20, 30, 40, 0.07)"
+    : "inset 0px 1px 0px rgba(255, 255, 255, 0.05)";
+}
+
+/** Dark colors for whatever is inside, whichever theme is on, such as text over a photo. */
+export function DarkSurface({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  const value = useMemo<ThemeContextValue>(
+    () => theme.scheme === "dark"
+      ? theme
+      : { ...theme, scheme: "dark", tokens: themes.dark, color: (key) => hsl(themes.dark[key]), cardShadow: cardShadow("dark", "dark") },
+    [theme],
+  );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

@@ -11,7 +11,7 @@ import { spring } from "@/lib/motion";
 
 export function Progress({
   value = 0,
-  height = 8,
+  height = 4,
   style,
   indicatorColor,
 }: {

@@ -3,14 +3,14 @@ import { displayName } from '~/apps/shared/user-name';
 import { badgeColors } from "@ia/design-tokens";
 import { View } from "react-native";
 import { useQuery } from "@/lib/convex-react";
-import { Check, CircleDashed, MapPin, School } from "lucide-react-native";
+import { Check, MapPin } from "lucide-react-native";
 import { Screen } from "@/components/screen";
-import { Skeleton, Txt } from "@/components/ui";
+import { SchoolPhotoCard, Skeleton, Txt } from "@/components/ui";
 import { useCurrentUser } from "@/lib/auth";
 import { shortDate } from "@/lib/format";
 import { useOfflineValue } from "@/lib/offline-cache";
 import { useTheme } from "@/lib/theme";
-import { layout, radii, spacing } from "@/lib/tokens";
+import { layout, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 
 export default function FlexPassScreen() {
@@ -22,7 +22,6 @@ export default function FlexPassScreen() {
     [liveRegistrations, liveAssignments],
   );
   const pass = useOfflineValue("flex-pass", livePass);
-  const { color, cardBorder, cardShadow } = useTheme();
   const isLoading = pass.value === undefined;
   const items = pass.value ?? [];
   const ready = !pass.isOffline && !isLoading && items.length > 0;
@@ -38,52 +37,17 @@ export default function FlexPassScreen() {
         gap: spacing.xl,
       }}
     >
-      <View
-        accessible
-        accessibilityLabel={`Flex pass for ${name}`}
-        style={{
-          borderRadius: radii.lg,
-          borderWidth: cardBorder,
-          boxShadow: cardShadow,
-          borderColor: color("border"),
-          backgroundColor: color("card"),
-          padding: spacing.xl,
-          gap: spacing.xl,
-        }}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-          <School size={22} color={color("primary")} strokeWidth={1.75} />
-          <View style={{ minWidth: 0, flex: 1 }}>
-            <Txt variant="label">Innovation Academy</Txt>
+      <View accessible accessibilityLabel={`Flex pass for ${name}`}>
+        <SchoolPhotoCard style={{ minHeight: 236, gap: layout.textGap }}>
+          <Txt variant="label">Innovation Academy</Txt>
+          <Txt variant="largeTitle" numberOfLines={2}>{name}</Txt>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.md }}>
+            {ready ? <Check size={18} color={badgeColors.green} strokeWidth={2.4} /> : null}
+            <Txt variant="label">
+              {pass.isOffline ? "Reconnect to verify this pass" : isLoading ? "Checking pass…" : ready ? "Ready for check-in" : "No active check-in"}
+            </Txt>
           </View>
-        </View>
-
-        <View style={{ gap: spacing.xs }}>
-          <Txt variant="display" numberOfLines={2}>
-            {name}
-          </Txt>
-        </View>
-
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.sm,
-          }}
-        >
-          {!ready ? (
-            <CircleDashed size={18} color={color("mutedForeground")} />
-          ) : (
-            <Check size={18} color={ready ? badgeColors.green : color("mutedForeground")} strokeWidth={2.4} />
-          )}
-          <Txt
-            variant="label"
-            tone={ready ? "default" : "muted"}
-            style={{ fontWeight: "600" }}
-          >
-            {pass.isOffline ? "Reconnect to verify this pass" : isLoading ? "Checking pass…" : ready ? "Ready for check-in" : "No active check-in"}
-          </Txt>
-        </View>
+        </SchoolPhotoCard>
       </View>
 
       <View style={{ gap: spacing.lg }}>

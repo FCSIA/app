@@ -7,13 +7,14 @@ import {
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { api } from "~/apps/convex/src/_generated/api";
 import type { Id } from "~/apps/convex/src/_generated/dataModel";
-import { createOptimisticMessageShape } from "./optimistic-message-shape";
+import { createOptimisticMessageShape, deletedMessage, votedPoll } from "./optimistic-message-shape";
 
 export { createClientMessageIdentity } from "./optimistic-message-shape";
 
 /** Applies the same optimistic channel behavior on web and mobile. */
 type PostMessageArgs = FunctionArgs<typeof api.clubs.channels.postMessage>;
 type ToggleReactionArgs = FunctionArgs<typeof api.clubs.channels.toggleReaction>;
+type VotePollArgs = FunctionArgs<typeof api.clubs.channels.votePoll>;
 type ChannelPageMessage = PaginatedQueryItem<
   typeof api.clubs.channels.getMessagePage
 >;
@@ -160,36 +161,77 @@ function toggleReactionOnMessage(
   };
 }
 
-export function optimisticallyToggleMessageReaction(
+type MessageLocation = {
+  clubId: Id<"clubs">;
+  channelId: Id<"clubChannels">;
+  threadId?: Id<"clubChannelMessages"> | null;
+};
+
+/** Changes messages in the channel's loaded pages and in the open thread. */
+function updateLoadedMessages(
   localStore: OptimisticLocalStore,
-  args: ToggleReactionArgs,
-  context: {
-    clubId: Id<"clubs">;
-    channelId: Id<"clubChannels">;
-    currentUserId: Id<"users">;
-    threadId?: Id<"clubChannelMessages"> | null;
-  },
+  { clubId, channelId, threadId }: MessageLocation,
+  update: (message: ChannelPageMessage) => ChannelPageMessage,
 ) {
   optimisticallyUpdateValueInPaginatedQuery(
     localStore,
     api.clubs.channels.getMessagePage,
-    { clubId: context.clubId, channelId: context.channelId },
-    (message) => toggleReactionOnMessage(message, args, context.currentUserId),
+    { clubId, channelId },
+    update,
   );
 
-  if (!context.threadId) return;
-  const threadArgs = {
-    clubId: context.clubId,
-    channelId: context.channelId,
-    messageId: context.threadId,
-  };
+  if (!threadId) return;
+  const threadArgs = { clubId, channelId, messageId: threadId };
   const thread = localStore.getQuery(api.clubs.channels.getThread, threadArgs);
   if (!thread) return;
   localStore.setQuery(api.clubs.channels.getThread, threadArgs, {
     ...thread,
-    root: toggleReactionOnMessage(thread.root, args, context.currentUserId),
-    replies: thread.replies.map((message) =>
-      toggleReactionOnMessage(message, args, context.currentUserId),
-    ),
+    root: update(thread.root),
+    replies: thread.replies.map(update),
   });
+}
+
+export function optimisticallyToggleMessageReaction(
+  localStore: OptimisticLocalStore,
+  args: ToggleReactionArgs,
+  context: MessageLocation & { currentUserId: Id<"users"> },
+) {
+  updateLoadedMessages(localStore, context, (message) =>
+    toggleReactionOnMessage(message, args, context.currentUserId),
+  );
+}
+
+/** Moves the viewer's vote, or takes it back when they pick the same choice. */
+export function optimisticallyVoteInPoll(
+  localStore: OptimisticLocalStore,
+  args: VotePollArgs,
+  context: MessageLocation,
+) {
+  updateLoadedMessages(localStore, context, (message) =>
+    message._id === args.messageId && message.poll
+      ? { ...message, poll: votedPoll(message.poll, args.optionId) }
+      : message,
+  );
+}
+
+export function optimisticallyDeleteMessage(
+  localStore: OptimisticLocalStore,
+  messageId: Id<"clubChannelMessages">,
+  context: MessageLocation,
+) {
+  updateLoadedMessages(localStore, context, (message) =>
+    message._id === messageId ? deletedMessage(message) : message,
+  );
+}
+
+export function optimisticallyPinMessage(
+  localStore: OptimisticLocalStore,
+  { messageId, pinned }: { messageId: Id<"clubChannelMessages">; pinned: boolean },
+  context: MessageLocation,
+) {
+  updateLoadedMessages(localStore, context, (message) =>
+    message._id === messageId
+      ? { ...message, isPinned: pinned, pinnedAt: pinned ? new Date().toISOString() : null }
+      : message,
+  );
 }

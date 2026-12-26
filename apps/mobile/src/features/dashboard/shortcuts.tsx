@@ -27,7 +27,7 @@ export function Shortcuts() {
           style={{ flex: 1, alignItems: "center", gap: spacing.sm }}
         >
           <View style={{ width: 60, height: 60, borderRadius: radii.pill, borderWidth: cardBorder, borderColor: color("border"), alignItems: "center", justifyContent: "center", backgroundColor: color("secondary") }}>
-            <Icon size={24} color={color("primary")} strokeWidth={1.75} />
+            <Icon size={24} color={color("foreground")} strokeWidth={1.75} />
           </View>
           <Txt variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15} style={{ paddingHorizontal: spacing.xs }}>{label}</Txt>
         </PressableScale>

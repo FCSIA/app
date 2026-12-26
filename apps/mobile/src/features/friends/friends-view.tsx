@@ -29,6 +29,8 @@ import { PersonSheet } from "@/features/friends/person-sheet";
 import { BlockMark } from "@/features/schedule/period-badge";
 import { ScheduleTable } from "@/features/schedule/schedule-table";
 import { useCurrentUser } from "@/lib/auth";
+import { success } from "@/lib/haptics";
+import { dropRequest, markFriendship } from "@/features/friends/optimistic";
 import { useMutation, useQuery } from "@/lib/convex-react";
 import { errorMessage } from "@/lib/errors";
 import { useOfflineValue } from "@/lib/offline-cache";
@@ -333,22 +335,23 @@ function FindStudents({ onInvite }: { onInvite: () => void }) {
   const [search, setSearch] = useState("");
   const query = search.trim();
   const results = useQuery(api.schedule.friends.search, query.length >= 2 ? { query, limit: 10 } : "skip");
-  const sendRequest = useMutation(api.schedule.friends.sendRequest);
-  const acceptRequest = useMutation(api.schedule.friends.acceptRequest);
+  const sendRequest = useMutation(api.schedule.friends.sendRequest).withOptimisticUpdate((store, { friendId }) =>
+    markFriendship(store, friendId, "REQUEST_SENT"),
+  );
+  const acceptRequest = useMutation(api.schedule.friends.acceptRequest).withOptimisticUpdate((store, { requesterId }) => {
+    markFriendship(store, requesterId, "FRIENDS");
+    dropRequest(store, requesterId);
+  });
   const { showToast } = useToast();
-  const [pending, setPending] = useState<string | null>(null);
 
   async function answer(student: NonNullable<typeof results>[number]) {
     const accepting = student.friendshipStatus === "REQUEST_RECEIVED";
-    setPending(student._id);
     try {
       if (accepting) await acceptRequest({ requesterId: student._id });
       else await sendRequest({ friendId: student._id });
-      showToast({ title: accepting ? "Friend added" : "Friend request sent", tone: "success" });
+      void success();
     } catch (error) {
-      showToast({ title: "Friend request not updated", body: errorMessage(error) });
-    } finally {
-      setPending(null);
+      showToast({ title: "Friend request not updated", body: errorMessage(error), tone: "warning" });
     }
   }
 
@@ -376,8 +379,6 @@ function FindStudents({ onInvite }: { onInvite: () => void }) {
                     title={student.friendshipStatus === "REQUEST_RECEIVED" ? "Accept" : "Add"}
                     accessibilityLabel={`${student.friendshipStatus === "REQUEST_RECEIVED" ? "Accept" : "Add"} ${displayName(student)}`}
                     size="sm"
-                    loading={pending === student._id}
-                    disabled={pending !== null}
                     onPress={() => void answer(student)}
                   />
                 )
@@ -396,22 +397,23 @@ function FindStudents({ onInvite }: { onInvite: () => void }) {
 }
 
 function Requests({ dashboard }: { dashboard: Dashboard }) {
-  const accept = useMutation(api.schedule.friends.acceptRequest);
-  const remove = useMutation(api.schedule.friends.remove);
+  const accept = useMutation(api.schedule.friends.acceptRequest).withOptimisticUpdate((store, { requesterId }) => {
+    markFriendship(store, requesterId, "FRIENDS");
+    dropRequest(store, requesterId);
+  });
+  const remove = useMutation(api.schedule.friends.remove).withOptimisticUpdate((store, { otherUserId }) =>
+    dropRequest(store, otherUserId),
+  );
   const { showToast } = useToast();
-  const [pending, setPending] = useState<string | null>(null);
   const { incomingRequests, outgoingRequests } = dashboard;
   if (!incomingRequests.length && !outgoingRequests.length) return null;
 
-  async function run(id: string, task: () => Promise<unknown>, done: string) {
-    setPending(id);
+  async function run(task: () => Promise<unknown>, done: string) {
     try {
       await task();
       showToast({ title: done, tone: "success" });
     } catch (error) {
-      showToast({ title: "Friend request not updated", body: errorMessage(error) });
-    } finally {
-      setPending(null);
+      showToast({ title: "Friend request not updated", body: errorMessage(error), tone: "warning" });
     }
   }
 
@@ -430,16 +432,13 @@ function Requests({ dashboard }: { dashboard: Dashboard }) {
                   accessibilityLabel={`Decline ${displayName(request.user)}`}
                   size="sm"
                   variant="ghost"
-                  disabled={pending !== null}
-                  onPress={() => void run(request.id, () => remove({ otherUserId: request.user._id }), "Request declined")}
+                  onPress={() => void run(() => remove({ otherUserId: request.user._id }), "Request declined")}
                 />
                 <Button
                   title="Accept"
                   accessibilityLabel={`Accept ${displayName(request.user)}`}
                   size="sm"
-                  disabled={pending !== null}
-                  loading={pending === request.id}
-                  onPress={() => void run(request.id, () => accept({ requesterId: request.user._id }), "Friend added")}
+                  onPress={() => void run(() => accept({ requesterId: request.user._id }), "Friend added")}
                 />
               </View>
             }
@@ -456,8 +455,7 @@ function Requests({ dashboard }: { dashboard: Dashboard }) {
                 accessibilityLabel={`Cancel request to ${displayName(request.user)}`}
                 size="sm"
                 variant="ghost"
-                disabled={pending !== null}
-                onPress={() => void run(request.id, () => remove({ otherUserId: request.user._id }), "Request canceled")}
+                onPress={() => void run(() => remove({ otherUserId: request.user._id }), "Request canceled")}
               />
             }
           />

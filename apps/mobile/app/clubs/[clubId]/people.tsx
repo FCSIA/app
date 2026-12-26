@@ -43,6 +43,12 @@ function roleLabel(person: Person) {
   return person.roleName ?? "Member";
 }
 
+/** The sponsor first, then anyone with a role, then everyone by name. */
+function byRoleThenName(left: Person, right: Person) {
+  const rank = (person: Person) => (person.kind === "SPONSOR" ? 0 : roleLabel(person) === "Member" ? 2 : 1);
+  return rank(left) - rank(right) || displayName(left).localeCompare(displayName(right));
+}
+
 export default function ClubPeopleScreen() {
   const { clubId, tab } = useLocalSearchParams<{ clubId: string; tab?: string }>();
   const club = useQuery(api.clubs.detail.get, clubId ? { clubId: clubId as Id<"clubs"> } : "skip");
@@ -102,7 +108,7 @@ function Directory({ club, query }: { club: ClubDetail; query: string }) {
       if (activeFilter === SPONSORS && person.kind !== "SPONSOR") return false;
       if (activeFilter !== EVERYONE && activeFilter !== SPONSORS && person.roleId !== activeFilter) return false;
       return `${displayName(person)} ${person.firstName} ${person.lastName} ${roleLabel(person)}`.toLocaleLowerCase().includes(words);
-    });
+    }).sort(byRoleThenName);
   }, [activeFilter, club.directory, query]);
 
   return (

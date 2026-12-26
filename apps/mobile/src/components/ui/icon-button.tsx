@@ -1,6 +1,8 @@
 import type { LucideIcon } from "lucide-react-native";
-import type { GestureResponderEvent } from "react-native";
+import { View, type GestureResponderEvent } from "react-native";
+import { tapLight } from "@/lib/haptics";
 import { PressableScale } from "@/components/ui/pressable-scale";
+import { useToast } from "@/components/ui/toast";
 import { useTheme } from "@/lib/theme";
 import { radii, spacing } from "@/lib/tokens";
 
@@ -13,6 +15,7 @@ type IconButtonProps = {
   disabled?: boolean;
 };
 
+/** An icon on its own. Pressing and holding it says what it is for. */
 export function IconButton({
   icon: Icon,
   label,
@@ -22,6 +25,7 @@ export function IconButton({
   disabled,
 }: IconButtonProps) {
   const { color } = useTheme();
+  const { showHint } = useToast();
   const dimension = { xs: 32, sm: 36, md: 40, lg: 44 }[size];
   const backgroundColor =
     variant === "primary"
@@ -42,6 +46,11 @@ export function IconButton({
       disabled={disabled}
       hitSlop={(44 - dimension) / 2}
       onPress={onPress}
+      onLongPress={({ nativeEvent: { pageX, pageY, locationX, locationY } }) => {
+        void tapLight();
+        const top = pageY - locationY;
+        showHint(label, { centerX: pageX - locationX + dimension / 2, top, bottom: top + dimension });
+      }}
       style={{
         width: dimension,
         height: dimension,
@@ -53,11 +62,10 @@ export function IconButton({
         padding: size === "xs" ? spacing.xs : spacing.sm,
       }}
     >
-      <Icon
-        size={size === "md" || size === "lg" ? 20 : 18}
-        color={iconColor}
-        strokeWidth={1.75}
-      />
+      {/* Touches land on the button itself, so the hint is placed from its edges. */}
+      <View pointerEvents="none">
+        <Icon size={size === "md" || size === "lg" ? 20 : 18} color={iconColor} strokeWidth={1.75} />
+      </View>
     </PressableScale>
   );
 }

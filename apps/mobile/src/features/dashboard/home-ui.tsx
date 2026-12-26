@@ -22,7 +22,7 @@ export function SectionLink({ label, onPress }: { label: string; onPress: () => 
       hitSlop={12}
       style={{ minHeight: 20, justifyContent: "center", paddingLeft: spacing.sm }}
     >
-      <Txt variant="label" tone="primary">See all</Txt>
+      <Txt variant="label">See all</Txt>
     </PressableScale>
   );
 }
@@ -56,7 +56,7 @@ export function HomeRow({
   title: string;
   /** A second line, for something the title does not say. */
   subtitle?: string;
-  /** How long ago, right after the title. */
+  /** How long ago, across from the title. */
   ago?: string;
   /** What the row is about in a few characters, across from the title, such as a class time. */
   value?: string;
@@ -91,10 +91,10 @@ export function HomeRow({
       ) : null}
       {leading ? <View style={{ opacity }}>{leading}</View> : null}
       <View style={{ flex: 1, gap: layout.textGap, opacity }}>
-        <Txt numberOfLines={titleLines} style={{ fontWeight: subtitle ? "600" : "500" }}>
-          {title}
-          {ago ? <Txt tone="muted">{`  ${ago}`}</Txt> : null}
-        </Txt>
+        <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing.sm }}>
+          <Txt numberOfLines={titleLines} style={{ flex: 1, fontWeight: subtitle ? "600" : "500" }}>{title}</Txt>
+          {ago ? <Txt variant="caption" tone="muted">{ago}</Txt> : null}
+        </View>
         {subtitle ? <Txt variant="label" numberOfLines={lines} style={{ fontWeight: "400" }}>{subtitle}</Txt> : null}
       </View>
       {value ? <Txt variant="label" style={{ opacity, fontWeight: "400", fontVariant: ["tabular-nums"] }}>{value}</Txt> : null}

@@ -1,18 +1,17 @@
 import { useState } from "react";
-import { Alert, Linking, View } from "react-native";
+import { Alert, Linking } from "react-native";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { Ban, Bell, LayoutList, Lock, LogOut, Palette, ShieldCheck, Trash2, UserPen } from "lucide-react-native";
-import { Button, ListRow, PasswordField as PasswordInput, RowGroup, Sheet, TextField, Txt, useToast } from "@/components/ui";
+import { Button, ListRow, RowGroup, Sheet, TextField, Txt, useToast } from "@/components/ui";
 import { OnboardingEntry } from "@/features/onboarding/onboarding";
+import { NewPasswordForm } from "@/features/profile/new-password-form";
 import { useCurrentUser } from "@/lib/auth";
 import { useConvex, useMutation } from "@/lib/convex-react";
 import { errorMessage } from "@/lib/errors";
 import { warning } from "@/lib/haptics";
 import { signOut } from "@/lib/sign-out";
-import { spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
-import { MIN_PASSWORD_LENGTH } from "~/apps/shared/limits";
 import { MAX_PREFERRED_NAME_LENGTH } from "~/apps/shared/user-name";
 
 /** The school's own policy. Apple requires a link to it inside the app. */
@@ -22,10 +21,8 @@ const PRIVACY_POLICY_URL = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL;
 export function SettingsSections() {
   const user = useCurrentUser();
   const convex = useConvex();
-  const changePassword = useMutation(api.users.auth.changePassword);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
-  const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
   const { showToast } = useToast();
 
   async function logout() {
@@ -40,21 +37,6 @@ export function SettingsSections() {
         },
       },
     ]);
-  }
-
-  async function submitPassword() {
-    if (!passwordForm.currentPassword || passwordForm.newPassword.length < MIN_PASSWORD_LENGTH || passwordForm.newPassword !== passwordForm.confirmPassword) return;
-    try {
-      await changePassword({
-        currentPassword: passwordForm.currentPassword,
-        newPassword: passwordForm.newPassword,
-      });
-      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
-      setPasswordOpen(false);
-      showToast({ title: "Password updated", tone: "success" });
-    } catch (error) {
-      showToast({ title: "Password not changed", body: errorMessage(error) });
-    }
   }
 
   return (
@@ -94,27 +76,16 @@ export function SettingsSections() {
       </Sheet>
 
       <Sheet open={passwordOpen} onClose={() => setPasswordOpen(false)} title="Change password">
-        <PasswordField
-          label="Current password"
-          value={passwordForm.currentPassword}
-          onChangeText={(currentPassword) => setPasswordForm((current) => ({ ...current, currentPassword }))}
-        />
-        <PasswordField
-          label="New password"
-          value={passwordForm.newPassword}
-          onChangeText={(newPassword) => setPasswordForm((current) => ({ ...current, newPassword }))}
-          hint={`At least ${MIN_PASSWORD_LENGTH} characters`}
-        />
-        <PasswordField
-          label="Confirm password"
-          value={passwordForm.confirmPassword}
-          onChangeText={(confirmPassword) => setPasswordForm((current) => ({ ...current, confirmPassword }))}
-        />
-        <Button
-          title="Change password"
-          disabled={!passwordForm.currentPassword || passwordForm.newPassword.length < MIN_PASSWORD_LENGTH || passwordForm.newPassword !== passwordForm.confirmPassword}
-          onPress={() => void submitPassword()}
-        />
+        {passwordOpen ? (
+          <NewPasswordForm
+            currentLabel="Current password"
+            submitLabel="Change password"
+            onChanged={() => {
+              setPasswordOpen(false);
+              showToast({ title: "Password updated", tone: "success" });
+            }}
+          />
+        ) : null}
       </Sheet>
     </>
   );
@@ -158,17 +129,5 @@ function PreferredNameSettings({ preferredName, onSaved }: { preferredName?: str
       </Txt>
       <Button title="Save" loading={saving} disabled={value === (preferredName ?? "")} onPress={() => void save()} />
     </>
-  );
-}
-
-function PasswordField({ label, hint, value, onChangeText }: { label: string; hint?: string; value: string; onChangeText: (value: string) => void }) {
-  return (
-    <View style={{ gap: spacing.xs }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.sm }}>
-        <Txt variant="label">{label}</Txt>
-        {hint ? <Txt variant="caption" tone="muted">{hint}</Txt> : null}
-      </View>
-      <PasswordInput accessibilityLabel={label} value={value} onChangeText={onChangeText} />
-    </View>
   );
 }

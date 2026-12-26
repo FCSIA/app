@@ -7,11 +7,11 @@ import type { FunctionReturnType } from "convex/server";
 import { pickNavigationLoadingFact } from "@ia/fun-facts";
 import { AppHeader } from "@/components/app-header";
 import { Screen } from "@/components/screen";
-import { Avatar, ClubAvatar, Empty, IconButton, LoadingFact, PressableScale, RowGroup, ScreenLoader, Section } from "@/components/ui";
+import { Avatar, ClubAvatar, Empty, IconButton, LoadingFact, PressableScale, RowGroup, ScreenLoader, Section, SkeletonRows } from "@/components/ui";
 import { useAnnouncementFeedClock } from "@/features/announcements/use-announcement-feed-clock";
 import { flexSummary, nextFriday } from "@/features/dashboard/flex-summary";
 import { resolveHomeLayout, type HomeWidgetId } from "@/features/dashboard/home-layout";
-import { AnnouncementsWidget, ComingUpWidget, DateMark, HomeRow, HomeSkeleton, HomeSurface, SectionLink } from "@/features/dashboard/home-ui";
+import { AnnouncementsWidget, ComingUpWidget, DateMark, HomeRow, HomeSurface, SectionLink } from "@/features/dashboard/home-ui";
 import { NeedsYouWidget, useNeedsYou } from "@/features/dashboard/needs-you";
 import { mergePinnedAnnouncements } from "@/features/dashboard/schedule-day";
 import { SchoolDayCard } from "@/features/dashboard/school-day-card";
@@ -89,12 +89,12 @@ function Home({ user }: { user: AppUser }) {
 
   return (
     <Screen header={<HomeHeader user={user} now={now} />} refreshControl={refreshControl} contentContainerStyle={{ gap: spacing.xl }}>
+      <SchoolDayCard user={user} days={days} onPress={() => router.navigate("/calendar?view=schedule")} />
+      {isStudent ? <Shortcuts /> : null}
       {loading ? (
-        <HomeSkeleton />
+        <SkeletonRows count={3} />
       ) : (
         <>
-          <SchoolDayCard user={user} days={days} onPress={() => router.navigate("/calendar?view=schedule")} />
-          {isStudent ? <Shortcuts /> : null}
           <OnboardingCard />
           <NeedsYouWidget />
           <NewWidget entries={newEntries} />

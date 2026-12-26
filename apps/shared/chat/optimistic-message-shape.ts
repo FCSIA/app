@@ -103,3 +103,43 @@ export function createOptimisticMessageShape(
     deliveryState: "sending" as const,
   };
 }
+
+type PollShape = {
+  options: { id: string; count: number; votedByCurrentUser: boolean }[];
+  totalVotes: number;
+};
+
+/** A poll after the viewer picks a choice; picking their own choice again removes the vote. */
+export function votedPoll<Poll extends PollShape>(poll: Poll, optionId: string): Poll {
+  if (!poll.options.some((option) => option.id === optionId)) return poll;
+  const previous = poll.options.find((option) => option.votedByCurrentUser);
+  const removing = previous?.id === optionId;
+  return {
+    ...poll,
+    options: poll.options.map((option) => {
+      const voted = option.id === optionId && !removing;
+      const change = Number(voted) - Number(option.votedByCurrentUser);
+      return change ? { ...option, count: Math.max(0, option.count + change), votedByCurrentUser: voted } : option;
+    }),
+    totalVotes: Math.max(0, poll.totalVotes + (removing ? -1 : previous ? 0 : 1)),
+  };
+}
+
+/** What a message becomes when it is deleted: its place in the chat stays, everything in it goes. */
+export function deletedMessage<Message extends object>(message: Message, now = Date.now()) {
+  return {
+    ...message,
+    body: "",
+    bodyMarkdown: undefined,
+    bodyRich: undefined,
+    isPinned: false,
+    pinnedAt: null,
+    pollQuestion: undefined,
+    pollOptions: undefined,
+    poll: null,
+    attachments: [],
+    reactions: [],
+    isDeleted: true,
+    deletedAt: new Date(now).toISOString(),
+  };
+}

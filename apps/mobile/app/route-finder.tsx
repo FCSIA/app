@@ -25,6 +25,13 @@ import {
   type RouteEntry,
 } from "~/apps/shared/route-finder/saved-routes";
 
+/** Where people ask the way to most, one tap away. */
+const PLACES: readonly RoomOption[] = ["GYM", "Auditorium", "Xchange/Library", "Clinic", "Reception", "Mission Control"].flatMap((room) => {
+  // The library is on two floors; the lower one is listed.
+  const floor = FLOORS.find((candidate) => ROOM_LABELS[candidate].includes(room));
+  return floor ? [{ room, floor }] : [];
+});
+
 const entryLabel = (route: RouteEntry) => `${route.fromKey} → ${route.toKey}`;
 
 function storeRoutes(key: string, routes: RouteEntry[]) {
@@ -82,10 +89,23 @@ export default function RouteFinderScreen() {
     setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, resultTop.current - spacing.sm), animated: true }), 120);
   }
 
-  function submit() {
-    if (!from || !to) return setError("Choose both where you are and where you’re going.");
-    if (from.room === to.room && from.floor === to.floor) return setError("You’re already there. Choose two different rooms.");
-    find({ fromFloor: from.floor, fromKey: from.room, toFloor: to.floor, toKey: to.room });
+  /** Shows the way as soon as both ends are known. */
+  function choose(nextFrom: RoomOption | null, nextTo: RoomOption | null) {
+    setFrom(nextFrom);
+    setTo(nextTo);
+    setFound(null);
+    setError("");
+    if (!nextFrom || !nextTo) return;
+    if (nextFrom.room === nextTo.room && nextFrom.floor === nextTo.floor) {
+      setError("You’re already there. Choose two different rooms.");
+      return;
+    }
+    find({ fromFloor: nextFrom.floor, fromKey: nextFrom.room, toFloor: nextTo.floor, toKey: nextTo.room });
+  }
+
+  function goTo(place: RoomOption) {
+    choose(from, place);
+    if (!from) setPicking("from");
   }
 
   function runAgain(entry: RouteEntry) {
@@ -100,13 +120,6 @@ export default function RouteFinderScreen() {
     storeRoutes(SAVED_ROUTES_KEY, next);
   }
 
-  function swap() {
-    setFrom(to);
-    setTo(from);
-    setFound(null);
-    setError("");
-  }
-
   const isSaved = !!found && saved.some((route) => routeEntryKey(route) === routeEntryKey(found.entry));
 
   return (
@@ -119,13 +132,23 @@ export default function RouteFinderScreen() {
               <RoomButton label="From" dot="foreground" room={from} onPress={() => setPicking("from")} />
               <RoomButton label="To" dot="primary" room={to} onPress={() => setPicking("to")} />
             </View>
-            <IconButton icon={ArrowUpDown} label="Swap start and destination" disabled={!from && !to} onPress={swap} />
+            <IconButton icon={ArrowUpDown} label="Swap start and destination" disabled={!from && !to} onPress={() => choose(to, from)} />
           </View>
           {error ? (
             <Txt variant="label" tone="destructive" accessibilityRole="alert">{error}</Txt>
           ) : null}
-          <Button title="Find route" onPress={submit} />
         </Card>
+
+        {found ? null : (
+          <View style={{ gap: spacing.md }}>
+            <Txt variant="section" accessibilityRole="header">Go to</Txt>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {PLACES.map((place) => (
+                <FilterChip key={place.room} label={labelFor(place.room, place.floor)} onPress={() => goTo(place)} />
+              ))}
+            </View>
+          </View>
+        )}
 
         <QuickRoutes title="Saved" routes={saved} onRun={runAgain} onRemove={toggleSaved} />
         <QuickRoutes title="Recent" routes={recents} onRun={runAgain} />
@@ -166,8 +189,8 @@ export default function RouteFinderScreen() {
         title={picking === "to" ? "Where are you going?" : "Where are you now?"}
         value={picking === "to" ? to : from}
         onChange={(room) => {
-          (picking === "to" ? setTo : setFrom)(room);
-          setError("");
+          if (picking === "to") choose(from, room);
+          else choose(room, to);
         }}
         onClose={() => setPicking(null)}
       />

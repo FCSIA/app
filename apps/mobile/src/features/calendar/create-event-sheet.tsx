@@ -3,11 +3,21 @@ import { errorMessage } from "@/lib/errors";
 import { EVENT_GENERAL_CREATOR_ROLES, hasAnyRole } from "~/apps/shared/roles";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@/lib/convex-react";
-import { Button, ChipGroup, Sheet, TextField, useToast } from "@/components/ui";
+import { addHours, startOfHour } from "date-fns";
+import { Button, ChipGroup, MoreOptions, Sheet, TextField, useToast } from "@/components/ui";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
-import { ClubFormField } from "@/features/clubs/club-management-controls";
+import { ClubFormField, FieldProblem } from "@/features/clubs/club-management-controls";
 import { useCurrentUser } from "@/lib/auth";
+import { useFieldChecks } from "@/lib/use-field-checks";
 import { api } from "~/apps/convex/src/_generated/api";
+
+/** The next full hour, for an hour: close to right for most events, and quick to change. */
+function defaultTimes() {
+  const start = addHours(startOfHour(new Date()), 1);
+  return { start, end: addHours(start, 1) };
+}
+
+const EMPTY = { title: "", description: "", location: "" };
 
 type CreateEventSheetProps = {
   open: boolean;
@@ -37,30 +47,33 @@ export function CreateEventSheet({ open, onClose, defaultClubId }: CreateEventSh
     [myClubs],
   );
 
-  const [form, setForm] = useState({
-    title: "",
-    description: "",
-    location: "",
-    clubId: defaultClubId ?? (!canCreateGeneral ? (availableClubs[0]?._id ?? "") : ""),
-  });
-  const [startAt, setStartAt] = useState<Date | undefined>(undefined);
-  const [endAt, setEndAt] = useState<Date | undefined>(undefined);
+  const [form, setForm] = useState(EMPTY);
+  // Null until someone picks, so the first club fills in once the list has loaded.
+  const [pickedClubId, setPickedClubId] = useState<string | null>(null);
+  const [{ start: startAt, end: endAt }, setTimes] = useState(defaultTimes);
   const [creating, setCreating] = useState(false);
 
-  const selectedClubId = form.clubId;
+  const selectedClubId = pickedClubId ?? defaultClubId ?? (canCreateGeneral ? "" : (availableClubs[0]?._id ?? ""));
+  const { error, checkOnLeave, checkAll, reset: resetChecks } = useFieldChecks({
+    title: !form.title.trim() && "Give the event a title.",
+    club: !canCreateGeneral && !selectedClubId && "Choose which club this is for.",
+  });
+  // Dates are always filled in, so a wrong pair shows straight away.
+  const timeProblem = endAt.getTime() <= startAt.getTime() ? "It must end after it starts." : undefined;
   // Admins and the club's sponsors publish straight away; a leader's event waits for a sponsor.
   const needsApproval =
     !canCreateGeneral && !(myClubs?.sponsoring ?? []).some((club: any) => club._id === selectedClubId);
 
   function reset() {
-    setForm({
-      title: "",
-      description: "",
-      location: "",
-      clubId: defaultClubId ?? (!canCreateGeneral ? (availableClubs[0]?._id ?? "") : ""),
-    });
-    setStartAt(undefined);
-    setEndAt(undefined);
+    setForm(EMPTY);
+    setPickedClubId(null);
+    setTimes(defaultTimes());
+    resetChecks();
+  }
+
+  /** Moving the start keeps the length, as for calendar reminders. */
+  function moveStart(next: Date) {
+    setTimes((current) => ({ start: next, end: new Date(next.getTime() + Math.max(0, current.end.getTime() - current.start.getTime())) }));
   }
 
   function handleClose() {
@@ -70,14 +83,7 @@ export function CreateEventSheet({ open, onClose, defaultClubId }: CreateEventSh
   }
 
   async function submitCreate() {
-    if (!form.title.trim() || !startAt) {
-      showToast({ title: "Add a title and valid start time" });
-      return;
-    }
-    if (!canCreateGeneral && !selectedClubId) {
-      showToast({ title: "Choose a club" });
-      return;
-    }
+    if (!checkAll() || timeProblem) return;
     setCreating(true);
     try {
       await createEvent({
@@ -85,7 +91,7 @@ export function CreateEventSheet({ open, onClose, defaultClubId }: CreateEventSh
         description: form.description.trim() || undefined,
         location: form.location.trim() || undefined,
         startAt: startAt.getTime(),
-        endAt: endAt ? endAt.getTime() : undefined,
+        endAt: endAt.getTime(),
         clubId: selectedClubId ? (selectedClubId as any) : undefined,
       });
       showToast({
@@ -107,30 +113,20 @@ export function CreateEventSheet({ open, onClose, defaultClubId }: CreateEventSh
 
   return (
     <Sheet open={open} onClose={handleClose} title="New event" scrollable>
-      <ClubFormField label="Title">
+      <ClubFormField label="Title" error={error("title")}>
         <TextField
           accessibilityLabel="Title"
+          state={error("title") ? "invalid" : "default"}
+          onBlur={checkOnLeave("title", form.title)}
           value={form.title}
           onChangeText={(title) => setForm((current) => ({ ...current, title }))}
           placeholder="What is it?"
           maxLength={MAX_EVENT_TITLE_CHARACTERS}
         />
       </ClubFormField>
-      <DateTimePicker
-        label="Starts"
-        value={startAt}
-        onChange={setStartAt}
-        mode="datetime"
-        placeholder="Set start time"
-      />
-      <DateTimePicker
-        label="Ends"
-        value={endAt}
-        onChange={setEndAt}
-        mode="datetime"
-        minimumDate={startAt}
-        placeholder="Set end time (optional)"
-      />
+      <DateTimePicker label="Starts" value={startAt} onChange={moveStart} mode="datetime" />
+      <DateTimePicker label="Ends" value={endAt} onChange={(end) => setTimes((current) => ({ ...current, end }))} mode="datetime" />
+      {timeProblem ? <FieldProblem>{timeProblem}</FieldProblem> : null}
       <ClubFormField label="Where" hint="Optional">
         <TextField
           accessibilityLabel="Where"
@@ -139,25 +135,14 @@ export function CreateEventSheet({ open, onClose, defaultClubId }: CreateEventSh
           placeholder="Room or place"
         />
       </ClubFormField>
-      <ClubFormField label="Details" hint="Optional">
-        <TextField
-          accessibilityLabel="Details"
-          value={form.description}
-          onChangeText={(description) => setForm((current) => ({ ...current, description }))}
-          placeholder="What to know or bring"
-          maxLength={MAX_EVENT_DESCRIPTION_CHARACTERS}
-          multiline
-        />
-      </ClubFormField>
-
       {defaultClubId ? null : (
-        <ClubFormField label="Organizer">
+        <ClubFormField label="Organizer" error={error("club")}>
           {canCreateGeneral ? (
             <ChipGroup
               values={["GENERAL"] as const}
-              selected={!form.clubId ? ["GENERAL"] : []}
+              selected={!selectedClubId ? ["GENERAL"] : []}
               labels={{ GENERAL: "School" }}
-              onToggle={() => setForm((current) => ({ ...current, clubId: "" }))}
+              onToggle={() => setPickedClubId("")}
             />
           ) : null}
           {availableClubs.length > 0 ? (
@@ -167,16 +152,27 @@ export function CreateEventSheet({ open, onClose, defaultClubId }: CreateEventSh
               labels={Object.fromEntries(
                 availableClubs.map((club: any) => [club._id, club.name]),
               )}
-              onToggle={(clubId) => setForm((current) => ({ ...current, clubId }))}
+              onToggle={setPickedClubId}
             />
           ) : null}
         </ClubFormField>
       )}
+      <MoreOptions label="Add details">
+        <ClubFormField label="Details">
+          <TextField
+            accessibilityLabel="Details"
+            value={form.description}
+            onChangeText={(description) => setForm((current) => ({ ...current, description }))}
+            placeholder="What to know or bring"
+            maxLength={MAX_EVENT_DESCRIPTION_CHARACTERS}
+            multiline
+          />
+        </ClubFormField>
+      </MoreOptions>
       <Button
         title={needsApproval ? "Send for approval" : "Create event"}
         onPress={() => void submitCreate()}
         loading={creating}
-        disabled={creating || !form.title.trim() || !startAt}
       />
     </Sheet>
   );

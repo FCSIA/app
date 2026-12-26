@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
+import { CircleAlert } from "lucide-react-native";
 import { SegmentedControl, TextField, Txt } from "@/components/ui";
+import { useTheme } from "@/lib/theme";
 import { spacing } from "@/lib/tokens";
 
 export type ClubJoinPolicy = "OPEN" | "REQUEST" | "INVITE_ONLY";
@@ -14,10 +16,13 @@ const joinPolicies = [
 export function ClubFormField({
   label,
   hint,
+  error,
   children,
 }: {
   label: string;
   hint?: string;
+  /** What to fix, shown under the field. */
+  error?: string;
   children: ReactNode;
 }) {
   return (
@@ -27,6 +32,18 @@ export function ClubFormField({
         {hint ? <Txt variant="caption" tone="muted">{hint}</Txt> : null}
       </View>
       {children}
+      {error ? <FieldProblem>{error}</FieldProblem> : null}
+    </View>
+  );
+}
+
+/** What is wrong with a field, with an icon so it does not rely on color. */
+export function FieldProblem({ children }: { children: string }) {
+  const { color } = useTheme();
+  return (
+    <View accessible accessibilityRole="alert" accessibilityLabel={children} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <CircleAlert size={14} color={color("destructive")} strokeWidth={2} />
+      <Txt variant="caption" tone="destructive" style={{ flex: 1 }}>{children}</Txt>
     </View>
   );
 }

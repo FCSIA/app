@@ -1,4 +1,5 @@
 import {
+  Platform,
   ScrollView,
   View,
   useWindowDimensions,
@@ -7,6 +8,7 @@ import {
 import { ChevronLeft } from "lucide-react-native";
 import type { ReactNode, Ref } from "react";
 import { AppDetailHeader, AppHeader } from "@/components/app-header";
+import { AppTabBarFade, TAB_BAR_FADE_HEIGHT } from "@/components/app-tab-bar-fade";
 import { useBottomSpace, useInAppTabs, usePageInsets } from "@/components/app-tabs-context";
 import { IconButton } from "@/components/ui/icon-button";
 import { goBack } from "@/lib/open-page";
@@ -41,8 +43,10 @@ export function Screen({
   const { top } = usePageInsets();
   const bottomSpace = useBottomSpace();
   const inTabs = useInAppTabs();
+  const glassBar = inTabs && Platform.OS === "ios";
+  const reservedBottom = glassBar ? bottomSpace : 0;
   return (
-    <View style={{ flex: 1, backgroundColor: color("background"), paddingTop: top }}>
+    <View style={{ flex: 1, backgroundColor: color("background"), paddingTop: top, paddingBottom: reservedBottom }}>
       <ScrollView
         ref={ref}
         contentContainerStyle={[
@@ -56,6 +60,7 @@ export function Screen({
             gap: layout.pageGap,
           },
           contentContainerStyle,
+          glassBar && { paddingBottom: TAB_BAR_FADE_HEIGHT + spacing.xl },
         ]}
         {...props}
       >
@@ -70,6 +75,7 @@ export function Screen({
         ) : null}
         {children}
       </ScrollView>
+      {glassBar ? <AppTabBarFade bottom={reservedBottom} /> : null}
     </View>
   );
 }

@@ -2,17 +2,15 @@ import { View } from "react-native";
 import type { FunctionReturnType } from "convex/server";
 import {
   AtSign,
-  Bell,
   CalendarClock,
+  CircleCheck,
   ClipboardCheck,
   Hash,
   KeyRound,
   Mail,
   Megaphone,
   MessageSquare,
-  MessageSquareCheck,
   MessageSquareText,
-  MessageSquareWarning,
   Presentation,
   Reply,
   Search,
@@ -38,7 +36,7 @@ export type InboxNotification = FunctionReturnType<typeof api.notifications.inbo
 
 const PICTURE = 40;
 
-const CATEGORY_ICONS: Record<NotificationCategory, LucideIcon> = {
+const CATEGORY_ICONS: Record<Exclude<NotificationCategory, "FEEDBACK">, LucideIcon> = {
   SCHOOL_ANNOUNCEMENT: Megaphone,
   CLUB_ANNOUNCEMENT: Mail,
   CLUB_JOIN_REQUEST: UserPlus,
@@ -49,7 +47,6 @@ const CATEGORY_ICONS: Record<NotificationCategory, LucideIcon> = {
   EVENT: Ticket,
   FLEX_FRIDAY: Presentation,
   CONTENT_MODERATED: Shield,
-  FEEDBACK: MessageSquareWarning,
   FRIEND_REQUEST: UserRoundPlus,
   FRIEND_SCHEDULE_CHANGE: CalendarClock,
   ACCOUNT_SECURITY: KeyRound,
@@ -59,7 +56,7 @@ const FEEDBACK_ICONS: Record<ReturnType<typeof inboxFeedbackKind>, LucideIcon> =
   submitted: MessageSquareText,
   review: Search,
   reply: MessageSquare,
-  resolved: MessageSquareCheck,
+  resolved: CircleCheck,
   other: ClipboardCheck,
 };
 
@@ -86,7 +83,7 @@ export function NotificationRow({ entry, isNew, clubs, onPress, groupedByDay = f
   const club = "clubId" in item.subject && item.subject.clubId ? clubs.get(item.subject.clubId) : undefined;
   const Icon = item.category === "FEEDBACK"
     ? FEEDBACK_ICONS[inboxFeedbackKind(item.title)]
-    : CATEGORY_ICONS[item.category] ?? Bell;
+    : CATEGORY_ICONS[item.category];
   const context = club && ![title, detail].some((text) => text?.toLowerCase().includes(club.name.toLowerCase()))
     ? club.name
     : null;

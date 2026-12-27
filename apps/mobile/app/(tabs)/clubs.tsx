@@ -31,7 +31,7 @@ export default function ClubsScreen() {
   const all = useQuery(allClubs.query, allClubs.args);
   const mine = useQuery(
     clubsQueries.mine().query,
-    !hasAdministrativeClubAccess && view === "mine" ? { includeActivity: true, activityLimit: 10 } : {},
+    (hasAdministrativeClubAccess || view === "mine") ? { includeActivity: true, activityLimit: 10 } : {},
   );
   const [createOpen, setCreateOpen] = useState(false);
   const setView = (next: "mine" | "discover") => router.setParams({ view: next });
@@ -84,7 +84,7 @@ export default function ClubsScreen() {
       {hasAdministrativeClubAccess ? (
         <DataBoundary data={mine === undefined ? undefined : all} emptyTitle="No clubs yet">
           {(clubs) => (
-            <ClubGroup clubs={matching(clubs).map((club) => myClubById.get(club._id) ?? club)} />
+            <ClubGroup clubs={matching(clubs)} memberships={myClubById} />
           )}
         </DataBoundary>
       ) : mine === undefined ? (
@@ -134,16 +134,16 @@ export default function ClubsScreen() {
   );
 }
 
-/** `mine` leaves out what each club is about, since you already joined it. */
-function ClubGroup({ clubs, mine }: { clubs: Club[]; mine?: boolean }) {
+function ClubGroup({ clubs, mine, memberships }: { clubs: Club[]; mine?: boolean; memberships?: ReadonlyMap<Club["_id"], Club> }) {
   const { fontScale } = useWindowDimensions();
   if (!clubs.length) return <Txt>No clubs match that search.</Txt>;
   return (
     <RowGroup>
       <CompactList density="default" separation="leading" leadingWidth={CLUB_PICTURE_SIZE}>
-        {clubs.map((club) => (
-          <ClubRow key={club._id} club={club} joined={!!mine || club.role !== null} titleLines={fontScale > 1 ? 2 : 1} />
-        ))}
+        {clubs.map((club) => {
+          const membership = memberships?.get(club._id);
+          return <ClubRow key={club._id} club={membership ?? club} joined={!!mine || !!membership} titleLines={fontScale > 1 ? 2 : 1} />;
+        })}
       </CompactList>
     </RowGroup>
   );

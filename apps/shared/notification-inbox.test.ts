@@ -56,6 +56,22 @@ describe("inboxDays", () => {
     expect(day!.entries[0]).toMatchObject({ item: { href: feedback.href }, count: 2 });
   });
 
+  it("keeps student feedback notifications on the personal feedback route", () => {
+    const student = { category: "FEEDBACK" as const, title: "Feedback submitted", body: "Feedback submitted.", href: "/report" };
+    const [day] = inboxDays([item(23, 9, student), item(23, 8, student)], now);
+    expect(day!.entries[0]).toMatchObject({ item: { href: "/report" }, count: 2 });
+  });
+
+  it("groups moderation submissions by the actor named in older delivery copy", () => {
+    const report = { category: "CONTENT_MODERATED" as const, title: "Moderation report submitted", href: "/admin/moderation" };
+    const [day] = inboxDays([
+      item(23, 9, { ...report, body: "Sai submitted a moderation report." }),
+      item(23, 8, { ...report, body: "Alex submitted a moderation report." }),
+      item(23, 7, { ...report, body: "Sai submitted a moderation report." }),
+    ], now);
+    expect(day!.entries.map(({ count }) => count)).toEqual([2, 1]);
+  });
+
   it("keeps separate people with the same displayed name when their ids are available", () => {
     const friendRequest = { category: "FRIEND_REQUEST" as const, title: "New friend request", href: "/friends" };
     const [day] = inboxDays([

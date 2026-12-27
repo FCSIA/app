@@ -56,11 +56,13 @@ export function inboxDays<T extends InboxItem>(items: readonly T[], now: Date = 
     const date = new Date(item.createdAt);
     const key = dayKey(date);
     const feedbackQueue = feedbackSubmissionQueue(item);
+    const title = normalizedInboxText(item.title);
+    const isSubmission = feedbackQueue || (item.category === "CONTENT_MODERATED" && title === "moderation report submitted");
     const rowKey = JSON.stringify([
       item.category,
-      normalizedInboxText(item.title),
+      title,
       feedbackQueue ?? item.href,
-      item.person?._id ?? (feedbackQueue ? normalizedInboxText(item.body) : null),
+      item.person?._id ?? (isSubmission ? normalizedInboxText(item.body) : null),
       item.category === "FRIEND_SCHEDULE_CHANGE" ? null : key,
     ]);
     const existing = rows.get(rowKey);
@@ -87,6 +89,7 @@ const FEEDBACK_QUEUE = "/admin/feedback";
 
 function feedbackSubmissionQueue(item: InboxItem) {
   if (item.category !== "FEEDBACK" || inboxFeedbackKind(item.title) !== "submitted") return null;
+  // The list and its detail routes require the same feedback reviewer permission.
   return /^\/admin\/feedback(?:\/[^/?#]+)?$/.test(item.href) ? FEEDBACK_QUEUE : null;
 }
 
@@ -141,6 +144,7 @@ export function inboxText(item: Pick<InboxItem, "category" | "title" | "body">):
   }
   return { title, detail: detail || null };
 }
+
 /** A message on one line. Older ones lost the line break after a mention, as in "@allWe have a meeting". */
 export function notificationPreview(body: string) {
   return body

@@ -34,7 +34,7 @@ import type { NotificationCategory } from "~/apps/shared/notifications";
 
 export type InboxNotification = FunctionReturnType<typeof api.notifications.inbox.list>[number];
 
-const PICTURE = 40;
+const PICTURE = 34;
 
 const CATEGORY_ICONS: Record<Exclude<NotificationCategory, "FEEDBACK">, LucideIcon> = {
   SCHOOL_ANNOUNCEMENT: Megaphone,
@@ -87,7 +87,7 @@ export function NotificationRow({ entry, isNew = false, clubs, onPress, groupedB
     ? club.name
     : null;
 
-  const description = [context, detail].filter(Boolean).join(" · ");
+  const description = [count > 1 ? `${count}×` : null, context, detail].filter(Boolean).join(" · ");
   const leading = item.person?.avatarUrl ? (
     <Avatar person={item.person} size={PICTURE} />
   ) : (
@@ -105,16 +105,13 @@ export function NotificationRow({ entry, isNew = false, clubs, onPress, groupedB
       detailNumberOfLines={2}
       leading={leading}
       state={isNew ? "unread" : "default"}
-      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, description, count > 1 ? `${count} times` : null, time].filter(Boolean).join(", ")}
-      navigation
+      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, context, detail, count > 1 ? `${count} times` : null, time].filter(Boolean).join(", ")}
+      style={{ alignItems: "flex-start" }}
       onPress={onPress}
-      trailing={
-        <View style={{ alignSelf: "flex-start", alignItems: "flex-end", flexShrink: 0 }}>
-          <Txt variant="caption" tone="muted" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
-            {time.replace(" ", "\u00a0")}
-          </Txt>
-          {count > 1 ? <Txt variant="caption" tone="muted">{count}×</Txt> : null}
-        </View>
+      titleMeta={
+        <Txt variant="overline" tone="muted" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
+          {time.replace(" ", "\u00a0")}
+        </Txt>
       }
     />
   );

@@ -39,7 +39,7 @@ export function HomeSchoolDayCard({ user, days, now, onPress }: {
   const summary = days.today && summarize(days.today, days.upcoming, now, user.use24HourTime);
   return (
     <PressableScale accessibilityHint={student ? "Opens your schedule" : "Opens the bell schedule"} onPress={onPress}>
-      <SchoolPhotoCard style={{ minHeight: 148, gap: spacing.sm }}>
+      <SchoolPhotoCard style={{ minHeight: 124, gap: spacing.xs }}>
         {summary ? <HomeDayHeadline summary={summary} /> : days.isOffline ? <HomeEmpty text="Reconnect to load the school day." /> : <HomeSkeleton />}
       </SchoolPhotoCard>
     </PressableScale>
@@ -52,7 +52,7 @@ function HomeDayHeadline({ summary: { label, title, detail, countdown } }: { sum
       {label ? <Txt variant="label" style={{ fontWeight: "400" }}>{label}</Txt> : null}
       <Txt variant="title">{keepLastWord(title)}</Txt>
       {detail ? <Txt>{detail}</Txt> : null}
-      {countdown ? <Txt variant="caption" tone="muted">{countdown}</Txt> : null}
+      {countdown ? <Txt variant="caption">{countdown}</Txt> : null}
     </>
   );
 }

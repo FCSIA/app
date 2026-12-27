@@ -38,8 +38,8 @@ export function Shortcuts({ user, isStudent }: { user: AppUser; isStudent: boole
           onPress={() => openPage(href)}
           style={{ width: `${100 / columns}%`, alignItems: "center", gap: spacing.sm }}
         >
-          <View style={{ width: 60, height: 60, borderRadius: radii.pill, borderWidth: cardBorder, borderColor: color("border"), alignItems: "center", justifyContent: "center", backgroundColor: color("secondary") }}>
-            <Icon size={24} color={color("foreground")} strokeWidth={1.75} />
+          <View style={{ width: 48, height: 48, borderRadius: radii.pill, borderWidth: cardBorder, borderColor: color("border"), alignItems: "center", justifyContent: "center", backgroundColor: color("secondary") }}>
+            <Icon size={21} color={color("foreground")} strokeWidth={1.75} />
           </View>
           {/* A long single word borrows room from the gaps beside it instead of breaking in the middle. */}
           <Txt

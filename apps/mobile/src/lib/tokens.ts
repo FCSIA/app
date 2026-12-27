@@ -24,11 +24,11 @@ export const text = {
   /** A number read at a glance, such as the time left in class. */
   figure: { fontSize: 44, fontWeight: "600", lineHeight: 48, letterSpacing: -1.6 },
   /** The name of a tab, at the top of its page. */
-  largeTitle: { fontSize: 28, fontWeight: "700", lineHeight: 34, letterSpacing: -0.6 },
+  largeTitle: { fontSize: 24, fontWeight: "700", lineHeight: 30, letterSpacing: -0.6 },
   display: { fontSize: 26, fontWeight: "700", lineHeight: 32, letterSpacing: -0.5 },
   title: { fontSize: 20, fontWeight: "600", lineHeight: 26, letterSpacing: -0.3 },
   section: { fontSize: 16, fontWeight: "600", lineHeight: 24, letterSpacing: -0.2 },
-  body: { fontSize: 15, fontWeight: "400", lineHeight: 22 },
+  body: { fontSize: 14, fontWeight: "400", lineHeight: 20 },
   label: { fontSize: 14, fontWeight: "500", lineHeight: 20 },
   caption: { fontSize: 13, fontWeight: "400", lineHeight: 18 },
   overline: { fontSize: 12, fontWeight: "500", lineHeight: 16 },

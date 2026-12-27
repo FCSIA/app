@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
 import { router } from "expo-router";
 import { RefreshCw, Search } from "lucide-react-native";
-import { format, startOfDay } from "date-fns";
+import { startOfDay } from "date-fns";
 import type { FunctionReturnType } from "convex/server";
 import { pickNavigationLoadingFact } from "@ia/fun-facts";
-import { AppHeader } from "@/components/app-header";
 import { Screen } from "@/components/screen";
-import { ClubAvatar, Empty, IconButton, LoadingFact, RowGroup, ScreenLoader, Section, SkeletonRows } from "@/components/ui";
+import { Button, ClubAvatar, Empty, IconButton, LoadingFact, RowGroup, ScreenLoader, Section, SkeletonRows } from "@/components/ui";
 import { useAnnouncementFeedClock } from "@/features/announcements/use-announcement-feed-clock";
 import { flexSummary, nextFriday } from "@/features/dashboard/flex-summary";
 import { resolveHomeLayout, type HomeWidgetId } from "@/features/dashboard/home-layout";
@@ -88,7 +87,7 @@ function Home({ user }: { user: AppUser }) {
   const caughtUp = !needsYou?.items.length && !newEntries.length && !announcements?.length && !entries?.length && !friday && !myClubs?.clubs.some((club) => club.unreadChannels);
 
   return (
-    <Screen header={<HomeHeader now={now} />} refreshControl={refreshControl} contentContainerStyle={{ gap: spacing.xl }}>
+    <Screen header={<Button title="Search" icon={Search} variant="secondary" onPress={() => router.push("/search")} />} refreshControl={refreshControl} contentContainerStyle={{ gap: spacing.xl }}>
       <HomeSchoolDayCard user={user} days={days} now={now} onPress={() => router.navigate("/calendar?view=schedule")} />
       <Shortcuts user={user} isStudent={isStudent} />
       {loading ? (
@@ -103,15 +102,6 @@ function Home({ user }: { user: AppUser }) {
         </>
       )}
     </Screen>
-  );
-}
-
-function HomeHeader({ now }: { now: Date }) {
-  return (
-    <AppHeader
-      title={format(now, "EEEE, MMM d")}
-      action={<IconButton icon={Search} label="Search the app" variant="ghost" onPress={() => router.push("/search")} />}
-    />
   );
 }
 

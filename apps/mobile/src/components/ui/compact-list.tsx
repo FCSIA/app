@@ -43,6 +43,8 @@ type CompactListItemBaseProps = Omit<
   title: string;
   detail?: string;
   trailing?: ReactNode;
+  /** Metadata beside the title leaves the full width below for the preview. */
+  titleMeta?: ReactNode;
   /** A press opens another screen or a detail view. */
   navigation?: boolean;
   state?: CompactListItemState;
@@ -149,6 +151,7 @@ export function CompactListItem({
   title,
   detail,
   trailing,
+  titleMeta,
   navigation = false,
   state = "default",
   density,
@@ -173,7 +176,7 @@ export function CompactListItem({
   const inheritedDensity = use(CompactListDensityContext);
   const resolvedDensity = density ?? inheritedDensity;
   const metrics = densityMetrics[resolvedDensity];
-  const titleLineHeight = resolvedDensity === "comfortable" ? 22 : 20;
+  const titleLineHeight = titleMeta ? 18 : resolvedDensity === "comfortable" ? 22 : 20;
   const isDisabled = state === "disabled";
   const isSelected = state === "selected";
   const isUnread = state === "unread";
@@ -238,10 +241,11 @@ export function CompactListItem({
               <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color("primary") }} />
             </View>
           ) : null}
+          {titleMeta ? <View style={{ marginStart: "auto" }}>{titleMeta}</View> : null}
         </View>
         {detail ? (
           <Txt
-            variant="label"
+            variant={titleMeta ? "caption" : "label"}
             tone="muted"
             numberOfLines={detailNumberOfLines}
             style={{ fontWeight: "400" }}

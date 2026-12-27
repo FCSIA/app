@@ -110,7 +110,7 @@ export default function ClubDetailScreen() {
           }
           leading={
             club ? (
-              <ClubAvatar uri={club.logoUrl} name={club.name} size={40} />
+              <ClubAvatar id={club._id} uri={club.logoUrl} name={club.name} size={40} />
             ) : undefined
           }
           action={

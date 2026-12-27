@@ -523,7 +523,7 @@ function DayRows({ rows }: { rows: DayRow[] }) {
         const open = openKey === block.key;
         return (
           <View key={block.key}>
-            {index ? <View style={{ height: StyleSheet.hairlineWidth, marginLeft: rowInset(28), backgroundColor: color("border") }} /> : null}
+            {index ? <View style={{ height: StyleSheet.hairlineWidth, marginLeft: rowInset(28), marginRight: layout.cardPadding, backgroundColor: color("border") }} /> : null}
             <PressableScale
               disabled={block.periodNumber === null}
               accessibilityLabel={`${title}, ${together.length} ${together.length === 1 ? "friend" : "friends"} with you`}

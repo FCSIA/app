@@ -1,6 +1,7 @@
 import { Children, Fragment, createContext, use, useState, type ReactNode } from "react";
 import {
   Pressable,
+  useWindowDimensions,
   View,
   type PressableProps,
   type StyleProp,
@@ -12,7 +13,7 @@ import { Divider } from "@/components/ui/layout";
 import { Txt } from "@/components/ui/typography";
 import { joinClassNames } from "@/lib/class-names";
 import { useTheme } from "@/lib/theme";
-import { densityMetrics, type Density } from "@/lib/tokens";
+import { densityMetrics, MAX_FONT_SCALE, type Density } from "@/lib/tokens";
 
 export type CompactListItemState =
   | "default"
@@ -166,11 +167,13 @@ export function CompactListItem({
   ...props
 }: CompactListItemProps) {
   const { color, name } = useTheme();
+  const { fontScale } = useWindowDimensions();
   // NativeWind drops function styles, so the pressed look is tracked here.
   const [pressed, setPressed] = useState(false);
   const inheritedDensity = use(CompactListDensityContext);
   const resolvedDensity = density ?? inheritedDensity;
   const metrics = densityMetrics[resolvedDensity];
+  const titleLineHeight = resolvedDensity === "comfortable" ? 22 : 20;
   const isDisabled = state === "disabled";
   const isSelected = state === "selected";
   const isUnread = state === "unread";
@@ -211,7 +214,7 @@ export function CompactListItem({
         leading
       )}
       <View className="min-w-0 flex-1">
-        <View className="min-w-0 flex-row items-center gap-2">
+        <View className="min-w-0 flex-row items-start gap-2">
           <Txt
             variant="body"
             numberOfLines={titleNumberOfLines}
@@ -219,7 +222,7 @@ export function CompactListItem({
               flexShrink: 1,
               color: foregroundColor,
               fontWeight: isSelected || isUnread ? "600" : "500",
-              lineHeight: resolvedDensity === "comfortable" ? 22 : 20,
+              lineHeight: titleLineHeight,
             }}
           >
             {title}
@@ -228,9 +231,12 @@ export function CompactListItem({
             <View
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
-              className="h-1.5 w-1.5 shrink-0 rounded-full"
-              style={{ backgroundColor: color("primary") }}
-            />
+              className="shrink-0 justify-center"
+              // As tall as one line, so the dot stays on the first line of a title that wraps.
+              style={{ height: titleLineHeight * Math.min(fontScale, MAX_FONT_SCALE) }}
+            >
+              <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color("primary") }} />
+            </View>
           ) : null}
         </View>
         {detail ? (

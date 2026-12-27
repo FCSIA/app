@@ -41,7 +41,15 @@ export function Shortcuts({ user, isStudent }: { user: AppUser; isStudent: boole
           <View style={{ width: 60, height: 60, borderRadius: radii.pill, borderWidth: cardBorder, borderColor: color("border"), alignItems: "center", justifyContent: "center", backgroundColor: color("secondary") }}>
             <Icon size={24} color={color("foreground")} strokeWidth={1.75} />
           </View>
-          <Txt variant="caption" style={{ paddingHorizontal: spacing.xs, textAlign: "center" }}>{label}</Txt>
+          {/* A long single word borrows room from the gaps beside it instead of breaking in the middle. */}
+          <Txt
+            variant="caption"
+            numberOfLines={label.includes(" ") ? 2 : 1}
+            adjustsFontSizeToFit={!label.includes(" ")}
+            style={{ textAlign: "center", ...(label.includes(" ") ? { paddingHorizontal: spacing.xs } : { marginHorizontal: -spacing.md }) }}
+          >
+            {label}
+          </Txt>
         </PressableScale>
       ))}
     </View>

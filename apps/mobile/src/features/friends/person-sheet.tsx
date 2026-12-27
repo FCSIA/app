@@ -169,7 +169,7 @@ function PersonDetails({
           {clubs.map((club) => (
             <CompactListItem
               key={club._id}
-              leading={<ClubAvatar uri={club.logoUrl} name={club.name} size={32} />}
+              leading={<ClubAvatar id={club._id} uri={club.logoUrl} name={club.name} size={32} />}
               title={club.name}
               accessibilityLabel={`Open ${club.name}`}
               onPress={() => {

@@ -128,10 +128,9 @@ export default function ThemeScreen() {
                   flexDirection: "row",
                   alignItems: "center",
                   gap: spacing.md,
-                  borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-                  borderTopColor: theme.color("border"),
                 }}
               >
+                {index ? <View style={{ position: "absolute", top: 0, right: spacing.lg, left: spacing.lg, height: StyleSheet.hairlineWidth, backgroundColor: theme.color("border") }} /> : null}
                 <Txt numberOfLines={1} style={{ flex: 1 }}>
                   {themeLabels[name]}
                 </Txt>

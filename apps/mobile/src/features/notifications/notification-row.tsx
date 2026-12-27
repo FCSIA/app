@@ -24,7 +24,7 @@ import {
 import { Avatar, CompactListItem, Txt } from "@/components/ui";
 import { useQuery } from "@/lib/convex-react";
 import { useClock } from "@/lib/clock";
-import { shortDate } from "@/lib/format";
+import { timeAgo } from "@/lib/format";
 import { clubsQueries } from "@/lib/tab-queries";
 import { useTheme } from "@/lib/theme";
 import { radii } from "@/lib/tokens";
@@ -72,13 +72,12 @@ export function useNotificationClubs(): NotificationClubs {
   return new Map((clubs?.clubs ?? []).map((club) => [club._id as string, club]));
 }
 
-/** The inbox day heading supplies the date. Standalone rows also show it. */
-export function NotificationRow({ entry, isNew, clubs, onPress, groupedByDay = false }: { entry: InboxEntry<InboxNotification>; isNew: boolean; clubs: NotificationClubs; onPress: () => void; groupedByDay?: boolean }) {
+/** The inbox day heading supplies the date. Elsewhere a row says how long ago it came in. */
+export function NotificationRow({ entry, isNew = false, clubs, onPress, groupedByDay = false }: { entry: InboxEntry<InboxNotification>; isNew?: boolean; clubs: NotificationClubs; onPress: () => void; groupedByDay?: boolean }) {
   const { color } = useTheme();
   const { item, count } = entry;
   const clock = useClock();
-  const time = clock.time(item.createdAt);
-  const date = groupedByDay ? null : shortDate(item.createdAt);
+  const time = groupedByDay ? clock.time(item.createdAt) : timeAgo(item.createdAt);
   const { title, detail } = inboxText(item);
   const club = "clubId" in item.subject && item.subject.clubId ? clubs.get(item.subject.clubId) : undefined;
   const Icon = item.category === "FEEDBACK"
@@ -106,7 +105,7 @@ export function NotificationRow({ entry, isNew, clubs, onPress, groupedByDay = f
       detailNumberOfLines={2}
       leading={leading}
       state={isNew ? "unread" : "default"}
-      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, description, count > 1 ? `${count} times` : null, date, time].filter(Boolean).join(", ")}
+      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, description, count > 1 ? `${count} times` : null, time].filter(Boolean).join(", ")}
       navigation
       onPress={onPress}
       trailing={
@@ -114,7 +113,6 @@ export function NotificationRow({ entry, isNew, clubs, onPress, groupedByDay = f
           <Txt variant="caption" tone="muted" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
             {time.replace(" ", "\u00a0")}
           </Txt>
-          {date ? <Txt variant="caption" tone="muted" numberOfLines={1}>{date}</Txt> : null}
           {count > 1 ? <Txt variant="caption" tone="muted">{count}×</Txt> : null}
         </View>
       }

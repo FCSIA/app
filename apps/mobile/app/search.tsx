@@ -77,7 +77,7 @@ export default function SearchScreen() {
               .slice(0, PER_GROUP).map((club) => ({
               key: club._id,
               title: club.name,
-              leading: <ClubAvatar uri={club.logoUrl} name={club.name} size={36} />,
+              leading: <ClubAvatar id={club._id} uri={club.logoUrl} name={club.name} size={36} />,
               onPress: open(`/clubs/${club._id}`),
             })),
           },

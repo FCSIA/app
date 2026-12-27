@@ -9,8 +9,7 @@ import { Plus } from "lucide-react-native";
 import { AppHeader } from "@/components/app-header";
 import { DataBoundary } from "@/components/data-boundary";
 import { Screen } from "@/components/screen";
-import { Button, CompactList, CompactListItem, CompactSearchField, Empty, IconButton, RowGroup, Section, Txt } from "@/components/ui";
-import { ClubListAvatar } from "@/features/clubs/club-list-avatar";
+import { Button, ClubAvatar, CompactList, CompactListItem, CompactSearchField, Empty, IconButton, RowGroup, Section, Txt } from "@/components/ui";
 import { clubCapacityLabel, clubMemberLabel, compareClubNames } from "@/features/clubs/club-list-display";
 import { ClubInvites } from "@/features/clubs/club-invites";
 import { SectionLink } from "@/features/dashboard/home-ui";
@@ -142,20 +141,21 @@ function ClubGroup({ clubs, mine, memberships }: { clubs: Club[]; mine?: boolean
       <CompactList density="default" separation="leading" leadingWidth={CLUB_PICTURE_SIZE}>
         {clubs.map((club) => {
           const membership = memberships?.get(club._id);
-          return <ClubRow key={club._id} club={membership ?? club} joined={!!mine || !!membership} titleLines={fontScale > 1 ? 2 : 1} />;
+          return <ClubRow key={club._id} club={membership ?? club} joined={!!mine || !!membership} mine={mine} titleLines={fontScale > 1 ? 2 : 1} />;
         })}
       </CompactList>
     </RowGroup>
   );
 }
 
-function ClubRow({ club, joined, titleLines }: { club: Club; joined: boolean; titleLines: number }) {
+function ClubRow({ club, joined, mine, titleLines }: { club: Club; joined: boolean; mine?: boolean; titleLines: number }) {
   const unread = joined && !!club.unreadChannels;
-  const description = joined ? null : club.description || club.overview;
-  const membership = club.role === "SPONSOR" ? "Sponsor" : club.role === "LEADER" ? "Club leader" : "Joined";
+  const description = club.description || club.overview;
+  // Every club under My clubs is joined, so only a list that mixes them says so.
+  const membership = !joined ? null : club.role === "SPONSOR" ? "Sponsor" : club.role === "LEADER" ? "Club leader" : mine ? null : "Joined";
   const members = joined ? null : clubMemberLabel(club._count.members);
   const capacity = joined ? null : clubCapacityLabel(club._count.members, club.memberLimit);
-  const detail = joined ? membership : [members, description].filter(Boolean).join(" · ");
+  const detail = [membership, members, description].filter(Boolean).join(" · ");
 
   return (
     <CompactListItem
@@ -163,7 +163,7 @@ function ClubRow({ club, joined, titleLines }: { club: Club; joined: boolean; ti
       titleNumberOfLines={titleLines}
       detail={detail}
       state={unread ? "unread" : "default"}
-      leading={<ClubListAvatar id={club._id} logoUrl={club.logoUrl} name={club.name} size={CLUB_PICTURE_SIZE} />}
+      leading={<ClubAvatar id={club._id} uri={club.logoUrl} name={club.name} size={CLUB_PICTURE_SIZE} />}
       trailing={capacity ? <Txt variant="caption" tone="primary" numberOfLines={1}>{capacity}</Txt> : undefined}
       accessibilityLabel={[club.name, detail, capacity, unread ? "New messages" : null].filter(Boolean).join(", ")}
       navigation

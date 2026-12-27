@@ -40,7 +40,7 @@ export function RowGroup({ title, action, note, inset = rowInset(), children }: 
         <RowGroupContext value={true}>
         {rows.map((row, index) => (
           <Fragment key={index}>
-            {index > 0 ? <View style={{ height: StyleSheet.hairlineWidth, marginLeft: inset, backgroundColor: color("border") }} /> : null}
+            {index > 0 ? <View style={{ height: StyleSheet.hairlineWidth, marginLeft: inset, marginRight: layout.cardPadding, backgroundColor: color("border") }} /> : null}
             {row}
           </Fragment>
         ))}

@@ -44,7 +44,7 @@ export function AnnouncementCard({ announcement }: { announcement: any }) {
         style={{ flexDirection: "row", gap: spacing.md }}
       >
         {announcement.club
-          ? <ClubAvatar uri={announcement.club.logoUrl} name={announcement.club.name} size={PICTURE} />
+          ? <ClubAvatar id={announcement.club._id} uri={announcement.club.logoUrl} name={announcement.club.name} size={PICTURE} />
           : <Avatar person={announcement.author} size={PICTURE} />}
         <View style={{ flex: 1, minWidth: 0, gap: layout.textGap }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingRight: SAVE_ROOM }}>

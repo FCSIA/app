@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { View } from "react-native";
 import { router } from "expo-router";
 import { RefreshCw, Search } from "lucide-react-native";
 import { format, startOfDay } from "date-fns";
@@ -25,8 +24,7 @@ import { useMutation, useQuery } from "@/lib/convex-react";
 import { openAppHref } from "@/lib/deep-links";
 import { getAppPersona } from "@/lib/persona";
 import { currentDashboardInputs, homeQueries, studentFlexQueries } from "@/lib/tab-queries";
-import { useTheme } from "@/lib/theme";
-import { radii, rowInset, spacing } from "@/lib/tokens";
+import { rowInset, spacing } from "@/lib/tokens";
 import { useMinute } from "@/lib/use-minute";
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh";
 import { api } from "~/apps/convex/src/_generated/api";
@@ -68,7 +66,9 @@ function Home({ user }: { user: AppUser }) {
 
   const loading = [needsYou, inbox, unread, myClubs].some((data) => data === undefined);
   const newEntries = homeInboxEntries(inbox ?? [], needsYou?.items.map((item) => item.href));
-  const announcements = unread ? mergePinnedAnnouncements(unread, pinned ?? []) : undefined;
+  // A post waiting under Needs you is not listed a second time as news.
+  const waiting = new Set((needsYou?.items ?? []).map((item) => item.id.slice(item.id.indexOf(":") + 1)));
+  const announcements = mergePinnedAnnouncements(unread, pinned ?? [])?.filter((post) => !waiting.has(post._id));
   const friday = nextFriday(flexFridays ?? []);
   const layout = resolveHomeLayout(user.dashboardLayout);
   const showsFlex = !!friday && layout.includes("flex-friday");
@@ -130,7 +130,6 @@ function NewWidget({ entries }: { entries: ReturnType<typeof homeInboxEntries<Fu
           <NotificationRow
             key={entry.item.id}
             entry={entry}
-            isNew
             clubs={clubs}
             onPress={() => {
               void markRead({ ids: entry.ids });
@@ -147,7 +146,6 @@ type MyClubs = FunctionReturnType<typeof api.clubs.management.getMyClubs>["clubs
 
 /** This person's clubs, the ones with new messages first. */
 function ClubsWidget({ clubs, isStudent }: { clubs: MyClubs | undefined; isStudent: boolean }) {
-  const { color } = useTheme();
   if (!clubs || (!clubs.length && !isStudent)) return null;
   const shown = [...clubs].sort((left, right) => (right.unreadChannels ?? 0) - (left.unreadChannels ?? 0)).slice(0, 3);
   return (
@@ -159,10 +157,10 @@ function ClubsWidget({ clubs, isStudent }: { clubs: MyClubs | undefined; isStude
             <HomeRow
               key={club._id}
               divider={index > 0}
-              leading={<ClubAvatar uri={club.logoUrl} name={club.name} size={40} />}
+              leading={<ClubAvatar id={club._id} uri={club.logoUrl} name={club.name} size={40} />}
               title={club.name}
               accessibilityLabel={unread ? `${club.name}, new messages in ${unread} ${unread === 1 ? "channel" : "channels"}` : club.name}
-              trailing={unread ? <View style={{ width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : undefined}
+              unread={unread > 0}
               onPress={() => router.push(`/clubs/${club._id}`)}
             />
           );

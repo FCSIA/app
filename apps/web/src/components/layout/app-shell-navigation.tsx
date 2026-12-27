@@ -162,6 +162,8 @@ function getPageNavigation(props: AppShellNavigationProps): AppPageNavigation[] 
 function AppShellDesktopNavigation(props: AppShellNavigationProps & {
 }) {
   const primary = getNavigationItems(props).filter((item) => !socialNav.some((social) => social.href === item.href));
+  const dayRoutes = ["/schedule", "/calendar", "/events", "/flex-friday"];
+  const myDay = dayRoutes.flatMap((href) => primary.filter((item) => item.href === href));
   const social = getSocialItems(props);
   const pageNavigation = getPageNavigation(props);
   const getSubNavigation = (href: string) => pageNavigation.find((group) => group.parentHref === href)?.items;
@@ -216,7 +218,13 @@ function AppShellDesktopNavigation(props: AppShellNavigationProps & {
         </> : <>
         <SidebarGroup>
           <SidebarMenu>
-            {primary.map(renderItem)}
+            {primary.filter((item) => !dayRoutes.includes(item.href)).map(renderItem)}
+          </SidebarMenu>
+        </SidebarGroup>
+        <SidebarGroup collapsible>
+          <SidebarGroupLabel>My day</SidebarGroupLabel>
+          <SidebarMenu>
+            {myDay.map(renderItem)}
           </SidebarMenu>
         </SidebarGroup>
         <SidebarGroup collapsible>

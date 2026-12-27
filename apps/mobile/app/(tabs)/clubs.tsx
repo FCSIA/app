@@ -9,6 +9,7 @@ import { DataBoundary } from "@/components/data-boundary";
 import { Screen } from "@/components/screen";
 import { Badge, Button, CompactSearchField, Empty, IconButton, PressableScale, RowGroup, Section, Txt } from "@/components/ui";
 import { ClubListAvatar } from "@/features/clubs/club-list-avatar";
+import { compareClubNames } from "@/features/clubs/club-list-display";
 import { ClubInvites } from "@/features/clubs/club-invites";
 import { FullnessRing } from "@/features/clubs/fullness-ring";
 import { SectionLink } from "@/features/dashboard/home-ui";
@@ -33,18 +34,19 @@ export default function ClubsScreen() {
   const setView = (next: "mine" | "discover") => router.setParams({ view: next });
   const [search, setSearch] = useState("");
   const terms = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const matching = (clubs: any[]) =>
+  // These queries return complete lists. A paged list would need natural order in its server cursor.
+  const matching = <T extends { name: string; description?: string | null }>(clubs: T[]) =>
     clubs.filter((club) => {
       const text = `${club.name} ${club.description ?? ""}`.toLocaleLowerCase();
       return terms.every((term) => text.includes(term));
-    });
+    }).sort(compareClubNames);
   const canCreate = hasAnyRole(user, CLUB_CREATION_ROLES);
   const memberIds = new Set((mine?.memberOf ?? []).map((club: any) => club._id));
   const sponsorIds = new Set((mine?.sponsoring ?? []).map((club: any) => club._id));
   const myClubs = [
     ...(mine?.memberOf ?? []),
     ...(mine?.sponsoring ?? []).filter((club: any) => !memberIds.has(club._id)),
-  ];
+  ].sort(compareClubNames);
   const otherClubs = (all ?? []).filter(
     (club: any) => !memberIds.has(club._id) && !sponsorIds.has(club._id),
   );
@@ -52,7 +54,7 @@ export default function ClubsScreen() {
   const members = (club: any): number => club._count?.members ?? club.memberCount ?? 0;
   const openClubs = otherClubs
     .filter((club: any) => club.memberLimit == null || members(club) < club.memberLimit)
-    .sort((left: any, right: any) => members(right) - members(left));
+    .sort((left: any, right: any) => members(right) - members(left) || compareClubNames(left, right));
 
   return (
     <Screen

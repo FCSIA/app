@@ -12,3 +12,9 @@ export function clubListInitials(name: string): string {
     : firstLetters.slice(0, 2).join("")
   ).toUpperCase() || "C";
 }
+
+const clubNameOrder = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+export function compareClubNames(left: { name: string }, right: { name: string }): number {
+  return clubNameOrder.compare(left.name, right.name);
+}

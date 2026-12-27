@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clubListInitials } from "./club-list-display";
+import { clubListInitials, compareClubNames } from "./club-list-display";
 
 describe("clubListInitials", () => {
   it("distinguishes grade clubs, acronyms and names with connectors", () => {
@@ -18,4 +18,10 @@ describe("clubListInitials", () => {
     expect(clubListInitials("Échecs")).toBe("ÉC");
     expect(clubListInitials("!")).toBe("C");
   });
+});
+
+it("orders grade numbers naturally and then compares names", () => {
+  const clubs = ["12th Grade", "Art", "10th Grade", "9th Grade", "11th Grade", "AI"];
+  expect(clubs.map((name) => ({ name })).sort(compareClubNames).map(({ name }) => name))
+    .toEqual(["9th Grade", "10th Grade", "11th Grade", "12th Grade", "AI", "Art"]);
 });

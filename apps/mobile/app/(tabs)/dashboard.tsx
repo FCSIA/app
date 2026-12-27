@@ -102,7 +102,7 @@ function Home({ user }: { user: AppUser }) {
       ) : (
         <>
           <OnboardingCard />
-          <NeedsYouWidget />
+          <NeedsYouWidget data={needsYou} now={now} />
           <NewWidget entries={newEntries} />
           {caughtUp ? <Empty phoenix title="You’re all caught up" /> : null}
           {layout.map((id) => widgets[id])}

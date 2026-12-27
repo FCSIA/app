@@ -176,7 +176,9 @@ export function CompactListItem({
   const inheritedDensity = use(CompactListDensityContext);
   const resolvedDensity = density ?? inheritedDensity;
   const metrics = densityMetrics[resolvedDensity];
-  const titleLineHeight = titleMeta ? 18 : resolvedDensity === "comfortable" ? 22 : 20;
+  // Keep multi-line previews aligned even when only some titles have metadata.
+  const multilinePreview = detailNumberOfLines > 1;
+  const titleLineHeight = multilinePreview ? 18 : resolvedDensity === "comfortable" ? 22 : 20;
   const isDisabled = state === "disabled";
   const isSelected = state === "selected";
   const isUnread = state === "unread";
@@ -246,7 +248,7 @@ export function CompactListItem({
         {detail ? (
           <Txt
             prose
-            variant={titleMeta ? "caption" : "label"}
+            variant={multilinePreview ? "caption" : "label"}
             tone="muted"
             numberOfLines={detailNumberOfLines}
             style={{ fontWeight: "400" }}
@@ -279,6 +281,7 @@ export function CompactListItem({
       backgroundColor: selectedBackground,
       opacity: isDisabled ? 0.5 : 1,
     },
+    multilinePreview && detail ? { alignItems: "flex-start" } : undefined,
     style,
   ];
 

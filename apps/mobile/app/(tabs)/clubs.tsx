@@ -2,10 +2,10 @@ import { CLUB_CREATION_ROLES, hasAnyRole, isSuperAdmin } from "~/apps/shared/rol
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "~/apps/convex/src/_generated/api";
 import { useState } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@/lib/convex-react";
-import { Plus } from "lucide-react-native";
+import { Plus, UsersRound } from "lucide-react-native";
 import { AppHeader } from "@/components/app-header";
 import { DataBoundary } from "@/components/data-boundary";
 import { Screen } from "@/components/screen";
@@ -16,6 +16,7 @@ import { SectionLink } from "@/features/dashboard/home-ui";
 import { CreateClubSheet } from "@/features/clubs/club-management-create-sheet";
 import { useLiveCurrentUser } from "@/lib/auth";
 import { clubsQueries } from "@/lib/tab-queries";
+import { useTheme } from "@/lib/theme";
 import { spacing } from "@/lib/tokens";
 
 const CLUB_PICTURE_SIZE = 40;
@@ -53,6 +54,8 @@ export default function ClubsScreen() {
 
   return (
     <Screen
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
       header={
         <AppHeader
           title="Clubs"
@@ -134,39 +137,46 @@ export default function ClubsScreen() {
 }
 
 function ClubGroup({ clubs, mine, memberships }: { clubs: Club[]; mine?: boolean; memberships?: ReadonlyMap<Club["_id"], Club> }) {
-  const { fontScale } = useWindowDimensions();
   if (!clubs.length) return <Txt>No clubs match that search.</Txt>;
   return (
     <RowGroup>
       <CompactList density="default" separation="leading" leadingWidth={CLUB_PICTURE_SIZE}>
         {clubs.map((club) => {
           const membership = memberships?.get(club._id);
-          return <ClubRow key={club._id} club={membership ?? club} joined={!!mine || !!membership} mine={mine} titleLines={fontScale > 1 ? 2 : 1} />;
+          return <ClubRow key={club._id} club={membership ?? club} joined={!!mine || !!membership} mine={mine} />;
         })}
       </CompactList>
     </RowGroup>
   );
 }
 
-function ClubRow({ club, joined, mine, titleLines }: { club: Club; joined: boolean; mine?: boolean; titleLines: number }) {
+function ClubRow({ club, joined, mine }: { club: Club; joined: boolean; mine?: boolean }) {
+  const { color } = useTheme();
   const unread = joined && !!club.unreadChannels;
   const description = club.description || club.overview;
   // Every club under My clubs is joined, so only a list that mixes them says so.
   const membership = !joined ? null : club.role === "SPONSOR" ? "Sponsor" : club.role === "LEADER" ? "Club leader" : mine ? null : "Joined";
   const members = joined ? null : clubMemberLabel(club._count.members);
   const capacity = joined ? null : clubCapacityLabel(club._count.members, club.memberLimit);
-  const detail = [membership, members, description].filter(Boolean).join(" · ");
+  const metadata = joined ? (
+    membership ? <Txt variant="caption" tone="muted">{membership}</Txt> : null
+  ) : (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+      <UsersRound size={14} color={color("mutedForeground")} strokeWidth={1.75} />
+      <Txt variant="caption" tone="muted" style={{ fontVariant: ["tabular-nums"] }}>{club._count.members}</Txt>
+    </View>
+  );
 
   return (
     <CompactListItem
       title={club.name}
-      titleNumberOfLines={titleLines}
-      detail={detail}
+      titleNumberOfLines={2}
+      titleMeta={metadata}
+      detail={[capacity, description].filter(Boolean).join(" · ")}
+      detailNumberOfLines={3}
       state={unread ? "unread" : "default"}
       leading={<ClubAvatar id={club._id} uri={club.logoUrl} name={club.name} size={CLUB_PICTURE_SIZE} />}
-      trailing={capacity ? <Txt variant="caption" tone="primary" numberOfLines={1}>{capacity}</Txt> : undefined}
-      accessibilityLabel={[club.name, detail, capacity, unread ? "New messages" : null].filter(Boolean).join(", ")}
-      navigation
+      accessibilityLabel={[club.name, membership, members, capacity, description, unread ? "New messages" : null].filter(Boolean).join(", ")}
       onPress={() => router.push(`/clubs/${club._id}`)}
     />
   );

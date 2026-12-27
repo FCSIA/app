@@ -106,7 +106,6 @@ export function NotificationRow({ entry, isNew = false, clubs, onPress, groupedB
       leading={leading}
       state={isNew ? "unread" : "default"}
       accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, context, detail, count > 1 ? `${count} times` : null, time].filter(Boolean).join(", ")}
-      style={{ alignItems: "flex-start" }}
       onPress={onPress}
       titleMeta={
         <Txt variant="overline" tone="muted" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>

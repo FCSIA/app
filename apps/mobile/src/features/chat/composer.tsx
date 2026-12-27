@@ -256,7 +256,8 @@ export function ChatComposer({
               plainText={composer.draft}
               markdown={composer.markdownDraft}
               onChange={composer.setRichDraft}
-              editable={!isPending}
+              // Stays editable while sending: iOS closes the keyboard on a read-only input.
+              editable
               nativeID={inputNativeID}
               focusOn={composer.mode.kind === "reply" ? composer.mode.target._id : undefined}
               suggestions={suggestions}

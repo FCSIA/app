@@ -27,7 +27,11 @@ export function useChatComposer() {
     [bumpDraftRevision],
   );
 
-  const reset = useCallback(() => enter({ kind: "message" }), [enter]);
+  const reset = useCallback(
+    (plainText = "", markdown = "") =>
+      enter({ kind: "message" }, plainText, markdown),
+    [enter],
+  );
 
   const startReply = useCallback(
     (target: ChatMessage) => enter({ kind: "reply", target }),

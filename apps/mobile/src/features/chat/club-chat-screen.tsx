@@ -42,6 +42,7 @@ import {
   optimisticallyPinMessage,
   optimisticallyVoteInPoll,
 } from "~/apps/shared/chat/optimistic-message";
+import { textAfterSent } from "./text-after-sent";
 import { ChatTimeline } from "./timeline";
 import { isPdfAttachment } from "~/apps/shared/chat/attachments";
 import {
@@ -381,6 +382,9 @@ export function ClubChatScreen({
     [showToast],
   );
 
+  const latestComposerRef = useRef(composer);
+  latestComposerRef.current = composer;
+
   const submitComposer = useCallback(async () => {
     if (pendingKeysRef.current.has(pendingKey.composer)) return;
     const mode = composer.mode;
@@ -488,7 +492,11 @@ export function ClubChatScreen({
     if (completed) {
       attachments.markAttachmentsConsumed();
       if (draftEnabled) await clearDraft();
-      composer.reset();
+      const typed = latestComposerRef.current;
+      composer.reset(
+        textAfterSent(typed.draft, composer.draft),
+        textAfterSent(typed.markdownDraft, composer.markdownDraft),
+      );
     } else {
       await attachments.abandonAttachments();
     }

@@ -8,6 +8,7 @@ import {
   BottomSheetView,
   type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
+import { KeyboardController } from "react-native-keyboard-controller";
 import { usePageInsets } from "@/components/app-tabs-context";
 import { SheetInputProvider } from "@/components/ui/sheet-input-context";
 import { Txt } from "@/components/ui/typography";
@@ -62,6 +63,8 @@ export function Sheet({
       // If a parent-driven dismissal is still animating, onDismiss will
       // re-present from the latest controlled value without racing the modal.
       if (parentDismissPendingRef.current) return;
+      // The page's keyboard would otherwise stay up and cover the sheet.
+      void KeyboardController.dismiss();
       presentedRef.current = true;
       modalRef.current?.present();
     } else if (presentedRef.current) {

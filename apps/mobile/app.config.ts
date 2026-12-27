@@ -130,7 +130,6 @@ const config: ExpoConfig = {
       { image: "./assets/launch-blank.png", imageWidth: 120, backgroundColor: "#0d1015" },
     ],
     "expo-status-bar",
-    ["react-native-enriched-markdown", { enableMath: false }],
     [
       "expo-build-properties",
       {

@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useFocusEffect, useNavigation } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import {
   EnrichedMarkdownTextInput,
@@ -72,6 +73,7 @@ export function RichChatInput({
   onChange,
 }: RichChatInputProps) {
   const { color } = useTheme();
+  const navigation = useNavigation();
   const inputRef = useRef<EnrichedMarkdownTextInputInstance>(null);
   const nativePlainTextRef = useRef(plainText);
   const nativeMarkdownRef = useRef(sanitizeChatMarkdown(markdown));
@@ -94,12 +96,20 @@ export function RichChatInput({
     inputRef.current?.setValue(nextMarkdown);
   }, [markdown, plainText]);
 
+  useFocusEffect(
+    useCallback(() => {
+      return () => inputRef.current?.blur();
+    }, []),
+  );
+
   // A sheet takes the keyboard back while it closes, so wait until it has gone.
   useEffect(() => {
     if (!focusOn) return;
-    const timer = setTimeout(() => inputRef.current?.focus(), 350);
+    const timer = setTimeout(() => {
+      if (navigation.isFocused()) inputRef.current?.focus();
+    }, 350);
     return () => clearTimeout(timer);
-  }, [focusOn]);
+  }, [focusOn, navigation]);
 
   const emitChange = useCallback(
     (nextPlainText: string, nextMarkdown: string) => {

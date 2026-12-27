@@ -7,7 +7,8 @@ import { Plus, UsersRound } from "lucide-react-native";
 import { AppHeader } from "@/components/app-header";
 import { DataBoundary } from "@/components/data-boundary";
 import { Screen } from "@/components/screen";
-import { Badge, ClubAvatar, Button, CompactSearchField, Empty, IconButton, PressableScale, RowGroup, Section, Txt } from "@/components/ui";
+import { Badge, Button, CompactSearchField, Empty, IconButton, PressableScale, RowGroup, Section, Txt } from "@/components/ui";
+import { ClubListAvatar } from "@/features/clubs/club-list-avatar";
 import { ClubInvites } from "@/features/clubs/club-invites";
 import { FullnessRing } from "@/features/clubs/fullness-ring";
 import { SectionLink } from "@/features/dashboard/home-ui";
@@ -163,7 +164,7 @@ function ClubRow({ club, isSponsor, showAbout }: { club: any; isSponsor: boolean
       onPress={() => router.push(`/clubs/${club._id}`)}
       style={{ minHeight: 80, paddingHorizontal: layout.cardPadding, paddingVertical: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.md }}
     >
-      <ClubAvatar uri={club.logoUrl} name={club.name} size={48} />
+      <ClubListAvatar id={club._id} logoUrl={club.logoUrl} name={club.name} size={48} />
       <View style={{ flex: 1, minWidth: 0, gap: layout.textGap }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
           <Txt style={{ flexShrink: 1, fontWeight: "600" }} numberOfLines={2}>{club.name}</Txt>

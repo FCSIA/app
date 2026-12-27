@@ -117,24 +117,30 @@ export function homeInboxEntries<T extends InboxItem>(items: readonly T[], handl
   ).flatMap((day) => day.entries);
 }
 
-const STAFF_CATEGORIES: readonly NotificationCategory[] = ["FEEDBACK", "CONTENT_MODERATED"];
-
-function hasEveryWord(sentence: string, words: string) {
-  const known = new Set(sentence.toLowerCase().match(/[a-z0-9]+/g));
-  return (words.toLowerCase().match(/[a-z0-9]+/g) ?? []).every((word) => known.has(word));
-}
-
-/** One line for the title and, only when it adds something, one for the detail. */
+/** One title and a separate detail when it adds information. */
 export function inboxText(item: Pick<InboxItem, "category" | "title" | "body">): { title: string; detail: string | null } {
   const title = item.title.trim();
   const detail = notificationPreview(item.body);
-  // Titles like "Friend request accepted" or "Feedback submitted" repeat a body that also names the person.
-  const repeats = item.category === "FRIEND_REQUEST" || (STAFF_CATEGORIES.includes(item.category) && hasEveryWord(detail, title));
-  if (repeats && detail) return { title: detail.replace(/\.$/, ""), detail: null };
-  if (item.category === "FRIEND_SCHEDULE_CHANGE") return { title, detail: null };
-  return { title, detail: detail && detail.toLowerCase() !== title.toLowerCase() ? detail : null };
-}
+  const normalizedTitle = normalizedInboxText(title);
+  const normalizedDetail = normalizedInboxText(detail);
 
+  // Submission titles are generic; the body names the person who submitted.
+  const namesSubmitter =
+    (item.category === "FEEDBACK" && normalizedTitle === "feedback submitted" && /^.+ submitted feedback$/.test(normalizedDetail)) ||
+    (item.category === "CONTENT_MODERATED" && normalizedTitle === "moderation report submitted" && /^.+ submitted a moderation report$/.test(normalizedDetail));
+  if (detail && (namesSubmitter || item.category === "FRIEND_REQUEST")) {
+    return { title: detail.replace(/\.$/, ""), detail: null };
+  }
+
+  const feedbackKind = item.category === "FEEDBACK" ? inboxFeedbackKind(title) : null;
+  const repeatsFeedbackStatus =
+    (feedbackKind === "review" && normalizedDetail === "school staff started reviewing your feedback") ||
+    (feedbackKind === "resolved" && ["reviewed", "resolved", "school staff reviewed your feedback"].includes(normalizedDetail));
+  if (item.category === "FRIEND_SCHEDULE_CHANGE" || repeatsFeedbackStatus || normalizedDetail === normalizedTitle) {
+    return { title, detail: null };
+  }
+  return { title, detail: detail || null };
+}
 /** A message on one line. Older ones lost the line break after a mention, as in "@allWe have a meeting". */
 export function notificationPreview(body: string) {
   return body

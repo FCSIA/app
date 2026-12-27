@@ -75,8 +75,6 @@ export function useNotificationClubs(): NotificationClubs {
   return new Map((clubs?.clubs ?? []).map((club) => [club._id as string, club]));
 }
 
-const DETAIL_LENGTH = 90;
-
 /** The inbox day heading supplies the date. Standalone rows also show it. */
 export function NotificationRow({ entry, isNew, clubs, onPress, groupedByDay = false }: { entry: InboxEntry<InboxNotification>; isNew: boolean; clubs: NotificationClubs; onPress: () => void; groupedByDay?: boolean }) {
   const { color } = useTheme();
@@ -106,12 +104,13 @@ export function NotificationRow({ entry, isNew, clubs, onPress, groupedByDay = f
           <Icon size={18} color={color("foreground")} strokeWidth={1.75} />
         </View>
       )}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt numberOfLines={4}>
-          <Txt style={{ fontWeight: "600" }}>{title}</Txt>
-          {context ? ` · ${context}` : ""}
-          {detail ? ` ${detail.length > DETAIL_LENGTH ? `${detail.slice(0, DETAIL_LENGTH).trimEnd()}…` : detail}` : ""}
-        </Txt>
+      <View style={{ flex: 1, minWidth: 0, gap: layout.textGap }}>
+        <Txt numberOfLines={2} style={{ fontWeight: "600" }}>{title}</Txt>
+        {context || detail ? (
+          <Txt variant="label" tone="muted" numberOfLines={2} style={{ fontWeight: "400" }}>
+            {[context, detail].filter(Boolean).join(" · ")}
+          </Txt>
+        ) : null}
       </View>
       <View style={{ alignSelf: "flex-start", alignItems: "flex-end", flexShrink: 0 }}>
         <Txt variant="caption" tone="muted" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>

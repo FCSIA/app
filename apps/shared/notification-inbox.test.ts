@@ -80,6 +80,20 @@ describe("inboxText", () => {
       .toEqual({ title: "School staff replied to your feedback", detail: "Thanks!" });
   });
 
+  it("omits repeated feedback status while preserving actual staff notes", () => {
+    const resolved = { category: "FEEDBACK" as const, title: "Your feedback was resolved" };
+    expect(inboxText({ ...resolved, body: "Reviewed." })).toEqual({ title: resolved.title, detail: null });
+    expect(inboxText({ ...resolved, body: "School staff reviewed your feedback." }).detail).toBeNull();
+    expect(inboxText({ ...resolved, body: "Your feedback was resolved after we fixed the calendar." }).detail)
+      .toBe("Your feedback was resolved after we fixed the calendar.");
+    const review = { category: "FEEDBACK" as const, title: "Your feedback is being reviewed" };
+    expect(inboxText({ ...review, body: "School staff started reviewing your feedback." }).detail).toBeNull();
+  });
+
+  it("ignores case and trailing punctuation when comparing repeated text", () => {
+    expect(inboxText({ category: "EVENT", title: "Robot demo night", body: "ROBOT demo night." }).detail).toBeNull();
+  });
+
   it("keeps a message that adds something", () => {
     expect(inboxText({ category: "CLUB_CHANNEL_MENTION", title: "Sai mentioned you", body: "Bring\nyour laptop" }).detail).toBe("Bring your laptop");
   });

@@ -2,14 +2,14 @@ import { CLUB_CREATION_ROLES, hasAnyRole, isSuperAdmin } from "~/apps/shared/rol
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "~/apps/convex/src/_generated/api";
 import { useState } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@/lib/convex-react";
 import { Plus } from "lucide-react-native";
 import { AppHeader } from "@/components/app-header";
 import { DataBoundary } from "@/components/data-boundary";
 import { Screen } from "@/components/screen";
-import { Badge, Button, CompactSearchField, Empty, IconButton, PressableScale, RowGroup, Section, Txt } from "@/components/ui";
+import { Button, CompactSearchField, Empty, IconButton, PressableScale, RowGroup, Section, Txt } from "@/components/ui";
 import { ClubListAvatar } from "@/features/clubs/club-list-avatar";
 import { clubCapacityLabel, clubMemberLabel, compareClubNames } from "@/features/clubs/club-list-display";
 import { ClubInvites } from "@/features/clubs/club-invites";
@@ -44,8 +44,8 @@ export default function ClubsScreen() {
     }).sort(compareClubNames);
   const canCreate = hasAnyRole(user, CLUB_CREATION_ROLES);
   const myClubs = [...(mine?.clubs ?? [])].sort(compareClubNames);
-  const myClubIds = new Set(myClubs.map((club) => club._id));
-  const otherClubs = (all ?? []).filter((club) => !myClubIds.has(club._id));
+  const myClubById = new Map(myClubs.map((club) => [club._id, club]));
+  const otherClubs = (all ?? []).filter((club) => !myClubById.has(club._id));
   // The busiest clubs that still have room.
   const openClubs = otherClubs
     .filter((club) => (club.memberLimit ?? Infinity) > club._count.members)
@@ -81,9 +81,9 @@ export default function ClubsScreen() {
     >
       <ClubInvites />
       {hasAdministrativeClubAccess ? (
-        <DataBoundary data={all} emptyTitle="No clubs yet">
+        <DataBoundary data={mine === undefined ? undefined : all} emptyTitle="No clubs yet">
           {(clubs) => (
-            <ClubGroup clubs={matching(clubs)} />
+            <ClubGroup clubs={matching(clubs).map((club) => myClubById.get(club._id) ?? club)} />
           )}
         </DataBoundary>
       ) : mine === undefined ? (
@@ -135,45 +135,41 @@ export default function ClubsScreen() {
 
 /** `mine` leaves out what each club is about, since you already joined it. */
 function ClubGroup({ clubs, mine }: { clubs: Club[]; mine?: boolean }) {
+  const { fontScale } = useWindowDimensions();
   if (!clubs.length) return <Txt>No clubs match that search.</Txt>;
   return (
-    <RowGroup inset={rowInset(48)}>
+    <RowGroup inset={rowInset(40)}>
       {clubs.map((club) => (
-        <ClubRow key={club._id} club={club} showAbout={!mine} />
+        <ClubRow key={club._id} club={club} joined={!!mine || club.role !== null} titleLines={fontScale > 1 ? 2 : 1} />
       ))}
     </RowGroup>
   );
 }
 
-function ClubRow({ club, showAbout }: { club: Club; showAbout: boolean }) {
+function ClubRow({ club, joined, titleLines }: { club: Club; joined: boolean; titleLines: number }) {
   const { color } = useTheme();
-  const unread = !showAbout && !!club.unreadChannels;
-  const description = showAbout ? club.description ?? club.overview : null;
-  const isSponsor = club.role === "SPONSOR";
-  const members = showAbout ? clubMemberLabel(club._count.members) : null;
-  const capacity = showAbout ? clubCapacityLabel(club._count.members, club.memberLimit) : null;
+  const unread = joined && !!club.unreadChannels;
+  const description = joined ? null : club.description || club.overview;
+  const membership = club.role === "SPONSOR" ? "Sponsor" : club.role === "LEADER" ? "Club leader" : "Joined";
+  const members = joined ? null : clubMemberLabel(club._count.members);
+  const capacity = joined ? null : clubCapacityLabel(club._count.members, club.memberLimit);
+  const detail = joined ? membership : [members, description].filter(Boolean).join(" · ");
 
   return (
     <PressableScale
-      accessibilityLabel={`${club.name}${members ? `, ${members}` : ""}${capacity ? `, ${capacity}` : ""}${isSponsor ? ", sponsor" : ""}${unread ? ", new messages" : ""}`}
+      accessibilityLabel={[club.name, detail, capacity, unread ? "New messages" : null].filter(Boolean).join(", ")}
       onPress={() => router.push(`/clubs/${club._id}`)}
-      style={{ minHeight: 80, paddingHorizontal: layout.cardPadding, paddingVertical: spacing.lg, flexDirection: "row", alignItems: "center", gap: spacing.md }}
+      style={{ minHeight: layout.rowMinHeight, paddingHorizontal: layout.cardPadding, paddingVertical: spacing.sm, flexDirection: "row", alignItems: "center", gap: spacing.md }}
     >
-      <ClubListAvatar id={club._id} logoUrl={club.logoUrl} name={club.name} size={48} />
-      <View style={{ flex: 1, minWidth: 0, gap: layout.textGap }}>
+      <ClubListAvatar id={club._id} logoUrl={club.logoUrl} name={club.name} size={40} />
+      <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-          <Txt style={{ flexShrink: 1, fontWeight: "600" }} numberOfLines={2}>{club.name}</Txt>
+          <Txt style={{ flexShrink: 1, fontWeight: "600" }} numberOfLines={titleLines}>{club.name}</Txt>
           {unread ? <View style={{ width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : null}
         </View>
-        {description ? <Txt variant="label" numberOfLines={2} style={{ fontWeight: "400" }}>{description}</Txt> : null}
+        <Txt variant="label" tone="muted" numberOfLines={1}>{detail}</Txt>
       </View>
-      {isSponsor || (!showAbout && club.role === "LEADER") ? <View><Badge label={isSponsor ? "Sponsor" : "Leader"} /></View> : null}
-      {members ? (
-        <View style={{ alignItems: "flex-end" }}>
-          <Txt variant="caption" tone="muted">{members}</Txt>
-          {capacity ? <Txt variant="caption" tone="primary">{capacity}</Txt> : null}
-        </View>
-      ) : null}
+      {capacity ? <Txt variant="caption" tone="primary">{capacity}</Txt> : null}
     </PressableScale>
   );
 }

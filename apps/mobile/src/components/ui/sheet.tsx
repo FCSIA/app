@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { usePathname } from "expo-router";
-import { BackHandler, StyleSheet, useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import { BackHandler, Keyboard, StyleSheet, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import {
   BottomSheetBackdrop,
   BottomSheetModal,
@@ -8,7 +8,6 @@ import {
   BottomSheetView,
   type BottomSheetBackdropProps,
 } from "@gorhom/bottom-sheet";
-import { KeyboardController } from "react-native-keyboard-controller";
 import { usePageInsets } from "@/components/app-tabs-context";
 import { SheetInputProvider } from "@/components/ui/sheet-input-context";
 import { Txt } from "@/components/ui/typography";
@@ -64,7 +63,7 @@ export function Sheet({
       // re-present from the latest controlled value without racing the modal.
       if (parentDismissPendingRef.current) return;
       // The page's keyboard would otherwise stay up and cover the sheet.
-      void KeyboardController.dismiss();
+      Keyboard.dismiss();
       presentedRef.current = true;
       modalRef.current?.present();
     } else if (presentedRef.current) {

@@ -1,5 +1,6 @@
 import { memo, useState } from "react";
 import {
+  Keyboard,
   Linking,
   Pressable,
   View,
@@ -235,6 +236,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             accessible={false}
             delayLongPress={280}
             onLongPress={openContextMenu}
+            onPress={Keyboard.dismiss}
             onPressIn={() => setPressed(true)}
             onPressOut={() => setPressed(false)}
             style={{

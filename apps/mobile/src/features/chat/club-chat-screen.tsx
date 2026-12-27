@@ -11,6 +11,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { openPage } from "@/lib/open-page";
 import { useMutation, usePaginatedQuery, useQuery } from "@/lib/convex-react";
 import { MessageCircle, MoreHorizontal, PencilRuler, Search } from "lucide-react-native";
 import {
@@ -652,7 +653,7 @@ export function ClubChatScreen({
 
   const openThread = useCallback(
     (message: ChatMessage) => {
-      router.push(
+      openPage(
         `/clubs/${clubId}/channels/${channelId}/threads/${message._id}`,
       );
     },
@@ -750,7 +751,7 @@ export function ClubChatScreen({
                       size="xs"
                       variant="ghost"
                       onPress={() =>
-                        router.push(
+                        openPage(
                           `/clubs/${clubId}/channels/${channelId}/search`,
                         )
                       }
@@ -762,7 +763,7 @@ export function ClubChatScreen({
                         size="xs"
                         variant="ghost"
                         onPress={() =>
-                          router.push(whiteboardsHref(clubId, channelId))
+                          openPage(whiteboardsHref(clubId, channelId))
                         }
                       />
                     ) : null}

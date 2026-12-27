@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useFocusEffect, useNavigation } from "expo-router";
+import { useNavigation } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import {
   EnrichedMarkdownTextInput,
@@ -49,8 +49,8 @@ type RichChatInputProps = {
   markdown: string;
   editable: boolean;
   nativeID?: string;
-  /** Opens the keyboard when this changes, such as the id of the message being answered. */
-  focusOn?: string;
+  /** Opens the keyboard when this changes, such as each time someone chooses Reply. */
+  focusOn?: object;
   suggestions: ChatMentionSuggestion[];
   onMentionIntent?: () => void;
   toolbarActions?: ReactNode;
@@ -95,12 +95,6 @@ export function RichChatInput({
     nativePlainTextRef.current = plainText;
     inputRef.current?.setValue(nextMarkdown);
   }, [markdown, plainText]);
-
-  useFocusEffect(
-    useCallback(() => {
-      return () => inputRef.current?.blur();
-    }, []),
-  );
 
   // A sheet takes the keyboard back while it closes, so wait until it has gone.
   useEffect(() => {

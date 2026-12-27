@@ -130,7 +130,7 @@ export function ChatComposer({
               onChange={composer.setRichDraft}
               editable={!isPending}
               nativeID={inputNativeID}
-              focusOn={composer.mode.target._id}
+              focusOn={composer.mode}
               suggestions={suggestions}
               onMentionIntent={onMentionIntent}
             />
@@ -259,7 +259,7 @@ export function ChatComposer({
               // Stays editable while sending: iOS closes the keyboard on a read-only input.
               editable
               nativeID={inputNativeID}
-              focusOn={composer.mode.kind === "reply" ? composer.mode.target._id : undefined}
+              focusOn={composer.mode.kind === "reply" ? composer.mode : undefined}
               suggestions={suggestions}
               onMentionIntent={onMentionIntent}
               toolbarActions={

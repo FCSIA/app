@@ -1,0 +1,9 @@
+# Require review from the repository owner for CI, release automation,
+# supply-chain overrides, and production deployment triggers.
+# packages/devlog/data/releases.json triggers release-on-push.yml -> prod.yml.
+/.github/ @sreyassabbani
+/packages/devlog/data/releases.json @sreyassabbani
+/osv-scanner.toml @sreyassabbani
+/patches/ @sreyassabbani
+/scripts/release*.mjs @sreyassabbani
+/scripts/deploy-vercel.mjs @sreyassabbani

@@ -25,7 +25,7 @@ import { ThemeProvider, useTheme } from "@/lib/theme";
 import { ToastProvider } from "@/components/ui";
 import { clearOfflineCache } from "@/lib/offline-cache";
 import { useLiveCurrentUser } from "@/lib/auth";
-import { fonts } from "@/lib/tokens";
+import { fonts, proseFonts } from "@/lib/tokens";
 import { Onboarding } from '@/features/onboarding/onboarding';
 
 // The opening animation takes over from the still launch image.
@@ -34,6 +34,8 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 LogBox.ignoreLogs(["[RNScreens] SplitView is supported only for iOS"]);
 
 const FONT_FILES = {
+  [proseFonts.regular]: require("../assets/fonts/ia-compact/IACompact-Regular.ttf"),
+  [proseFonts.semibold]: require("../assets/fonts/ia-compact/IACompact-SemiBold.ttf"),
   [fonts.regular]: require("../assets/fonts/WorkSans-Regular.ttf"),
   [fonts.medium]: require("../assets/fonts/WorkSans-Medium.ttf"),
   [fonts.semibold]: require("../assets/fonts/WorkSans-SemiBold.ttf"),

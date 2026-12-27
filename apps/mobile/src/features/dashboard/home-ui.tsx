@@ -101,7 +101,7 @@ export function HomeRow({
           </View>
           {ago ? <Txt variant="caption" tone="muted">{ago}</Txt> : null}
         </View>
-        {subtitle ? <Txt variant="label" numberOfLines={lines} style={{ fontWeight: "400" }}>{subtitle}</Txt> : null}
+        {subtitle ? <Txt prose variant="label" numberOfLines={lines} style={{ fontWeight: "400" }}>{subtitle}</Txt> : null}
       </View>
       {value ? <Txt variant="label" style={{ opacity, fontWeight: "400", fontVariant: ["tabular-nums"] }}>{value}</Txt> : null}
       {trailing !== undefined ? trailing : (onPress ? <ChevronRight size={16} color={color("mutedForeground")} strokeWidth={1.75} /> : null)}

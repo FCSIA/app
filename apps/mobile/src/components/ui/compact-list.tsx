@@ -245,6 +245,7 @@ export function CompactListItem({
         </View>
         {detail ? (
           <Txt
+            prose
             variant={titleMeta ? "caption" : "label"}
             tone="muted"
             numberOfLines={detailNumberOfLines}

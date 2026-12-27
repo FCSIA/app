@@ -495,7 +495,7 @@ function FriendRow({
           <Avatar person={friend.user} size={40} />
           <View style={{ flex: 1, minWidth: 0, gap: layout.textGap }}>
             <Txt style={{ fontWeight: "600" }} numberOfLines={1}>{name}</Txt>
-            {friend.schedule && summary ? <Txt variant="label" numberOfLines={2} style={{ fontWeight: "400" }}>{summary}</Txt> : null}
+            {friend.schedule && summary ? <Txt prose variant="label" numberOfLines={2} style={{ fontWeight: "400" }}>{summary}</Txt> : null}
           </View>
           {friend.schedule
             ? <Chevron size={17} color={color("mutedForeground")} strokeWidth={1.75} />

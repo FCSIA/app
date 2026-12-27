@@ -50,7 +50,7 @@ export function AgendaRow({ source, title, lines, onPress, accessibilityLabel, t
       <View style={{ flex: 1, minWidth: 0, justifyContent: "center", gap: layout.textGap }}>
         <Txt style={{ fontWeight: "600" }} numberOfLines={2}>{title}</Txt>
         {lines.filter(Boolean).map((line, index) => (
-          <Txt key={index} variant="label" numberOfLines={2} style={{ fontWeight: "400" }}>{line}</Txt>
+          <Txt prose key={index} variant="label" numberOfLines={2} style={{ fontWeight: "400" }}>{line}</Txt>
         ))}
       </View>
     </View>

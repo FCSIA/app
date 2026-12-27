@@ -51,7 +51,7 @@ function HomeDayHeadline({ summary: { label, title, detail, countdown } }: { sum
     <>
       {label ? <Txt variant="label" style={{ fontWeight: "400" }}>{label}</Txt> : null}
       <Txt variant="title">{keepLastWord(title)}</Txt>
-      {detail ? <Txt>{detail}</Txt> : null}
+      {detail ? <Txt prose>{detail}</Txt> : null}
       {countdown ? <Txt variant="caption">{countdown}</Txt> : null}
     </>
   );

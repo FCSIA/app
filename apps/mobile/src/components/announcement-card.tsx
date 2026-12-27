@@ -60,7 +60,7 @@ export function AnnouncementCard({ announcement }: { announcement: any }) {
             {announcement.isRead ? null : <View style={{ width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} />}
           </View>
           <Txt variant="section" numberOfLines={2}>{announcement.title}</Txt>
-          <Txt numberOfLines={3}>{announcement.body}</Txt>
+          <Txt prose numberOfLines={3}>{announcement.body}</Txt>
           {comments ? (
             <View accessible accessibilityLabel={comments === 1 ? "1 comment" : `${comments} comments`} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingTop: spacing.xs }}>
               <MessageCircle size={16} color={color("mutedForeground")} strokeWidth={1.75} />

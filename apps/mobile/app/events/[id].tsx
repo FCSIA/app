@@ -85,7 +85,7 @@ export default function EventDetailScreen() {
                 {organizer ? <ListRow leading={<Avatar person={item.author} size={36} />} title={organizer} value="Organizer" /> : null}
               </RowGroup>
 
-              {item.description ? <Txt>{item.description}</Txt> : null}
+              {item.description ? <Txt prose>{item.description}</Txt> : null}
               {item.status === "PENDING_APPROVAL" ? <EventReview eventId={item._id} /> : null}
 
               {canCancel ? (

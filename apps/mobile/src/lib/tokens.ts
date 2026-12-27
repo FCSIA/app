@@ -14,8 +14,15 @@ export const fonts = {
   bold: "WorkSans-Bold",
 } as const;
 
-export function fontForWeight(weight: TextStyle["fontWeight"]) {
+// Body copy has its own face so labels, names and headings retain Work Sans.
+export const proseFonts = {
+  regular: "IACompact-Regular",
+  semibold: "IACompact-SemiBold",
+} as const;
+
+export function fontForWeight(weight: TextStyle["fontWeight"], prose = false) {
   const value = weight === "bold" ? 700 : Number(weight) || 400;
+  if (prose) return value >= 600 ? proseFonts.semibold : proseFonts.regular;
   return value >= 700 ? fonts.bold : value >= 600 ? fonts.semibold : value >= 500 ? fonts.medium : fonts.regular;
 }
 

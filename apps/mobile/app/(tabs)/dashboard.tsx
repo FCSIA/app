@@ -14,7 +14,7 @@ import { resolveHomeLayout, type HomeWidgetId } from "@/features/dashboard/home-
 import { AnnouncementsWidget, ComingUpWidget, DateMark, HomeRow, HomeSurface, SectionLink } from "@/features/dashboard/home-ui";
 import { NeedsYouWidget, useNeedsYou } from "@/features/dashboard/needs-you";
 import { mergePinnedAnnouncements } from "@/features/dashboard/schedule-day";
-import { SchoolDayCard } from "@/features/dashboard/school-day-card";
+import { HomeSchoolDayCard, SchoolDayCard } from "@/features/dashboard/school-day-card";
 import { Shortcuts } from "@/features/dashboard/shortcuts";
 import { useSchoolDays } from "@/features/dashboard/use-school-days";
 import { fridayAudience } from "@/features/flex-friday/friday-audience";
@@ -89,7 +89,13 @@ function Home({ user }: { user: AppUser }) {
 
   return (
     <Screen header={<HomeHeader user={user} now={now} />} refreshControl={refreshControl} contentContainerStyle={{ gap: spacing.xl }}>
-      <SchoolDayCard user={user} days={days} onPress={() => router.navigate("/calendar?view=schedule")} />
+      {isStudent ? (
+        <HomeSchoolDayCard user={user} days={days} now={now} onPress={() => router.navigate("/calendar?view=schedule")} />
+      ) : (
+        <PressableScale accessibilityHint="Opens the bell schedule" onPress={() => router.navigate("/calendar?view=schedule")}>
+          <SchoolDayCard user={user} days={days} />
+        </PressableScale>
+      )}
       {isStudent ? <Shortcuts /> : null}
       {loading ? (
         <SkeletonRows count={3} />

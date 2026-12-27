@@ -33,6 +33,37 @@ describe("inboxDays", () => {
     const days = inboxDays([item(23, 9, message), item(23, 8, message), item(23, 7, { ...message, href: "/c/2" }), item(22, 9, message)], now);
     expect(days.map((day) => day.entries.map((entry) => entry.count))).toEqual([[2, 1], [1]]);
   });
+
+  it("folds one person's feedback submissions for a day and opens the queue", () => {
+    const first = item(23, 8, { category: "FEEDBACK", title: "Feedback submitted", body: "Super Admin submitted feedback.", href: "/admin/feedback/old", isRead: false });
+    const latest = item(23, 9, { ...first, id: "latest", href: "/admin/feedback/new", createdAt: new Date(2026, 11, 23, 9).toISOString(), isRead: true });
+    const otherPerson = item(23, 7, { ...first, id: "other", body: "Sai submitted feedback." });
+    const yesterday = item(22, 9, { ...first, id: "yesterday", createdAt: new Date(2026, 11, 22, 9).toISOString() });
+    const days = inboxDays([first, latest, otherPerson, yesterday], now);
+
+    expect(days.map((day) => day.entries.map((entry) => entry.count))).toEqual([[2, 1], [1]]);
+    expect(days[0]!.entries[0]).toMatchObject({
+      item: { id: latest.id, createdAt: latest.createdAt, href: "/admin/feedback" },
+      ids: [latest.id, first.id],
+      isRead: false,
+    });
+    expect(latest.href).toBe("/admin/feedback/new");
+  });
+
+  it("keeps a direct feedback link if all matching deliveries point to one report", () => {
+    const feedback = { category: "FEEDBACK" as const, title: "Feedback submitted", body: "Sai submitted feedback.", href: "/admin/feedback/one" };
+    const [day] = inboxDays([item(23, 9, feedback), item(23, 8, feedback)], now);
+    expect(day!.entries[0]).toMatchObject({ item: { href: feedback.href }, count: 2 });
+  });
+
+  it("keeps separate people with the same displayed name when their ids are available", () => {
+    const friendRequest = { category: "FRIEND_REQUEST" as const, title: "New friend request", href: "/friends" };
+    const [day] = inboxDays([
+      item(23, 9, { ...friendRequest, person: { _id: "one" } }),
+      item(23, 8, { ...friendRequest, person: { _id: "two" } }),
+    ], now);
+    expect(day!.entries).toHaveLength(2);
+  });
 });
 
 describe("inboxText", () => {

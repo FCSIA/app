@@ -2,6 +2,7 @@ import { NOTIFICATION_CATEGORY_DETAILS, type NotificationCategory } from "./noti
 
 /** The parts of a notification both clients need to list it. */
 export type InboxItem = {
+  person?: { _id: string } | null;
   id: string;
   category: NotificationCategory;
   title: string;
@@ -54,12 +55,23 @@ export function inboxDays<T extends InboxItem>(items: readonly T[], now: Date = 
   for (const item of [...items].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
     const date = new Date(item.createdAt);
     const key = dayKey(date);
-    const rowKey = [item.category, item.title, item.href, item.category === "FRIEND_SCHEDULE_CHANGE" ? "" : key].join("\n");
+    const feedbackQueue = feedbackSubmissionQueue(item);
+    const rowKey = JSON.stringify([
+      item.category,
+      normalizedInboxText(item.title),
+      feedbackQueue ?? item.href,
+      item.person?._id ?? (feedbackQueue ? normalizedInboxText(item.body) : null),
+      item.category === "FRIEND_SCHEDULE_CHANGE" ? null : key,
+    ]);
     const existing = rows.get(rowKey);
     if (existing) {
       existing.count += 1;
       existing.ids.push(item.id);
       existing.isRead &&= item.isRead;
+      // When a fold spans several reports, the queue keeps every report reachable.
+      if (feedbackQueue && existing.item.href !== item.href && existing.item.href !== feedbackQueue) {
+        existing.item = { ...existing.item, href: feedbackQueue };
+      }
       continue;
     }
     const entry: InboxEntry<T> = { item, count: 1, ids: [item.id], isRead: item.isRead };
@@ -69,6 +81,27 @@ export function inboxDays<T extends InboxItem>(items: readonly T[], now: Date = 
     else days.push({ key, label: dayLabel(date, now), entries: [entry] });
   }
   return days;
+}
+
+const FEEDBACK_QUEUE = "/admin/feedback";
+
+function feedbackSubmissionQueue(item: InboxItem) {
+  if (item.category !== "FEEDBACK" || inboxFeedbackKind(item.title) !== "submitted") return null;
+  return /^\/admin\/feedback(?:\/[^/?#]+)?$/.test(item.href) ? FEEDBACK_QUEUE : null;
+}
+
+function normalizedInboxText(text: string) {
+  return notificationPreview(text).replace(/[.!?]+$/, "").trimEnd().toLowerCase();
+}
+
+export function inboxFeedbackKind(title: string) {
+  switch (normalizedInboxText(title)) {
+    case "feedback submitted": return "submitted";
+    case "your feedback is being reviewed": return "review";
+    case "school staff replied to your feedback": return "reply";
+    case "your feedback was resolved": return "resolved";
+    default: return "other";
+  }
 }
 
 const ANNOUNCEMENT_CATEGORIES: readonly NotificationCategory[] = ["SCHOOL_ANNOUNCEMENT", "CLUB_ANNOUNCEMENT"];

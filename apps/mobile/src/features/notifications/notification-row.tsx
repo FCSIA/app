@@ -3,20 +3,27 @@ import type { FunctionReturnType } from "convex/server";
 import {
   AtSign,
   Bell,
-  ClipboardList,
+  CalendarClock,
+  ClipboardCheck,
   Hash,
   KeyRound,
+  Mail,
   Megaphone,
+  MessageSquare,
+  MessageSquareCheck,
+  MessageSquareText,
   MessageSquareWarning,
   Presentation,
   Reply,
+  Search,
   Shield,
+  Tag,
   Ticket,
   UserPlus,
-  UsersRound,
+  UserRoundPlus,
   type LucideIcon,
 } from "lucide-react-native";
-import { Avatar, ClubAvatar, PressableScale, Txt } from "@/components/ui";
+import { Avatar, PressableScale, Txt } from "@/components/ui";
 import { useQuery } from "@/lib/convex-react";
 import { useClock } from "@/lib/clock";
 import { shortDate } from "@/lib/format";
@@ -24,7 +31,7 @@ import { clubsQueries } from "@/lib/tab-queries";
 import { useTheme } from "@/lib/theme";
 import { layout, radii, spacing } from "@/lib/tokens";
 import type { api } from "~/apps/convex/src/_generated/api";
-import { inboxCategoryLabel, inboxText, type InboxEntry } from "~/apps/shared/notification-inbox";
+import { inboxCategoryLabel, inboxFeedbackKind, inboxText, type InboxEntry } from "~/apps/shared/notification-inbox";
 import type { NotificationCategory } from "~/apps/shared/notifications";
 
 export type InboxNotification = FunctionReturnType<typeof api.notifications.inbox.list>[number];
@@ -33,19 +40,27 @@ const PICTURE = 40;
 
 const CATEGORY_ICONS: Record<NotificationCategory, LucideIcon> = {
   SCHOOL_ANNOUNCEMENT: Megaphone,
-  CLUB_ANNOUNCEMENT: Megaphone,
+  CLUB_ANNOUNCEMENT: Mail,
   CLUB_JOIN_REQUEST: UserPlus,
   CLUB_CHANNEL_MESSAGE: Hash,
   CLUB_CHANNEL_MENTION: AtSign,
-  CLUB_CHANNEL_TAG_MENTION: AtSign,
+  CLUB_CHANNEL_TAG_MENTION: Tag,
   CLUB_CHANNEL_THREAD: Reply,
   EVENT: Ticket,
   FLEX_FRIDAY: Presentation,
   CONTENT_MODERATED: Shield,
   FEEDBACK: MessageSquareWarning,
-  FRIEND_REQUEST: UsersRound,
-  FRIEND_SCHEDULE_CHANGE: ClipboardList,
+  FRIEND_REQUEST: UserRoundPlus,
+  FRIEND_SCHEDULE_CHANGE: CalendarClock,
   ACCOUNT_SECURITY: KeyRound,
+};
+
+const FEEDBACK_ICONS: Record<ReturnType<typeof inboxFeedbackKind>, LucideIcon> = {
+  submitted: MessageSquareText,
+  review: Search,
+  reply: MessageSquare,
+  resolved: MessageSquareCheck,
+  other: ClipboardCheck,
 };
 
 /** Where the lines between notifications start, under the text. */
@@ -71,18 +86,21 @@ export function NotificationRow({ entry, isNew, clubs, onPress, groupedByDay = f
   const date = groupedByDay ? null : shortDate(item.createdAt);
   const { title, detail } = inboxText(item);
   const club = "clubId" in item.subject && item.subject.clubId ? clubs.get(item.subject.clubId) : undefined;
-  const Icon = CATEGORY_ICONS[item.category] ?? Bell;
+  const Icon = item.category === "FEEDBACK"
+    ? FEEDBACK_ICONS[inboxFeedbackKind(item.title)]
+    : CATEGORY_ICONS[item.category] ?? Bell;
+  const context = club && ![title, detail].some((text) => text?.toLowerCase().includes(club.name.toLowerCase()))
+    ? club.name
+    : null;
 
   return (
     <PressableScale
-      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, detail, count > 1 ? `${count} times` : null, date, time].filter(Boolean).join(", ")}
+      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, detail, context, count > 1 ? `${count} times` : null, date, time].filter(Boolean).join(", ")}
       onPress={onPress}
       style={{ minHeight: 68, paddingHorizontal: layout.cardPadding, paddingVertical: layout.rowPadding, flexDirection: "row", alignItems: "center", gap: spacing.md }}
     >
-      {item.person ? (
+      {item.person?.avatarUrl ? (
         <Avatar person={item.person} size={PICTURE} />
-      ) : club ? (
-        <ClubAvatar uri={club.logoUrl} name={club.name} size={PICTURE} />
       ) : (
         <View style={{ width: PICTURE, height: PICTURE, borderRadius: radii.pill, alignItems: "center", justifyContent: "center", backgroundColor: color("secondary") }}>
           <Icon size={18} color={color("foreground")} strokeWidth={1.75} />
@@ -91,6 +109,7 @@ export function NotificationRow({ entry, isNew, clubs, onPress, groupedByDay = f
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt numberOfLines={4}>
           <Txt style={{ fontWeight: "600" }}>{title}</Txt>
+          {context ? ` · ${context}` : ""}
           {detail ? ` ${detail.length > DETAIL_LENGTH ? `${detail.slice(0, DETAIL_LENGTH).trimEnd()}…` : detail}` : ""}
         </Txt>
       </View>

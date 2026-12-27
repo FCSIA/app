@@ -44,7 +44,7 @@ export function AnnouncementCard({ announcement }: { announcement: any }) {
         style={{ flexDirection: "row", gap: spacing.md }}
       >
         {announcement.club
-          ? <ClubAvatar uri={announcement.club.logoUrl} name={announcement.club.name} size={PICTURE} />
+          ? <ClubAvatar id={announcement.club._id} uri={announcement.club.logoUrl} name={announcement.club.name} size={PICTURE} />
           : <Avatar person={announcement.author} size={PICTURE} />}
         <View style={{ flex: 1, minWidth: 0, gap: layout.textGap }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingRight: SAVE_ROOM }}>
@@ -60,7 +60,7 @@ export function AnnouncementCard({ announcement }: { announcement: any }) {
             {announcement.isRead ? null : <View style={{ width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} />}
           </View>
           <Txt variant="section" numberOfLines={2}>{announcement.title}</Txt>
-          <Txt numberOfLines={3}>{announcement.body}</Txt>
+          <Txt prose numberOfLines={3}>{announcement.body}</Txt>
           {comments ? (
             <View accessible accessibilityLabel={comments === 1 ? "1 comment" : `${comments} comments`} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingTop: spacing.xs }}>
               <MessageCircle size={16} color={color("mutedForeground")} strokeWidth={1.75} />

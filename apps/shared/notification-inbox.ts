@@ -2,6 +2,7 @@ import { NOTIFICATION_CATEGORY_DETAILS, type NotificationCategory } from "./noti
 
 /** The parts of a notification both clients need to list it. */
 export type InboxItem = {
+  person?: { _id: string } | null;
   id: string;
   category: NotificationCategory;
   title: string;
@@ -54,12 +55,25 @@ export function inboxDays<T extends InboxItem>(items: readonly T[], now: Date = 
   for (const item of [...items].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
     const date = new Date(item.createdAt);
     const key = dayKey(date);
-    const rowKey = [item.category, item.title, item.href, item.category === "FRIEND_SCHEDULE_CHANGE" ? "" : key].join("\n");
+    const feedbackQueue = feedbackSubmissionQueue(item);
+    const title = normalizedInboxText(item.title);
+    const isSubmission = feedbackQueue || (item.category === "CONTENT_MODERATED" && title === "moderation report submitted");
+    const rowKey = JSON.stringify([
+      item.category,
+      title,
+      feedbackQueue ?? item.href,
+      item.person?._id ?? (isSubmission ? normalizedInboxText(item.body) : null),
+      item.category === "FRIEND_SCHEDULE_CHANGE" ? null : key,
+    ]);
     const existing = rows.get(rowKey);
     if (existing) {
       existing.count += 1;
       existing.ids.push(item.id);
       existing.isRead &&= item.isRead;
+      // When a fold spans several reports, the queue keeps every report reachable.
+      if (feedbackQueue && existing.item.href !== item.href && existing.item.href !== feedbackQueue) {
+        existing.item = { ...existing.item, href: feedbackQueue };
+      }
       continue;
     }
     const entry: InboxEntry<T> = { item, count: 1, ids: [item.id], isRead: item.isRead };
@@ -69,6 +83,28 @@ export function inboxDays<T extends InboxItem>(items: readonly T[], now: Date = 
     else days.push({ key, label: dayLabel(date, now), entries: [entry] });
   }
   return days;
+}
+
+const FEEDBACK_QUEUE = "/admin/feedback";
+
+function feedbackSubmissionQueue(item: InboxItem) {
+  if (item.category !== "FEEDBACK" || inboxFeedbackKind(item.title) !== "submitted") return null;
+  // The list and its detail routes require the same feedback reviewer permission.
+  return /^\/admin\/feedback(?:\/[^/?#]+)?$/.test(item.href) ? FEEDBACK_QUEUE : null;
+}
+
+function normalizedInboxText(text: string) {
+  return notificationPreview(text).replace(/[.!?]+$/, "").trimEnd().toLowerCase();
+}
+
+export function inboxFeedbackKind(title: string) {
+  switch (normalizedInboxText(title)) {
+    case "feedback submitted": return "submitted";
+    case "your feedback is being reviewed": return "review";
+    case "school staff replied to your feedback": return "reply";
+    case "your feedback was resolved": return "resolved";
+    default: return "other";
+  }
 }
 
 const ANNOUNCEMENT_CATEGORIES: readonly NotificationCategory[] = ["SCHOOL_ANNOUNCEMENT", "CLUB_ANNOUNCEMENT"];
@@ -84,22 +120,29 @@ export function homeInboxEntries<T extends InboxItem>(items: readonly T[], handl
   ).flatMap((day) => day.entries);
 }
 
-const STAFF_CATEGORIES: readonly NotificationCategory[] = ["FEEDBACK", "CONTENT_MODERATED"];
-
-function hasEveryWord(sentence: string, words: string) {
-  const known = new Set(sentence.toLowerCase().match(/[a-z0-9]+/g));
-  return (words.toLowerCase().match(/[a-z0-9]+/g) ?? []).every((word) => known.has(word));
-}
-
-/** One line for the title and, only when it adds something, one for the detail. */
+/** One title and a separate detail when it adds information. */
 export function inboxText(item: Pick<InboxItem, "category" | "title" | "body">): { title: string; detail: string | null } {
   const title = item.title.trim();
   const detail = notificationPreview(item.body);
-  // Titles like "Friend request accepted" or "Feedback submitted" repeat a body that also names the person.
-  const repeats = item.category === "FRIEND_REQUEST" || (STAFF_CATEGORIES.includes(item.category) && hasEveryWord(detail, title));
-  if (repeats && detail) return { title: detail.replace(/\.$/, ""), detail: null };
-  if (item.category === "FRIEND_SCHEDULE_CHANGE") return { title, detail: null };
-  return { title, detail: detail && detail.toLowerCase() !== title.toLowerCase() ? detail : null };
+  const normalizedTitle = normalizedInboxText(title);
+  const normalizedDetail = normalizedInboxText(detail);
+
+  // Submission titles are generic; the body names the person who submitted.
+  const namesSubmitter =
+    (item.category === "FEEDBACK" && normalizedTitle === "feedback submitted" && /^.+ submitted feedback$/.test(normalizedDetail)) ||
+    (item.category === "CONTENT_MODERATED" && normalizedTitle === "moderation report submitted" && /^.+ submitted a moderation report$/.test(normalizedDetail));
+  if (detail && (namesSubmitter || item.category === "FRIEND_REQUEST")) {
+    return { title: detail.replace(/\.$/, ""), detail: null };
+  }
+
+  const feedbackKind = item.category === "FEEDBACK" ? inboxFeedbackKind(title) : null;
+  const repeatsFeedbackStatus =
+    (feedbackKind === "review" && normalizedDetail === "school staff started reviewing your feedback") ||
+    (feedbackKind === "resolved" && ["reviewed", "resolved", "school staff reviewed your feedback"].includes(normalizedDetail));
+  if (item.category === "FRIEND_SCHEDULE_CHANGE" || repeatsFeedbackStatus || normalizedDetail === normalizedTitle) {
+    return { title, detail: null };
+  }
+  return { title, detail: detail || null };
 }
 
 /** A message on one line. Older ones lost the line break after a mention, as in "@allWe have a meeting". */

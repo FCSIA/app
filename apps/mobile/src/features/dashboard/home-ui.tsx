@@ -49,6 +49,7 @@ export function HomeRow({
   dimmed = false,
   titleLines = 1,
   lines = 1,
+  unread = false,
   trailing,
   onPress,
   accessibilityLabel,
@@ -68,6 +69,8 @@ export function HomeRow({
   titleLines?: number;
   /** How many lines the text under the title may use. */
   lines?: number;
+  /** Puts a dot beside the title. */
+  unread?: boolean;
   /** Replaces the arrow. `null` leaves it out. */
   trailing?: ReactNode;
   onPress?: () => void;
@@ -87,15 +90,18 @@ export function HomeRow({
       }}
     >
       {divider ? (
-        <View style={{ position: "absolute", top: 0, right: -layout.cardPadding, left: leading ? leadingWidth + spacing.md : 0, height: StyleSheet.hairlineWidth, backgroundColor: color("border") }} />
+        <View style={{ position: "absolute", top: 0, right: 0, left: leading ? leadingWidth + spacing.md : 0, height: StyleSheet.hairlineWidth, backgroundColor: color("border") }} />
       ) : null}
       {leading ? <View style={{ opacity }}>{leading}</View> : null}
       <View style={{ flex: 1, gap: layout.textGap, opacity }}>
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing.sm }}>
-          <Txt numberOfLines={titleLines} style={{ flex: 1, fontWeight: subtitle ? "600" : "500" }}>{title}</Txt>
+          <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+            <Txt numberOfLines={titleLines} style={{ flexShrink: 1, fontWeight: subtitle || unread ? "600" : "500" }}>{title}</Txt>
+            {unread ? <View style={{ width: 6, height: 6, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : null}
+          </View>
           {ago ? <Txt variant="caption" tone="muted">{ago}</Txt> : null}
         </View>
-        {subtitle ? <Txt variant="label" numberOfLines={lines} style={{ fontWeight: "400" }}>{subtitle}</Txt> : null}
+        {subtitle ? <Txt prose variant="label" numberOfLines={lines} style={{ fontWeight: "400" }}>{subtitle}</Txt> : null}
       </View>
       {value ? <Txt variant="label" style={{ opacity, fontWeight: "400", fontVariant: ["tabular-nums"] }}>{value}</Txt> : null}
       {trailing !== undefined ? trailing : (onPress ? <ChevronRight size={16} color={color("mutedForeground")} strokeWidth={1.75} /> : null)}
@@ -162,7 +168,7 @@ export function AnnouncementsWidget({ cards }: { cards: AnnouncementCards | unde
           <HomeRow
             key={item._id}
             divider={index > 0}
-            leading={item.club ? <ClubAvatar name={item.club.name} size={PICTURE} /> : <Avatar person={item.author} size={PICTURE} />}
+            leading={item.club ? <ClubAvatar id={item.club._id} name={item.club.name} size={PICTURE} /> : <Avatar person={item.author} size={PICTURE} />}
             title={item.title}
             titleLines={3}
             ago={timeAgo(item.createdAt)}

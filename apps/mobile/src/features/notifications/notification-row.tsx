@@ -2,96 +2,116 @@ import { View } from "react-native";
 import type { FunctionReturnType } from "convex/server";
 import {
   AtSign,
-  Bell,
-  ClipboardList,
+  CalendarClock,
+  CircleCheck,
+  ClipboardCheck,
   Hash,
   KeyRound,
+  Mail,
   Megaphone,
-  MessageSquareWarning,
+  MessageSquare,
+  MessageSquareText,
   Presentation,
   Reply,
+  Search,
   Shield,
+  Tag,
   Ticket,
   UserPlus,
-  UsersRound,
+  UserRoundPlus,
   type LucideIcon,
 } from "lucide-react-native";
-import { Avatar, ClubAvatar, PressableScale, Txt } from "@/components/ui";
+import { Avatar, CompactListItem, Txt } from "@/components/ui";
 import { useQuery } from "@/lib/convex-react";
-import { relativeTime, timeAgo } from "@/lib/format";
+import { useClock } from "@/lib/clock";
+import { timeAgo } from "@/lib/format";
 import { clubsQueries } from "@/lib/tab-queries";
 import { useTheme } from "@/lib/theme";
-import { layout, radii, spacing } from "@/lib/tokens";
+import { radii } from "@/lib/tokens";
 import type { api } from "~/apps/convex/src/_generated/api";
-import { inboxCategoryLabel, inboxText, type InboxEntry } from "~/apps/shared/notification-inbox";
+import { inboxCategoryLabel, inboxFeedbackKind, inboxText, type InboxEntry } from "~/apps/shared/notification-inbox";
 import type { NotificationCategory } from "~/apps/shared/notifications";
 
 export type InboxNotification = FunctionReturnType<typeof api.notifications.inbox.list>[number];
 
-const PICTURE = 40;
+const PICTURE = 34;
 
-const CATEGORY_ICONS: Record<NotificationCategory, LucideIcon> = {
+const CATEGORY_ICONS: Record<Exclude<NotificationCategory, "FEEDBACK">, LucideIcon> = {
   SCHOOL_ANNOUNCEMENT: Megaphone,
-  CLUB_ANNOUNCEMENT: Megaphone,
+  CLUB_ANNOUNCEMENT: Mail,
   CLUB_JOIN_REQUEST: UserPlus,
   CLUB_CHANNEL_MESSAGE: Hash,
   CLUB_CHANNEL_MENTION: AtSign,
-  CLUB_CHANNEL_TAG_MENTION: AtSign,
+  CLUB_CHANNEL_TAG_MENTION: Tag,
   CLUB_CHANNEL_THREAD: Reply,
   EVENT: Ticket,
   FLEX_FRIDAY: Presentation,
   CONTENT_MODERATED: Shield,
-  FEEDBACK: MessageSquareWarning,
-  FRIEND_REQUEST: UsersRound,
-  FRIEND_SCHEDULE_CHANGE: ClipboardList,
+  FRIEND_REQUEST: UserRoundPlus,
+  FRIEND_SCHEDULE_CHANGE: CalendarClock,
   ACCOUNT_SECURITY: KeyRound,
+};
+
+const FEEDBACK_ICONS: Record<ReturnType<typeof inboxFeedbackKind>, LucideIcon> = {
+  submitted: MessageSquareText,
+  review: Search,
+  reply: MessageSquare,
+  resolved: CircleCheck,
+  other: ClipboardCheck,
 };
 
 /** Where the lines between notifications start, under the text. */
 export const NOTIFICATION_INSET = PICTURE;
 
-export type NotificationClubs = ReadonlyMap<string, { name: string; logoUrl?: string | null }>;
+export type NotificationClubs = ReadonlyMap<string, { name: string }>;
 
-/** This person's clubs by id, so a notification can wear its club's logo. */
+/** This person's clubs by id, for notification context. */
 export function useNotificationClubs(): NotificationClubs {
   const mine = clubsQueries.mine();
   const clubs = useQuery(mine.query, mine.args);
   return new Map((clubs?.clubs ?? []).map((club) => [club._id as string, club]));
 }
 
-const DETAIL_LENGTH = 90;
-
-/** One notification, read as a sentence: who or what, what happened, and how long ago. */
-export function NotificationRow({ entry, isNew, clubs, onPress }: { entry: InboxEntry<InboxNotification>; isNew: boolean; clubs: NotificationClubs; onPress: () => void }) {
+/** The inbox day heading supplies the date. Elsewhere a row says how long ago it came in. */
+export function NotificationRow({ entry, isNew = false, clubs, onPress, groupedByDay = false }: { entry: InboxEntry<InboxNotification>; isNew?: boolean; clubs: NotificationClubs; onPress: () => void; groupedByDay?: boolean }) {
   const { color } = useTheme();
   const { item, count } = entry;
+  const clock = useClock();
+  const time = groupedByDay ? clock.time(item.createdAt) : timeAgo(item.createdAt);
   const { title, detail } = inboxText(item);
   const club = "clubId" in item.subject && item.subject.clubId ? clubs.get(item.subject.clubId) : undefined;
-  const Icon = CATEGORY_ICONS[item.category] ?? Bell;
+  const Icon = item.category === "FEEDBACK"
+    ? FEEDBACK_ICONS[inboxFeedbackKind(item.title)]
+    : CATEGORY_ICONS[item.category];
+  const context = club && ![title, detail].some((text) => text?.toLowerCase().includes(club.name.toLowerCase()))
+    ? club.name
+    : null;
+
+  const description = [count > 1 ? `${count}×` : null, context, detail].filter(Boolean).join(" · ");
+  const leading = item.person?.avatarUrl ? (
+    <Avatar person={item.person} size={PICTURE} />
+  ) : (
+    <View style={{ width: PICTURE, height: PICTURE, borderRadius: radii.pill, alignItems: "center", justifyContent: "center", backgroundColor: color("secondary") }}>
+      <Icon size={18} color={color("foreground")} strokeWidth={1.75} />
+    </View>
+  );
 
   return (
-    <PressableScale
-      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, detail, count > 1 ? `${count} times` : null, relativeTime(Date.parse(item.createdAt))].filter(Boolean).join(", ")}
+    <CompactListItem
+      density="default"
+      title={title}
+      titleNumberOfLines={2}
+      detail={description}
+      detailNumberOfLines={2}
+      leading={leading}
+      state={isNew ? "unread" : "default"}
+      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, context, detail, count > 1 ? `${count} times` : null, time].filter(Boolean).join(", ")}
       onPress={onPress}
-      style={{ minHeight: 68, paddingHorizontal: layout.cardPadding, paddingVertical: layout.rowPadding, flexDirection: "row", alignItems: "center", gap: spacing.md }}
-    >
-      {item.person ? (
-        <Avatar person={item.person} size={PICTURE} />
-      ) : club ? (
-        <ClubAvatar uri={club.logoUrl} name={club.name} size={PICTURE} />
-      ) : (
-        <View style={{ width: PICTURE, height: PICTURE, borderRadius: radii.pill, alignItems: "center", justifyContent: "center", backgroundColor: color("secondary") }}>
-          <Icon size={18} color={color("foreground")} strokeWidth={1.75} />
-        </View>
-      )}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt numberOfLines={4}>
-          <Txt style={{ fontWeight: "600" }}>{title}</Txt>
-          {detail ? ` ${detail.length > DETAIL_LENGTH ? `${detail.slice(0, DETAIL_LENGTH).trimEnd()}…` : detail}` : ""}
-          <Txt tone="muted">{`  ${count > 1 ? `${count}× · ` : ""}${timeAgo(Date.parse(item.createdAt))}`}</Txt>
+      titleMeta={
+        <Txt variant="overline" tone="muted" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
+          {time.replace(" ", "\u00a0")}
         </Txt>
-      </View>
-      {isNew ? <View style={{ width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : null}
-    </PressableScale>
+      }
+    />
   );
 }

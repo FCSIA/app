@@ -110,7 +110,7 @@ export default function ClubDetailScreen() {
           }
           leading={
             club ? (
-              <ClubAvatar uri={club.logoUrl} name={club.name} size={40} />
+              <ClubAvatar id={club._id} uri={club.logoUrl} name={club.name} size={40} />
             ) : undefined
           }
           action={
@@ -195,7 +195,7 @@ export default function ClubDetailScreen() {
               {!canAccessWorkspace ? (
                 <View style={{ gap: spacing.lg }}>
                   {(data.overview ?? data.description) ? (
-                    <Txt>{data.overview ?? data.description}</Txt>
+                    <Txt prose>{data.overview ?? data.description}</Txt>
                   ) : null}
                   {data.joinPolicy === "OPEN" || data.joinPolicy === "REQUEST" ? (
                     <Button

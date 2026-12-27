@@ -18,7 +18,7 @@ export function SchoolPhotoCard({ children, style }: { children: ReactNode; styl
   return (
     <DarkSurface>
       <View style={[{ borderRadius: radii.lg, borderCurve: "continuous", overflow: "hidden", justifyContent: "flex-end", padding: layout.cardPadding, backgroundColor: "#0d1015", boxShadow: cardShadow }, style]}>
-        <Image source={SCHOOL} contentFit="cover" contentPosition="top" accessible={false} style={StyleSheet.absoluteFill} />
+        <Image source={SCHOOL} contentFit="cover" contentPosition="top" accessible={false} style={[StyleSheet.absoluteFill, { opacity: 0.48 }]} />
         {children}
       </View>
     </DarkSurface>

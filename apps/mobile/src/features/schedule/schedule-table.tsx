@@ -111,7 +111,7 @@ export function ScheduleTable({
               backgroundColor: selected ? color("accent") : "transparent",
             }}
           >
-            {index ? <View style={{ position: "absolute", top: 0, right: 0, left: rowInset(28), height: StyleSheet.hairlineWidth, backgroundColor: color("border") }} /> : null}
+            {index ? <View style={{ position: "absolute", top: 0, right: layout.cardPadding, left: rowInset(28), height: StyleSheet.hairlineWidth, backgroundColor: color("border") }} /> : null}
             <BlockMark periodNumber={row.periodNumber} isLunch={isLunch} emphasized={selected} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Txt

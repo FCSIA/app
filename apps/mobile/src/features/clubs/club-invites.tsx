@@ -55,7 +55,7 @@ export function ClubInvites() {
             padding: spacing.lg,
           }}
         >
-          <ClubAvatar uri={invite.club.logoUrl} name={invite.club.name} size={40} />
+          <ClubAvatar id={invite.club._id} uri={invite.club.logoUrl} name={invite.club.name} size={40} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Txt variant="label" numberOfLines={1}>{invite.club.name}</Txt>
             <Txt variant="label" numberOfLines={1} style={{ fontWeight: "400" }}>From {displayName(invite.sender)}</Txt>

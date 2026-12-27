@@ -1,20 +1,18 @@
 import { useMemo, useState } from "react";
-import { View } from "react-native";
 import { router } from "expo-router";
-import { Bell, RefreshCw, Search } from "lucide-react-native";
-import { format, startOfDay } from "date-fns";
+import { RefreshCw, Search } from "lucide-react-native";
+import { startOfDay } from "date-fns";
 import type { FunctionReturnType } from "convex/server";
 import { pickNavigationLoadingFact } from "@ia/fun-facts";
-import { AppHeader } from "@/components/app-header";
 import { Screen } from "@/components/screen";
-import { Avatar, ClubAvatar, Empty, IconButton, LoadingFact, PressableScale, RowGroup, ScreenLoader, Section, SkeletonRows } from "@/components/ui";
+import { Button, ClubAvatar, Empty, IconButton, LoadingFact, RowGroup, ScreenLoader, Section, SkeletonRows } from "@/components/ui";
 import { useAnnouncementFeedClock } from "@/features/announcements/use-announcement-feed-clock";
 import { flexSummary, nextFriday } from "@/features/dashboard/flex-summary";
 import { resolveHomeLayout, type HomeWidgetId } from "@/features/dashboard/home-layout";
 import { AnnouncementsWidget, ComingUpWidget, DateMark, HomeRow, HomeSurface, SectionLink } from "@/features/dashboard/home-ui";
 import { NeedsYouWidget, useNeedsYou } from "@/features/dashboard/needs-you";
 import { mergePinnedAnnouncements } from "@/features/dashboard/schedule-day";
-import { SchoolDayCard } from "@/features/dashboard/school-day-card";
+import { HomeSchoolDayCard } from "@/features/dashboard/school-day-card";
 import { Shortcuts } from "@/features/dashboard/shortcuts";
 import { useSchoolDays } from "@/features/dashboard/use-school-days";
 import { fridayAudience } from "@/features/flex-friday/friday-audience";
@@ -25,8 +23,7 @@ import { useMutation, useQuery } from "@/lib/convex-react";
 import { openAppHref } from "@/lib/deep-links";
 import { getAppPersona } from "@/lib/persona";
 import { currentDashboardInputs, homeQueries, studentFlexQueries } from "@/lib/tab-queries";
-import { useTheme } from "@/lib/theme";
-import { radii, rowInset, spacing } from "@/lib/tokens";
+import { rowInset, spacing } from "@/lib/tokens";
 import { useMinute } from "@/lib/use-minute";
 import { usePullToRefresh } from "@/lib/use-pull-to-refresh";
 import { api } from "~/apps/convex/src/_generated/api";
@@ -68,7 +65,9 @@ function Home({ user }: { user: AppUser }) {
 
   const loading = [needsYou, inbox, unread, myClubs].some((data) => data === undefined);
   const newEntries = homeInboxEntries(inbox ?? [], needsYou?.items.map((item) => item.href));
-  const announcements = unread ? mergePinnedAnnouncements(unread, pinned ?? []) : undefined;
+  // A post waiting under Needs you is not listed a second time as news.
+  const waiting = new Set((needsYou?.items ?? []).map((item) => item.id.slice(item.id.indexOf(":") + 1)));
+  const announcements = mergePinnedAnnouncements(unread, pinned ?? [])?.filter((post) => !waiting.has(post._id));
   const friday = nextFriday(flexFridays ?? []);
   const layout = resolveHomeLayout(user.dashboardLayout);
   const showsFlex = !!friday && layout.includes("flex-friday");
@@ -88,46 +87,21 @@ function Home({ user }: { user: AppUser }) {
   const caughtUp = !needsYou?.items.length && !newEntries.length && !announcements?.length && !entries?.length && !friday && !myClubs?.clubs.some((club) => club.unreadChannels);
 
   return (
-    <Screen header={<HomeHeader user={user} now={now} />} refreshControl={refreshControl} contentContainerStyle={{ gap: spacing.xl }}>
-      <SchoolDayCard user={user} days={days} onPress={() => router.navigate("/calendar?view=schedule")} />
-      {isStudent ? <Shortcuts /> : null}
+    <Screen header={<Button title="Search" icon={Search} variant="secondary" onPress={() => router.push("/search")} />} refreshControl={refreshControl} contentContainerStyle={{ gap: spacing.xl }}>
+      <HomeSchoolDayCard user={user} days={days} now={now} onPress={() => router.navigate("/calendar?view=schedule")} />
+      <Shortcuts user={user} isStudent={isStudent} />
       {loading ? (
         <SkeletonRows count={3} />
       ) : (
         <>
           <OnboardingCard />
-          <NeedsYouWidget />
+          <NeedsYouWidget data={needsYou} now={now} />
           <NewWidget entries={newEntries} />
           {caughtUp ? <Empty phoenix title="You’re all caught up" /> : null}
           {layout.map((id) => widgets[id])}
         </>
       )}
     </Screen>
-  );
-}
-
-/** Your photo as the way to your profile, today's date, search and the inbox. */
-function HomeHeader({ user, now }: { user: AppUser; now: Date }) {
-  const { color } = useTheme();
-  const unread = useQuery(api.notifications.inbox.unreadCount, {})?.count ?? 0;
-  return (
-    <AppHeader
-      leading={
-        <PressableScale accessibilityLabel="Open your profile" hitSlop={6} onPress={() => router.navigate("/profile")}>
-          <Avatar person={user} size={40} />
-        </PressableScale>
-      }
-      title={format(now, "EEEE, MMM d")}
-      action={
-        <>
-          <IconButton icon={Search} label="Search the app" variant="ghost" onPress={() => router.push("/search")} />
-          <View>
-            <IconButton icon={Bell} label={unread ? `Notifications, ${unread} unread` : "Notifications"} variant="ghost" onPress={() => router.navigate("/notifications")} />
-            {unread ? <View pointerEvents="none" style={{ position: "absolute", top: 8, right: 9, width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : null}
-          </View>
-        </>
-      }
-    />
   );
 }
 
@@ -146,7 +120,6 @@ function NewWidget({ entries }: { entries: ReturnType<typeof homeInboxEntries<Fu
           <NotificationRow
             key={entry.item.id}
             entry={entry}
-            isNew
             clubs={clubs}
             onPress={() => {
               void markRead({ ids: entry.ids });
@@ -163,7 +136,6 @@ type MyClubs = FunctionReturnType<typeof api.clubs.management.getMyClubs>["clubs
 
 /** This person's clubs, the ones with new messages first. */
 function ClubsWidget({ clubs, isStudent }: { clubs: MyClubs | undefined; isStudent: boolean }) {
-  const { color } = useTheme();
   if (!clubs || (!clubs.length && !isStudent)) return null;
   const shown = [...clubs].sort((left, right) => (right.unreadChannels ?? 0) - (left.unreadChannels ?? 0)).slice(0, 3);
   return (
@@ -175,10 +147,10 @@ function ClubsWidget({ clubs, isStudent }: { clubs: MyClubs | undefined; isStude
             <HomeRow
               key={club._id}
               divider={index > 0}
-              leading={<ClubAvatar uri={club.logoUrl} name={club.name} size={40} />}
+              leading={<ClubAvatar id={club._id} uri={club.logoUrl} name={club.name} size={40} />}
               title={club.name}
               accessibilityLabel={unread ? `${club.name}, new messages in ${unread} ${unread === 1 ? "channel" : "channels"}` : club.name}
-              trailing={unread ? <View style={{ width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : undefined}
+              unread={unread > 0}
               onPress={() => router.push(`/clubs/${club._id}`)}
             />
           );

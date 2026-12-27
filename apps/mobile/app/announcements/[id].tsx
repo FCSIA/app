@@ -289,7 +289,7 @@ function Comments({ announcementId, comments }: { announcementId: Id<"announceme
                   <DeveloperBadge user={row.author} size={12} />
                   <Txt variant="caption" tone="muted">{timeAgo(row.createdAt)}</Txt>
                 </View>
-                <Txt>{row.body}</Txt>
+                <Txt prose>{row.body}</Txt>
               </View>
               {row.authorId === user?._id || isAdmin(user) ? (
                 <IconButton icon={Trash2} label={`Delete comment by ${author}`} size="xs" variant="ghost" onPress={() => confirmDelete(row._id)} />

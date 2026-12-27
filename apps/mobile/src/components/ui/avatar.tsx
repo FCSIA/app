@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Image, View } from "react-native";
 import { Txt } from "@/components/ui/typography";
 import { avatarGradient } from "@/lib/avatar-gradient";
+import { clubInitials } from "@/lib/club-initials";
 import { useTheme } from "@/lib/theme";
 import { radii } from "@/lib/tokens";
 import { avatarSeed } from "~/apps/shared/avatar-gradient";
@@ -50,18 +51,8 @@ export function Avatar({ person, name, seed, size = 40 }: AvatarProps & { person
   );
 }
 
-/** A club, looking the same as on the website: its logo, or its first letter (or number, as in "10th Grade") on a soft accent circle. */
-export function ClubAvatar({ uri, name, size = 40 }: { uri?: string | null; name: string; size?: number }) {
-  const { color } = useTheme();
-  const shape = { width: size, height: size, borderRadius: radii.pill };
-  const logo = useLoadablePicture(uri);
-  if (logo.uri) return <Image source={{ uri: logo.uri }} onError={logo.onError} style={shape} />;
-  return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ ...shape, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
-      <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: color("primary"), opacity: 0.12 }} />
-      <Txt maxFontSizeMultiplier={1} style={{ color: color("primary"), fontWeight: "600", fontSize: Math.round(size * 0.4), lineHeight: Math.round(size * 0.5) }}>
-        {name.trim().match(/^\d{1,2}|^./)?.[0].toUpperCase() ?? "C"}
-      </Txt>
-    </View>
-  );
+/** A club: its logo, or its grade number or initials on its own two colors, so clubs in a list tell apart. */
+export function ClubAvatar({ id, uri, name, size }: { id: string; uri?: string | null; name: string; size?: number }) {
+  // Avatar takes first and last initials from a name. Each club glyph supplies one.
+  return <Avatar person={{ avatarUrl: uri }} name={Array.from(clubInitials(name)).join(" ")} seed={id} size={size} />;
 }

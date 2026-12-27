@@ -1,18 +1,19 @@
 import { Children, Fragment, createContext, use, useState, type ReactNode } from "react";
 import {
   Pressable,
+  useWindowDimensions,
   View,
   type PressableProps,
   type StyleProp,
   type ViewProps,
   type ViewStyle,
 } from "react-native";
-import type { LucideIcon } from "lucide-react-native";
+import { ChevronRight, type LucideIcon } from "lucide-react-native";
 import { Divider } from "@/components/ui/layout";
 import { Txt } from "@/components/ui/typography";
 import { joinClassNames } from "@/lib/class-names";
 import { useTheme } from "@/lib/theme";
-import { densityMetrics, type Density } from "@/lib/tokens";
+import { densityMetrics, MAX_FONT_SCALE, type Density } from "@/lib/tokens";
 
 export type CompactListItemState =
   | "default"
@@ -24,6 +25,8 @@ export type CompactListItemState =
 type CompactListProps = ViewProps & {
   density?: Density;
   separation?: "none" | "full" | "leading";
+  /** Width of the leading media when separators align with the text. */
+  leadingWidth?: number;
 };
 
 type CompactListSectionHeaderProps = ViewProps & {
@@ -40,6 +43,10 @@ type CompactListItemBaseProps = Omit<
   title: string;
   detail?: string;
   trailing?: ReactNode;
+  /** Metadata beside the title leaves the full width below for the preview. */
+  titleMeta?: ReactNode;
+  /** A press opens another screen or a detail view. */
+  navigation?: boolean;
   state?: CompactListItemState;
   density?: Density;
   style?: StyleProp<ViewStyle>;
@@ -59,6 +66,7 @@ const CompactListDensityContext = createContext<Density>("compact");
 export function CompactList({
   density = "compact",
   separation = "none",
+  leadingWidth,
   children,
   className,
   ...props
@@ -66,7 +74,7 @@ export function CompactList({
   const items = Children.toArray(children);
   const metrics = densityMetrics[density];
   const leadingInset =
-    metrics.horizontalInset + metrics.iconSize + metrics.contentGap;
+    metrics.horizontalInset + (leadingWidth ?? metrics.iconSize) + metrics.contentGap;
 
   return (
     <CompactListDensityContext value={density}>
@@ -79,11 +87,10 @@ export function CompactList({
           <Fragment key={getChildKey(child, index)}>
             {index > 0 && separation !== "none" ? (
               <Divider
-                style={
-                  separation === "leading"
-                    ? { marginLeft: leadingInset }
-                    : undefined
-                }
+                style={{
+                  marginStart: separation === "leading" ? leadingInset : metrics.horizontalInset,
+                  marginEnd: metrics.horizontalInset,
+                }}
               />
             ) : null}
             {child}
@@ -144,6 +151,8 @@ export function CompactListItem({
   title,
   detail,
   trailing,
+  titleMeta,
+  navigation = false,
   state = "default",
   density,
   style,
@@ -154,17 +163,22 @@ export function CompactListItem({
   onPressIn,
   onPressOut,
   accessibilityRole,
+  accessibilityLabel,
   accessibilityState,
   hitSlop,
   className,
   ...props
 }: CompactListItemProps) {
   const { color, name } = useTheme();
+  const { fontScale } = useWindowDimensions();
   // NativeWind drops function styles, so the pressed look is tracked here.
   const [pressed, setPressed] = useState(false);
   const inheritedDensity = use(CompactListDensityContext);
   const resolvedDensity = density ?? inheritedDensity;
   const metrics = densityMetrics[resolvedDensity];
+  // Keep multi-line previews aligned even when only some titles have metadata.
+  const multilinePreview = detailNumberOfLines > 1;
+  const titleLineHeight = multilinePreview ? 18 : resolvedDensity === "comfortable" ? 22 : 20;
   const isDisabled = state === "disabled";
   const isSelected = state === "selected";
   const isUnread = state === "unread";
@@ -178,10 +192,9 @@ export function CompactListItem({
     ? color("destructive")
     : isDisabled
       ? color("mutedForeground")
-      : isSelected || isUnread
-        ? color("foreground")
-        : color("foreground");
+      : color("foreground");
   const selectedBackground = isSelected ? color("accent") : "transparent";
+  const resolvedAccessibilityLabel = accessibilityLabel ?? (isUnread ? [title, detail, "Unread"].filter(Boolean).join(", ") : undefined);
   const resolvedAccessibilityState = {
     ...accessibilityState,
     ...(isDisabled ? { disabled: true } : {}),
@@ -189,7 +202,7 @@ export function CompactListItem({
   };
   const content = (
     <>
-      {isSelected || isUnread ? (
+      {isSelected ? (
         <View
           accessibilityElementsHidden
           className="absolute bottom-2 left-0 top-2 w-0.5 rounded-full"
@@ -206,20 +219,37 @@ export function CompactListItem({
         leading
       )}
       <View className="min-w-0 flex-1">
-        <Txt
-          variant="body"
-          numberOfLines={titleNumberOfLines}
-          style={{
-            color: foregroundColor,
-            fontWeight: isSelected || isUnread ? "600" : "500",
-            lineHeight: resolvedDensity === "comfortable" ? 22 : 20,
-          }}
-        >
-          {title}
-        </Txt>
+        <View className="min-w-0 flex-row items-start gap-2">
+          <Txt
+            variant="body"
+            numberOfLines={titleNumberOfLines}
+            style={{
+              flexShrink: 1,
+              color: foregroundColor,
+              fontWeight: isSelected || isUnread ? "600" : "500",
+              lineHeight: titleLineHeight,
+            }}
+          >
+            {title}
+          </Txt>
+          {isUnread ? (
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              className="shrink-0 justify-center"
+              // As tall as one line, so the dot stays on the first line of a title that wraps.
+              style={{ height: titleLineHeight * Math.min(fontScale, MAX_FONT_SCALE) }}
+            >
+              <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color("primary") }} />
+            </View>
+          ) : null}
+          {titleMeta ? <View style={{ marginStart: "auto" }}>{titleMeta}</View> : null}
+        </View>
         {detail ? (
           <Txt
-            variant="label"
+            prose
+            variant={multilinePreview ? "caption" : "label"}
+            tone="muted"
             numberOfLines={detailNumberOfLines}
             style={{ fontWeight: "400" }}
           >
@@ -227,14 +257,16 @@ export function CompactListItem({
           </Txt>
         ) : null}
       </View>
-      {isUnread ? (
+      {trailing}
+      {navigation && onPress && !isDisabled ? (
         <View
           accessibilityElementsHidden
-          className="h-1.5 w-1.5 shrink-0 rounded-full"
-          style={{ backgroundColor: color("primary") }}
-        />
+          importantForAccessibility="no-hide-descendants"
+          className="shrink-0"
+        >
+          <ChevronRight size={16} color={color("mutedForeground")} strokeWidth={1.75} />
+        </View>
       ) : null}
-      {trailing}
     </>
   );
   const baseStyle: StyleProp<ViewStyle> = [
@@ -249,6 +281,7 @@ export function CompactListItem({
       backgroundColor: selectedBackground,
       opacity: isDisabled ? 0.5 : 1,
     },
+    multilinePreview && detail ? { alignItems: "flex-start" } : undefined,
     style,
   ];
 
@@ -256,6 +289,7 @@ export function CompactListItem({
     return (
       <View
         accessibilityRole={accessibilityRole}
+        accessibilityLabel={resolvedAccessibilityLabel}
         accessibilityState={resolvedAccessibilityState}
         className={joinClassNames("relative flex-row items-center", className)}
         style={baseStyle}
@@ -269,6 +303,7 @@ export function CompactListItem({
   return (
     <Pressable
       accessibilityRole={accessibilityRole ?? "button"}
+      accessibilityLabel={resolvedAccessibilityLabel}
       accessibilityState={resolvedAccessibilityState}
       disabled={isDisabled}
       hitSlop={hitSlop ?? interactionInset}

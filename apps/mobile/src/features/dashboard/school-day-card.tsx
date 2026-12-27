@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { router } from "expo-router";
 import { Badge, Button, Card, PressableScale, Progress, SchoolPhotoCard, Txt } from "@/components/ui";
 import { BlockMark } from "@/features/schedule/period-badge";
+import { staffHomeDay, studentHomeDay, type HomeDaySummary } from "@/features/dashboard/home-day";
 import { HomeEmpty, HomeRow, HomeSkeleton, HomeSurface } from "@/features/dashboard/home-ui";
 import {
   compactClockRange,
@@ -26,24 +27,42 @@ import { clockMinutes, formatClockTime, schoolDateKey } from "~/apps/shared/scho
 /** Longer waits read better as a clock time than as a countdown. */
 const COUNTDOWN_SECONDS = 120 * 60;
 
-/** The class happening now and how long is left, how long to reach the next one, or when school starts next. */
-export function SchoolDayCard({ onPress, ...props }: { user: AppUser; days: SchoolDays; /** Opens the full schedule, where the card is not already on it. */ onPress?: () => void }) {
-  if (!onPress) return <DayCard {...props} />;
+/** The overview on Home updates by the minute and links to the full schedule. */
+export function HomeSchoolDayCard({ user, days, now, onPress }: {
+  user: AppUser;
+  days: SchoolDays;
+  now: Date;
+  onPress: () => void;
+}) {
+  const student = getAppPersona(user) === "student";
+  const summarize = student ? studentHomeDay : staffHomeDay;
+  const summary = days.today && summarize(days.today, days.upcoming, now, user.use24HourTime);
   return (
-    <PressableScale accessibilityHint="Opens your schedule" onPress={onPress}>
-      <DayCard {...props} isLink />
+    <PressableScale accessibilityHint={student ? "Opens your schedule" : "Opens the bell schedule"} onPress={onPress}>
+      <SchoolPhotoCard style={{ minHeight: 124, gap: spacing.xs }}>
+        {summary ? <HomeDayHeadline summary={summary} /> : days.isOffline ? <HomeEmpty text="Reconnect to load the school day." /> : <HomeSkeleton />}
+      </SchoolPhotoCard>
     </PressableScale>
   );
 }
 
-function DayCard({ user, days, isLink = false }: { user: AppUser; days: SchoolDays; isLink?: boolean }) {
+function HomeDayHeadline({ summary: { label, title, detail, countdown } }: { summary: HomeDaySummary }) {
+  return (
+    <>
+      {label ? <Txt variant="label" style={{ fontWeight: "400" }}>{label}</Txt> : null}
+      <Txt variant="title">{keepLastWord(title)}</Txt>
+      {detail ? <Txt prose>{detail}</Txt> : null}
+      {countdown ? <Txt variant="caption">{countdown}</Txt> : null}
+    </>
+  );
+}
+
+/** The class happening now and how long is left, how long to reach the next one, or when school starts next. */
+export function SchoolDayCard({ user, days }: { user: AppUser; days: SchoolDays }) {
   const now = useSecond();
   const { today, upcoming } = days;
   const clock = (time: string) => formatClockTime(time, user.use24HourTime);
 
-  // Home waits with the school alone, at the size the card will be, so nothing flashes or moves.
-  const stillLoading = !today || (upcoming === undefined && !schoolDayProgress(today, now).current && !schoolDayProgress(today, now).next);
-  if (isLink && stillLoading && !days.isOffline) return <Surface isLink>{null}</Surface>;
   if (!today) {
     return (
       <Card>
@@ -59,9 +78,8 @@ function DayCard({ user, days, isLink = false }: { user: AppUser; days: SchoolDa
     const left = secondsUntil(current.endTime, now);
     const length = Math.max(1, clockMinutes(current.endTime) - clockMinutes(current.startTime)) * 60;
     return (
-      <Surface isLink={isLink}>
+      <Surface>
         <Headline
-          large={isLink}
           live
           label={withPeriod("Now", current)}
           title={resolvedBlockTitle(current)}
@@ -81,9 +99,8 @@ function DayCard({ user, days, isLink = false }: { user: AppUser; days: SchoolDa
     const wait = secondsUntil(next.startTime, now);
     const soon = wait <= COUNTDOWN_SECONDS;
     return (
-      <Surface isLink={isLink}>
+      <Surface>
         <Headline
-          large={isLink}
           live={!!passing}
           label={withPeriod(passing ? "Get to class" : "First class", next)}
           title={resolvedBlockTitle(next)}
@@ -94,7 +111,7 @@ function DayCard({ user, days, isLink = false }: { user: AppUser; days: SchoolDa
           left={soon ? `Starts ${clock(next.startTime)}` : ""}
           right={passing ? undefined : `School ends ${clock(blocks[blocks.length - 1]!.endTime)}`}
         />
-        {passing && !isLink ? (
+        {passing ? (
           <Button title="Find the way" size="sm" variant="secondary" onPress={() => router.push("/route-finder")} />
         ) : null}
       </Surface>
@@ -106,9 +123,8 @@ function DayCard({ user, days, isLink = false }: { user: AppUser; days: SchoolDa
   const daysAway = upcoming ? daysUntil(upcoming.dateKey, now) : 0;
   const farAway = daysAway > 1;
   return (
-    <Surface isLink={isLink}>
+    <Surface>
       <Headline
-        large={isLink}
         label={upcoming && first ? "Next school day" : undefined}
         title={upcoming && first
           ? schoolDayLabel(upcoming.dateKey, now)
@@ -125,11 +141,8 @@ function DayCard({ user, days, isLink = false }: { user: AppUser; days: SchoolDa
   );
 }
 
-/** On Home the day leads the page, over the school itself. On the schedule it stays small, above the classes. */
-function Surface({ isLink, children }: { isLink: boolean; children: ReactNode }) {
-  return isLink
-    ? <SchoolPhotoCard style={{ minHeight: 208, gap: spacing.md }}>{children}</SchoolPhotoCard>
-    : <Card style={{ gap: spacing.md, padding: spacing.lg }}>{children}</Card>;
+function Surface({ children }: { children: ReactNode }) {
+  return <Card style={{ gap: spacing.md, padding: spacing.lg }}>{children}</Card>;
 }
 
 /** "Now · Period 3", without repeating a class that is only known by its period. */
@@ -145,16 +158,16 @@ function keepLastWord(text: string) {
 }
 
 /** `live` is for what is happening this minute; only that gets the accent color. */
-function Headline({ label, title, value, unit, live = false, large = false }: { label?: string; title: string; value?: string; unit?: string; live?: boolean; large?: boolean }) {
+function Headline({ label, title, value, unit, live = false }: { label?: string; title: string; value?: string; unit?: string; live?: boolean }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: large ? "flex-end" : "center", gap: spacing.md }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
       <View style={{ flex: 1, minWidth: 0, gap: layout.textGap }}>
         {label ? <Txt variant="label" tone={live ? "primary" : "default"} style={live ? undefined : { fontWeight: "400" }}>{label}</Txt> : null}
         <Txt variant="title" numberOfLines={2}>{keepLastWord(title)}</Txt>
       </View>
       {value ? (
         <View style={{ alignItems: "flex-end" }}>
-          <Txt variant={large ? "figure" : "display"} style={{ fontVariant: ["tabular-nums"] }}>{value}</Txt>
+          <Txt variant="display" style={{ fontVariant: ["tabular-nums"] }}>{value}</Txt>
           {unit ? <Txt variant="label" style={{ fontWeight: "400" }}>{unit}</Txt> : null}
         </View>
       ) : null}

@@ -6,7 +6,7 @@ import {
 } from "react-native-enriched-markdown";
 import { Txt, useToast } from "@/components/ui";
 import { useTheme } from "@/lib/theme";
-import { fonts } from "@/lib/tokens";
+import { proseFonts } from "@/lib/tokens";
 import { classifyChatLink, sanitizeChatMarkdown } from "./chat-markdown";
 import { hideChatGifLinks } from "~/apps/shared/chat/gifs";
 
@@ -29,13 +29,13 @@ export function RichMessageBody({ body, bodyMarkdown }: RichMessageBodyProps) {
     () => ({
       paragraph: {
         color: color("foreground"),
-        fontFamily: fonts.regular,
+        fontFamily: proseFonts.regular,
         fontSize: 15,
         lineHeight: 22,
         marginTop: 0,
         marginBottom: 0,
       },
-      strong: { color: color("foreground"), fontFamily: fonts.semibold, fontWeight: "normal" },
+      strong: { color: color("foreground"), fontFamily: proseFonts.semibold, fontWeight: "normal" },
       em: { color: color("foreground") },
       underline: { color: color("foreground") },
       link: { color: color("primary"), underline: true },
@@ -71,6 +71,7 @@ export function RichMessageBody({ body, bodyMarkdown }: RichMessageBodyProps) {
         marginBottom: 4,
       },
       list: {
+        fontFamily: proseFonts.regular,
         color: color("foreground"),
         fontSize: 15,
         lineHeight: 21,
@@ -86,7 +87,7 @@ export function RichMessageBody({ body, bodyMarkdown }: RichMessageBodyProps) {
 
   if (canRenderAsPlainText) {
     return body ? (
-      <Txt style={{ fontSize: 15, lineHeight: 21 }}>
+      <Txt prose style={{ fontSize: 15, lineHeight: 21 }}>
         {body}
       </Txt>
     ) : null;

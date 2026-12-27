@@ -67,7 +67,7 @@ export default function WorkshopScreen() {
                   {viewer.teaching ? <Badge label="You’re teaching" /> : null}
                 </View>
               </View>
-              {workshop.description ? <Txt>{workshop.description}</Txt> : null}
+              {workshop.description ? <Txt prose>{workshop.description}</Txt> : null}
               <RowGroup>
                 {sessions.map((session) => (
                   <ListRow

@@ -8,11 +8,11 @@ import { useMutation, useQuery } from "@/lib/convex-react";
 import { AppHeader } from "@/components/app-header";
 import { DataBoundary } from "@/components/data-boundary";
 import { Screen } from "@/components/screen";
-import { Empty, RowGroup } from "@/components/ui";
+import { CompactList, Empty, RowGroup } from "@/components/ui";
 import { NOTIFICATION_INSET, NotificationRow, useNotificationClubs, type InboxNotification } from "@/features/notifications/notification-row";
 import { openAppHref } from "@/lib/deep-links";
 import { dismissPresentedNotificationsThrough } from "@/lib/push";
-import { rowInset, spacing } from "@/lib/tokens";
+import { spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 import {
   INBOX_FILTER_LABELS,
@@ -118,17 +118,19 @@ export default function NotificationsScreen() {
       <DataBoundary data={notifications} emptyTitle="No notifications yet">
         {() =>
           days.length ? days.map((day) => (
-            <RowGroup key={day.key} title={day.label} inset={rowInset(NOTIFICATION_INSET)}>
-              {day.entries.map((entry) => (
-                <NotificationRow
-                  key={entry.item.id}
-                  entry={entry}
-                  groupedByDay
-                  isNew={entry.ids.some((id) => newIds.has(id))}
-                  clubs={clubs}
-                  onPress={() => openEntry(entry)}
-                />
-              ))}
+            <RowGroup key={day.key} title={day.label}>
+              <CompactList density="default" separation="leading" leadingWidth={NOTIFICATION_INSET}>
+                {day.entries.map((entry) => (
+                  <NotificationRow
+                    key={entry.item.id}
+                    entry={entry}
+                    groupedByDay
+                    isNew={entry.ids.some((id) => newIds.has(id))}
+                    clubs={clubs}
+                    onPress={() => openEntry(entry)}
+                  />
+                ))}
+              </CompactList>
             </RowGroup>
           )) : <Empty title={`Nothing in ${INBOX_FILTER_LABELS[filter]}`} icon={Inbox} />
         }

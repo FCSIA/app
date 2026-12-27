@@ -23,13 +23,13 @@ import {
   UserRoundPlus,
   type LucideIcon,
 } from "lucide-react-native";
-import { Avatar, PressableScale, Txt } from "@/components/ui";
+import { Avatar, CompactListItem, Txt } from "@/components/ui";
 import { useQuery } from "@/lib/convex-react";
 import { useClock } from "@/lib/clock";
 import { shortDate } from "@/lib/format";
 import { clubsQueries } from "@/lib/tab-queries";
 import { useTheme } from "@/lib/theme";
-import { layout, radii, spacing } from "@/lib/tokens";
+import { radii } from "@/lib/tokens";
 import type { api } from "~/apps/convex/src/_generated/api";
 import { inboxCategoryLabel, inboxFeedbackKind, inboxText, type InboxEntry } from "~/apps/shared/notification-inbox";
 import type { NotificationCategory } from "~/apps/shared/notifications";
@@ -66,9 +66,9 @@ const FEEDBACK_ICONS: Record<ReturnType<typeof inboxFeedbackKind>, LucideIcon> =
 /** Where the lines between notifications start, under the text. */
 export const NOTIFICATION_INSET = PICTURE;
 
-export type NotificationClubs = ReadonlyMap<string, { name: string; logoUrl?: string | null }>;
+export type NotificationClubs = ReadonlyMap<string, { name: string }>;
 
-/** This person's clubs by id, so a notification can wear its club's logo. */
+/** This person's clubs by id, for notification context. */
 export function useNotificationClubs(): NotificationClubs {
   const mine = clubsQueries.mine();
   const clubs = useQuery(mine.query, mine.args);
@@ -91,35 +91,36 @@ export function NotificationRow({ entry, isNew, clubs, onPress, groupedByDay = f
     ? club.name
     : null;
 
+  const description = [context, detail].filter(Boolean).join(" · ");
+  const leading = item.person?.avatarUrl ? (
+    <Avatar person={item.person} size={PICTURE} />
+  ) : (
+    <View style={{ width: PICTURE, height: PICTURE, borderRadius: radii.pill, alignItems: "center", justifyContent: "center", backgroundColor: color("secondary") }}>
+      <Icon size={18} color={color("foreground")} strokeWidth={1.75} />
+    </View>
+  );
+
   return (
-    <PressableScale
-      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, detail, context, count > 1 ? `${count} times` : null, date, time].filter(Boolean).join(", ")}
+    <CompactListItem
+      density="default"
+      title={title}
+      titleNumberOfLines={2}
+      detail={description}
+      detailNumberOfLines={2}
+      leading={leading}
+      state={isNew ? "unread" : "default"}
+      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, description, count > 1 ? `${count} times` : null, date, time].filter(Boolean).join(", ")}
+      navigation
       onPress={onPress}
-      style={{ minHeight: 68, paddingHorizontal: layout.cardPadding, paddingVertical: layout.rowPadding, flexDirection: "row", alignItems: "center", gap: spacing.md }}
-    >
-      {item.person?.avatarUrl ? (
-        <Avatar person={item.person} size={PICTURE} />
-      ) : (
-        <View style={{ width: PICTURE, height: PICTURE, borderRadius: radii.pill, alignItems: "center", justifyContent: "center", backgroundColor: color("secondary") }}>
-          <Icon size={18} color={color("foreground")} strokeWidth={1.75} />
-        </View>
-      )}
-      <View style={{ flex: 1, minWidth: 0, gap: layout.textGap }}>
-        <Txt numberOfLines={2} style={{ fontWeight: "600" }}>{title}</Txt>
-        {context || detail ? (
-          <Txt variant="label" tone="muted" numberOfLines={2} style={{ fontWeight: "400" }}>
-            {[context, detail].filter(Boolean).join(" · ")}
+      trailing={
+        <View style={{ alignSelf: "flex-start", alignItems: "flex-end", flexShrink: 0 }}>
+          <Txt variant="caption" tone="muted" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
+            {time.replace(" ", "\u00a0")}
           </Txt>
-        ) : null}
-      </View>
-      <View style={{ alignSelf: "flex-start", alignItems: "flex-end", flexShrink: 0 }}>
-        <Txt variant="caption" tone="muted" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
-          {time.replace(" ", "\u00a0")}
-        </Txt>
-        {date ? <Txt variant="caption" tone="muted" numberOfLines={1}>{date}</Txt> : null}
-        {count > 1 ? <Txt variant="caption" tone="muted">{count}×</Txt> : null}
-      </View>
-      {isNew ? <View style={{ width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : null}
-    </PressableScale>
+          {date ? <Txt variant="caption" tone="muted" numberOfLines={1}>{date}</Txt> : null}
+          {count > 1 ? <Txt variant="caption" tone="muted">{count}×</Txt> : null}
+        </View>
+      }
+    />
   );
 }

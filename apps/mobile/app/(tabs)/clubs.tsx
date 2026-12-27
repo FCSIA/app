@@ -9,7 +9,7 @@ import { Plus } from "lucide-react-native";
 import { AppHeader } from "@/components/app-header";
 import { DataBoundary } from "@/components/data-boundary";
 import { Screen } from "@/components/screen";
-import { Button, CompactSearchField, Empty, IconButton, PressableScale, RowGroup, Section, Txt } from "@/components/ui";
+import { Button, CompactList, CompactListItem, CompactSearchField, Empty, IconButton, RowGroup, Section, Txt } from "@/components/ui";
 import { ClubListAvatar } from "@/features/clubs/club-list-avatar";
 import { clubCapacityLabel, clubMemberLabel, compareClubNames } from "@/features/clubs/club-list-display";
 import { ClubInvites } from "@/features/clubs/club-invites";
@@ -17,8 +17,9 @@ import { SectionLink } from "@/features/dashboard/home-ui";
 import { CreateClubSheet } from "@/features/clubs/club-management-create-sheet";
 import { useLiveCurrentUser } from "@/lib/auth";
 import { clubsQueries } from "@/lib/tab-queries";
-import { useTheme } from "@/lib/theme";
-import { layout, radii, rowInset, spacing } from "@/lib/tokens";
+import { spacing } from "@/lib/tokens";
+
+const CLUB_PICTURE_SIZE = 40;
 
 type Club = FunctionReturnType<typeof api.clubs.management.getMyClubs>["clubs"][number];
 
@@ -138,16 +139,17 @@ function ClubGroup({ clubs, mine }: { clubs: Club[]; mine?: boolean }) {
   const { fontScale } = useWindowDimensions();
   if (!clubs.length) return <Txt>No clubs match that search.</Txt>;
   return (
-    <RowGroup inset={rowInset(40)}>
-      {clubs.map((club) => (
-        <ClubRow key={club._id} club={club} joined={!!mine || club.role !== null} titleLines={fontScale > 1 ? 2 : 1} />
-      ))}
+    <RowGroup>
+      <CompactList density="default" separation="leading" leadingWidth={CLUB_PICTURE_SIZE}>
+        {clubs.map((club) => (
+          <ClubRow key={club._id} club={club} joined={!!mine || club.role !== null} titleLines={fontScale > 1 ? 2 : 1} />
+        ))}
+      </CompactList>
     </RowGroup>
   );
 }
 
 function ClubRow({ club, joined, titleLines }: { club: Club; joined: boolean; titleLines: number }) {
-  const { color } = useTheme();
   const unread = joined && !!club.unreadChannels;
   const description = joined ? null : club.description || club.overview;
   const membership = club.role === "SPONSOR" ? "Sponsor" : club.role === "LEADER" ? "Club leader" : "Joined";
@@ -156,20 +158,16 @@ function ClubRow({ club, joined, titleLines }: { club: Club; joined: boolean; ti
   const detail = joined ? membership : [members, description].filter(Boolean).join(" · ");
 
   return (
-    <PressableScale
+    <CompactListItem
+      title={club.name}
+      titleNumberOfLines={titleLines}
+      detail={detail}
+      state={unread ? "unread" : "default"}
+      leading={<ClubListAvatar id={club._id} logoUrl={club.logoUrl} name={club.name} size={CLUB_PICTURE_SIZE} />}
+      trailing={capacity ? <Txt variant="caption" tone="primary" numberOfLines={1}>{capacity}</Txt> : undefined}
       accessibilityLabel={[club.name, detail, capacity, unread ? "New messages" : null].filter(Boolean).join(", ")}
+      navigation
       onPress={() => router.push(`/clubs/${club._id}`)}
-      style={{ minHeight: layout.rowMinHeight, paddingHorizontal: layout.cardPadding, paddingVertical: spacing.sm, flexDirection: "row", alignItems: "center", gap: spacing.md }}
-    >
-      <ClubListAvatar id={club._id} logoUrl={club.logoUrl} name={club.name} size={40} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-          <Txt style={{ flexShrink: 1, fontWeight: "600" }} numberOfLines={titleLines}>{club.name}</Txt>
-          {unread ? <View style={{ width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : null}
-        </View>
-        <Txt variant="label" tone="muted" numberOfLines={1}>{detail}</Txt>
-      </View>
-      {capacity ? <Txt variant="caption" tone="primary">{capacity}</Txt> : null}
-    </PressableScale>
+    />
   );
 }

@@ -18,7 +18,8 @@ import {
 } from "lucide-react-native";
 import { Avatar, ClubAvatar, PressableScale, Txt } from "@/components/ui";
 import { useQuery } from "@/lib/convex-react";
-import { relativeTime, timeAgo } from "@/lib/format";
+import { useClock } from "@/lib/clock";
+import { shortDate } from "@/lib/format";
 import { clubsQueries } from "@/lib/tab-queries";
 import { useTheme } from "@/lib/theme";
 import { layout, radii, spacing } from "@/lib/tokens";
@@ -61,17 +62,20 @@ export function useNotificationClubs(): NotificationClubs {
 
 const DETAIL_LENGTH = 90;
 
-/** One notification, read as a sentence: who or what, what happened, and how long ago. */
-export function NotificationRow({ entry, isNew, clubs, onPress }: { entry: InboxEntry<InboxNotification>; isNew: boolean; clubs: NotificationClubs; onPress: () => void }) {
+/** The inbox day heading supplies the date. Standalone rows also show it. */
+export function NotificationRow({ entry, isNew, clubs, onPress, groupedByDay = false }: { entry: InboxEntry<InboxNotification>; isNew: boolean; clubs: NotificationClubs; onPress: () => void; groupedByDay?: boolean }) {
   const { color } = useTheme();
   const { item, count } = entry;
+  const clock = useClock();
+  const time = clock.time(item.createdAt);
+  const date = groupedByDay ? null : shortDate(item.createdAt);
   const { title, detail } = inboxText(item);
   const club = "clubId" in item.subject && item.subject.clubId ? clubs.get(item.subject.clubId) : undefined;
   const Icon = CATEGORY_ICONS[item.category] ?? Bell;
 
   return (
     <PressableScale
-      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, detail, count > 1 ? `${count} times` : null, relativeTime(Date.parse(item.createdAt))].filter(Boolean).join(", ")}
+      accessibilityLabel={[isNew ? "New" : null, inboxCategoryLabel(item.category), title, detail, count > 1 ? `${count} times` : null, date, time].filter(Boolean).join(", ")}
       onPress={onPress}
       style={{ minHeight: 68, paddingHorizontal: layout.cardPadding, paddingVertical: layout.rowPadding, flexDirection: "row", alignItems: "center", gap: spacing.md }}
     >
@@ -88,8 +92,14 @@ export function NotificationRow({ entry, isNew, clubs, onPress }: { entry: Inbox
         <Txt numberOfLines={4}>
           <Txt style={{ fontWeight: "600" }}>{title}</Txt>
           {detail ? ` ${detail.length > DETAIL_LENGTH ? `${detail.slice(0, DETAIL_LENGTH).trimEnd()}…` : detail}` : ""}
-          <Txt tone="muted">{`  ${count > 1 ? `${count}× · ` : ""}${timeAgo(Date.parse(item.createdAt))}`}</Txt>
         </Txt>
+      </View>
+      <View style={{ alignSelf: "flex-start", alignItems: "flex-end", flexShrink: 0 }}>
+        <Txt variant="caption" tone="muted" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
+          {time.replace(" ", "\u00a0")}
+        </Txt>
+        {date ? <Txt variant="caption" tone="muted" numberOfLines={1}>{date}</Txt> : null}
+        {count > 1 ? <Txt variant="caption" tone="muted">{count}×</Txt> : null}
       </View>
       {isNew ? <View style={{ width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : null}
     </PressableScale>

@@ -123,6 +123,7 @@ export default function NotificationsScreen() {
                 <NotificationRow
                   key={entry.item.id}
                   entry={entry}
+                  groupedByDay
                   isNew={entry.ids.some((id) => newIds.has(id))}
                   clubs={clubs}
                   onPress={() => openEntry(entry)}

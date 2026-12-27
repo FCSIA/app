@@ -23,6 +23,5 @@ the procedure, the principle cards and the tools that work on any project.
 | `node probe.cjs out/<name>` | Audit page: icon reuse, menu scroll, popover overflow, filter seam, nested surfaces |
 | `node probe2.cjs out/<name>` | Audit page: column density, pointer on triggers, sticky header and toolbar, pagination gap, joined radius, narrow detail, hover leaks |
 
-`taste.md` is IA's taste file. It is a draft for the design owner to review. Each
-rule says how it is checked: a script here, a question for a reviewing model, or
-the owner's eye.
+`taste.md` lists the design rules for reviewing IA screenshots. Cite the rule
+ID in each finding. Check interactions separately in the running app.

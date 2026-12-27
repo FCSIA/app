@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
-import { Bell, RefreshCw, Search } from "lucide-react-native";
+import { RefreshCw, Search } from "lucide-react-native";
 import { format, startOfDay } from "date-fns";
 import type { FunctionReturnType } from "convex/server";
 import { pickNavigationLoadingFact } from "@ia/fun-facts";
 import { AppHeader } from "@/components/app-header";
 import { Screen } from "@/components/screen";
-import { Avatar, ClubAvatar, Empty, IconButton, LoadingFact, PressableScale, RowGroup, ScreenLoader, Section, SkeletonRows } from "@/components/ui";
+import { ClubAvatar, Empty, IconButton, LoadingFact, PressableScale, RowGroup, ScreenLoader, Section, SkeletonRows } from "@/components/ui";
 import { useAnnouncementFeedClock } from "@/features/announcements/use-announcement-feed-clock";
 import { flexSummary, nextFriday } from "@/features/dashboard/flex-summary";
 import { resolveHomeLayout, type HomeWidgetId } from "@/features/dashboard/home-layout";
@@ -88,7 +88,7 @@ function Home({ user }: { user: AppUser }) {
   const caughtUp = !needsYou?.items.length && !newEntries.length && !announcements?.length && !entries?.length && !friday && !myClubs?.clubs.some((club) => club.unreadChannels);
 
   return (
-    <Screen header={<HomeHeader user={user} now={now} />} refreshControl={refreshControl} contentContainerStyle={{ gap: spacing.xl }}>
+    <Screen header={<HomeHeader now={now} />} refreshControl={refreshControl} contentContainerStyle={{ gap: spacing.xl }}>
       {isStudent ? (
         <HomeSchoolDayCard user={user} days={days} now={now} onPress={() => router.navigate("/calendar?view=schedule")} />
       ) : (
@@ -112,27 +112,11 @@ function Home({ user }: { user: AppUser }) {
   );
 }
 
-/** Your photo as the way to your profile, today's date, search and the inbox. */
-function HomeHeader({ user, now }: { user: AppUser; now: Date }) {
-  const { color } = useTheme();
-  const unread = useQuery(api.notifications.inbox.unreadCount, {})?.count ?? 0;
+function HomeHeader({ now }: { now: Date }) {
   return (
     <AppHeader
-      leading={
-        <PressableScale accessibilityLabel="Open your profile" hitSlop={6} onPress={() => router.navigate("/profile")}>
-          <Avatar person={user} size={40} />
-        </PressableScale>
-      }
       title={format(now, "EEEE, MMM d")}
-      action={
-        <>
-          <IconButton icon={Search} label="Search the app" variant="ghost" onPress={() => router.push("/search")} />
-          <View>
-            <IconButton icon={Bell} label={unread ? `Notifications, ${unread} unread` : "Notifications"} variant="ghost" onPress={() => router.navigate("/notifications")} />
-            {unread ? <View pointerEvents="none" style={{ position: "absolute", top: 8, right: 9, width: 8, height: 8, borderRadius: radii.pill, backgroundColor: color("primary") }} /> : null}
-          </View>
-        </>
-      }
+      action={<IconButton icon={Search} label="Search the app" variant="ghost" onPress={() => router.push("/search")} />}
     />
   );
 }

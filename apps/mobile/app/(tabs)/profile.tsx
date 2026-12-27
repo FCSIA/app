@@ -5,7 +5,7 @@ import type { Href } from "expo-router";
 import { Camera } from "lucide-react-native";
 import { appMenuSections, isTabItem } from "@/components/app-menu-items";
 import { Screen } from "@/components/screen";
-import { Avatar, Button, Card, IconButton, PressableScale, Txt, useToast } from "@/components/ui";
+import { Avatar, Button, Card, ListRow, PressableScale, RowGroup, Txt, useToast } from "@/components/ui";
 import { DeveloperBadge } from "@/components/ui/developer-badge";
 import { SettingsSections } from "@/features/profile/settings-sections";
 import { canAccessAdminWorkspace, canReviewFeedback, useLiveCurrentUser } from "@/lib/auth";
@@ -37,9 +37,6 @@ export default function ProfileScreen() {
     canAdmin: canAccessAdminWorkspace(user),
     canReviewFeedback: canReviewFeedback(user),
   });
-  const pages = groups.flatMap((group) => group.items.filter((item) => !isTabItem(item)));
-  // One row for students. Staff have more pages, so theirs split into two even rows.
-  const pagesPerRow = pages.length > 7 ? Math.ceil(pages.length / 2) : pages.length;
 
   async function pickAvatar() {
     let prepared: PreparedAvatarImage | undefined;
@@ -112,13 +109,23 @@ export default function ProfileScreen() {
 
       {hasStudentRole(user) ? <StudentStats /> : null}
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: spacing.md }}>
-        {pages.map((item) => (
-          <View key={item.label} style={{ width: `${100 / pagesPerRow}%`, alignItems: "center" }}>
-            <IconButton icon={item.icon} label={item.label} size="lg" onPress={() => openPage(item.href)} />
-          </View>
-        ))}
-      </View>
+      {groups.map(({ title, items }) => {
+        const pages = items.filter((item) => !isTabItem(item));
+        if (!pages.length) return null;
+        return (
+          <RowGroup key={title} title={title}>
+            {pages.map((item) => (
+              <ListRow
+                key={item.path}
+                icon={item.icon}
+                title={item.label}
+                titleLines={0}
+                onPress={() => openPage(item.href)}
+              />
+            ))}
+          </RowGroup>
+        );
+      })}
 
       <SettingsSections />
     </Screen>

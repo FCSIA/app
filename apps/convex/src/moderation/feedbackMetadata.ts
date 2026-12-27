@@ -1,5 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { FEEDBACK_DISPLAY_MODES, type FeedbackMetadata } from "../../../shared/feedback-metadata";
+import {
+  FEEDBACK_COLOR_SCHEMES,
+  FEEDBACK_DISPLAY_MODES,
+  isSafeFeedbackRoutePattern,
+  type FeedbackMetadata,
+} from "../../../shared/feedback-metadata";
 
 export const feedbackMetadataValidator = v.object({
   userAgent: v.string(),
@@ -13,6 +18,11 @@ export const feedbackMetadataValidator = v.object({
   pixelRatio: v.number(),
   touchPoints: v.number(),
   displayMode: v.union(...FEEDBACK_DISPLAY_MODES.map((mode) => v.literal(mode))),
+  previousRoute: v.optional(v.string()),
+  theme: v.optional(v.string()),
+  colorScheme: v.optional(v.union(...FEEDBACK_COLOR_SCHEMES.map((scheme) => v.literal(scheme)))),
+  reducedMotion: v.optional(v.boolean()),
+  online: v.optional(v.boolean()),
 });
 
 
@@ -29,6 +39,12 @@ export function validateFeedbackMetadata(metadata: FeedbackMetadata) {
     }
   }
   if (!Number.isFinite(metadata.pixelRatio) || metadata.pixelRatio <= 0 || metadata.pixelRatio > 100) {
+    throw new ConvexError("Invalid feedback diagnostics");
+  }
+  if (metadata.previousRoute !== undefined && !isSafeFeedbackRoutePattern(metadata.previousRoute)) {
+    throw new ConvexError("Invalid feedback diagnostics");
+  }
+  if (metadata.theme !== undefined && (metadata.theme.length > 64 || !/^[a-z0-9-]+$/.test(metadata.theme))) {
     throw new ConvexError("Invalid feedback diagnostics");
   }
   return metadata;

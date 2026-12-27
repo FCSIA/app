@@ -18,6 +18,7 @@ import { NavigationLoadingProvider } from '@/components/layout/navigation-loadin
 import { AppFrame } from '@/components/layout/app-frame';
 import { PushSubscriptionSync } from '@/components/notifications/push-subscription-sync';
 import { PresenceHeartbeat } from '@/components/presence/presence-heartbeat';
+import { FeedbackRouteTracker } from '@/components/moderation/feedback-route-tracker';
 import { IaLoadingMark } from '@/components/ui/ia-loading-mark';
 import { ThemeFavicon } from '@/components/ui/ia-orbit-mark';
 import { Button } from '@/components/ui/button';
@@ -153,6 +154,7 @@ export function Providers({ children, defaultSidebarOpen = true }: { children: R
           <PushSubscriptionSync />
           <PresenceHeartbeat />
           <Suspense fallback={null}>
+            <FeedbackRouteTracker />
             <AuthenticatedRouteBoundary>
               <NavigationLoadingProvider>
                 <AppFrame defaultSidebarOpen={defaultSidebarOpen}>{children}</AppFrame>

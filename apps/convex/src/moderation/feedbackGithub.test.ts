@@ -54,7 +54,7 @@ async function signature(body: string) {
   return `sha256=${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function issueEvent(repository = "FCSIA/ia-app") {
+function issueEvent(repository = "FCSIA/app") {
   return JSON.stringify({
     action: "closed",
     repository: { full_name: repository },
@@ -192,29 +192,54 @@ describe("GitHub feedback issue creation", () => {
     vi.stubEnv("GITHUB_FEEDBACK_TOKEN", "synthetic-feedback-token");
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
       number: 456,
-      html_url: "https://github.com/FCSIA/ia-app/issues/456",
+      html_url: "https://github.com/FCSIA/app/issues/456",
     }, { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);
     const { t, reportId } = await fixture();
     await t.run((ctx) => ctx.db.patch(reportId, {
-      githubIssueNumber: undefined, githubIssueSyncState: "PENDING",
+      githubIssueNumber: undefined,
+      githubIssueSyncState: "PENDING",
+      clientMetadata: {
+        userAgent: "Synthetic Browser",
+        platform: "Synthetic OS",
+        language: "en-US",
+        timezone: "America/New_York",
+        viewportWidth: 390,
+        viewportHeight: 844,
+        screenWidth: 390,
+        screenHeight: 844,
+        pixelRatio: 3,
+        touchPoints: 5,
+        displayMode: "standalone",
+        previousRoute: "/clubs/[clubId]/settings",
+        theme: "dark",
+        colorScheme: "dark",
+        reducedMotion: true,
+        online: false,
+      },
     }));
 
     await t.action(internal.moderation.feedbackGithub.syncFeedbackIssue, { reportId });
     await t.action(internal.moderation.feedbackGithub.syncFeedbackIssue, { reportId });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, request] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://api.github.com/repos/FCSIA/ia-app/issues");
+    expect(url).toBe("https://api.github.com/repos/FCSIA/app/issues");
     expect(request?.method).toBe("POST");
     expect(request?.headers).toMatchObject({ Authorization: "Bearer synthetic-feedback-token" });
     const payload = JSON.parse(String(request?.body));
-    expect(Object.keys(payload).sort()).toEqual(["body", "title"]);
+    expect(Object.keys(payload).sort()).toEqual(["body", "labels", "title"]);
+    expect(payload.labels).toEqual(["feedback"]);
     expect(payload.body).toContain("Synthetic feedback for webhook verification.");
+    expect(payload.body).toContain("Route: /clubs/[clubId]/settings");
+    expect(payload.body).toContain("Theme: dark");
+    expect(payload.body).toContain("Color scheme: dark");
+    expect(payload.body).toContain("Reduced motion: yes");
+    expect(payload.body).toContain("Online: no");
     expect(payload.body).not.toContain("FEEDBACK-STUDENT");
     expect(payload.body).not.toContain("Test Student");
     expect(await t.run((ctx) => ctx.db.get(reportId))).toMatchObject({
       githubIssueNumber: 456,
-      githubIssueUrl: "https://github.com/FCSIA/ia-app/issues/456",
+      githubIssueUrl: "https://github.com/FCSIA/app/issues/456",
       githubIssueSyncState: "SYNCED",
       githubIssueSyncError: null,
     });
@@ -674,7 +699,7 @@ describe("feedback report links and screenshot publishing", () => {
     expect(await t.run((ctx) => ctx.db.get(imageId))).toMatchObject({ githubAssetUrl: assetUrl });
     expect(await t.run((ctx) => ctx.db.get(reportId))).toMatchObject({ githubIssueSyncState: "FAILED" });
     fetchMock.mockResolvedValueOnce(Response.json({ id: 1234 }))
-      .mockResolvedValueOnce(Response.json({ number: 456, html_url: "https://github.com/FCSIA/ia-app/issues/456" }));
+      .mockResolvedValueOnce(Response.json({ number: 456, html_url: "https://github.com/FCSIA/app/issues/456" }));
     await t.action(internal.moderation.feedbackGithub.syncFeedbackIssue, { reportId });
     expect(fetchMock).toHaveBeenCalledTimes(5);
     const issue = JSON.parse(String(fetchMock.mock.calls[4]![1]?.body));

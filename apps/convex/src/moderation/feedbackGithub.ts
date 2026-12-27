@@ -10,7 +10,8 @@ import { logAuditEvent } from "../audit/_lib";
 import { FEEDBACK_STATUSES, isOpenFeedbackStatus, type FeedbackStatus } from "../../../shared/feedback-status";
 import { feedbackStatusValidator } from "../validators";
 
-const GITHUB_REPOSITORY = "FCSIA/ia-app";
+const GITHUB_REPOSITORY = "FCSIA/app";
+const GITHUB_FEEDBACK_LABELS = ["feedback"] as const;
 const GITHUB_API_VERSION = "2022-11-28";
 
 /** Statuses a GitHub issue event can express; IN_REVIEW is app-only. */
@@ -120,6 +121,7 @@ export function issueBody(report: Pick<Doc<"moderationReports">, "_id" | "reason
   if (report.appVersion) details.push(`App: ${report.appVersion}`);
   const metadata = report.clientMetadata;
   if (metadata) {
+    if (metadata.previousRoute) details.push(`Route: ${metadata.previousRoute}`);
     details.push(
       `Browser / device: ${metadata.userAgent}`,
       `Platform: ${metadata.platform}`,
@@ -130,6 +132,10 @@ export function issueBody(report: Pick<Doc<"moderationReports">, "_id" | "reason
       `Timezone: ${metadata.timezone}`,
       `Display mode: ${metadata.displayMode}`,
     );
+    if (metadata.theme) details.push(`Theme: ${metadata.theme}`);
+    if (metadata.colorScheme) details.push(`Color scheme: ${metadata.colorScheme}`);
+    if (metadata.reducedMotion !== undefined) details.push(`Reduced motion: ${metadata.reducedMotion ? "yes" : "no"}`);
+    if (metadata.online !== undefined) details.push(`Online: ${metadata.online ? "yes" : "no"}`);
   }
   // Escape metadata as literal text, independently of the user's Markdown.
   const literal = (value: string) => value.replace(/[&<>]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character]!);
@@ -556,7 +562,11 @@ export const syncFeedbackIssue = internalAction({
       const response = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/issues`, {
         method: "POST",
         headers: { ...githubHeaders(token), "Content-Type": "application/json" },
-        body: JSON.stringify({ title: issueTitle(report.reason), body: issueBody(report, images) }),
+        body: JSON.stringify({
+          title: issueTitle(report.reason),
+          body: issueBody(report, images),
+          labels: [...GITHUB_FEEDBACK_LABELS],
+        }),
         signal: AbortSignal.timeout(PUSH_REQUEST_TIMEOUT_MS),
       });
       if (!response.ok) throw new Error(`GitHub issue creation failed (${response.status})`);

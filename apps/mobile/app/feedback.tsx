@@ -13,6 +13,7 @@ import { timeAgo } from "@/lib/format";
 import { usePhotoUpload } from "@/lib/use-photo-upload";
 import { pickImages, type SelectedImage } from "@/lib/staged-image";
 import { useTheme } from "@/lib/theme";
+import { getLastMobileFeedbackRoute } from "@/lib/feedback-route";
 import { layout, radii, spacing } from "@/lib/tokens";
 import { api } from "~/apps/convex/src/_generated/api";
 import type { FeedbackMetadata } from "~/apps/shared/feedback-metadata";
@@ -25,6 +26,7 @@ function feedbackMetadata(): FeedbackMetadata {
   const window = Dimensions.get("window");
   const screen = Dimensions.get("screen");
   const { locale, timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  const previousRoute = getLastMobileFeedbackRoute();
   return {
     userAgent: `IA App ${Constants.expoConfig?.version ?? ""} (${Device.modelName ?? Platform.OS}; ${Device.osName ?? Platform.OS} ${Device.osVersion ?? ""})`.slice(0, 512),
     platform: Platform.OS,
@@ -37,6 +39,7 @@ function feedbackMetadata(): FeedbackMetadata {
     pixelRatio: PixelRatio.get(),
     touchPoints: 5,
     displayMode: "standalone",
+    ...(previousRoute ? { previousRoute } : {}),
   };
 }
 

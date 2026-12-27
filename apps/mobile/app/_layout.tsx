@@ -24,6 +24,7 @@ import { statusBarStyleForBackground } from "@/lib/status-bar-style";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { ToastProvider } from "@/components/ui";
 import { clearOfflineCache } from "@/lib/offline-cache";
+import { recordMobileFeedbackRoute } from "@/lib/feedback-route";
 import { useLiveCurrentUser } from "@/lib/auth";
 import { fonts, proseFonts } from "@/lib/tokens";
 import { Onboarding } from '@/features/onboarding/onboarding';
@@ -87,6 +88,16 @@ function RootNavigator() {
 /** Pages about you that open on top of the tabs. */
 const SIGNED_IN_PAGES = new Set(["admin", "announcements", "courses", "feedback", "flex-friday", "route-finder", "settings", "snake", "wrapped"]);
 
+function FeedbackRouteTracker() {
+  const segments = useSegments();
+
+  useEffect(() => {
+    recordMobileFeedbackRoute(segments);
+  }, [segments]);
+
+  return null;
+}
+
 function SignInGate() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const router = useRouter();
@@ -144,6 +155,7 @@ export default function Layout() {
                     <BottomSheetModalProvider>
                       <AppErrorBoundary>
                         <AppLifecycle />
+                        <FeedbackRouteTracker />
                         <SignInGate />
                         <PasswordResetGate />
                         <ConnectionFrame>

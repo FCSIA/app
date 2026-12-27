@@ -1,4 +1,42 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
+
+const PAGE_FILE_RE = /^page\.(tsx|ts|jsx|js)$/;
+const ROUTE_GROUP_RE = /^\([^)]+\)$/;
+const INTERCEPTING_RE = /^\(\.+\)/;
+
+/**
+ * Discovers parameterized App Router templates directly from `src/app` on
+ * every dev/build run so feedback diagnostics stay accurate across route
+ * refactors without maintaining a manual allowlist.
+ */
+function discoverRoutePatterns(appDir: string): string[] {
+  const patterns = new Set<string>();
+  const walk = (dir: string, segments: string[]) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isFile() && PAGE_FILE_RE.test(entry.name)) {
+        patterns.add(segments.length === 0 ? '/' : `/${segments.join('/')}`);
+      } else if (entry.isDirectory()) {
+        const name = entry.name;
+        if (name.startsWith('_') || name.startsWith('@') || INTERCEPTING_RE.test(name)) continue;
+        walk(path.join(dir, name), ROUTE_GROUP_RE.test(name) ? segments : [...segments, name]);
+      }
+    }
+  };
+  walk(appDir, []);
+  return [...patterns].sort();
+}
+
+const configDir = path.dirname(fileURLToPath(import.meta.url));
+const appRoutePatterns = discoverRoutePatterns(path.join(configDir, 'src', 'app'));
 
 function origin(value: string | undefined) {
   if (!value) return null;
@@ -72,6 +110,7 @@ const nextConfig: NextConfig = {
 
   env: {
     NEXT_PUBLIC_APP_COMMIT: buildCommit,
+    NEXT_PUBLIC_APP_ROUTE_PATTERNS: JSON.stringify(appRoutePatterns),
   },
 
   // Allow the requested LocalTunnel hostname to load Next.js dev resources.

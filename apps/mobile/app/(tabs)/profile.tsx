@@ -79,32 +79,35 @@ export default function ProfileScreen() {
   }
 
   return (
-    <Screen title="Profile" contentContainerStyle={{ gap: spacing.xl }}>
-      <View style={{ alignItems: "center", gap: spacing.sm }}>
+    <Screen navigation={null} contentContainerStyle={{ gap: spacing.xl }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
         <PressableScale
           accessibilityLabel={user?.avatarUrl ? "Change photo" : "Add photo"}
           disabled={avatarUploading}
           onPress={() => void pickAvatar()}
         >
-          <Avatar person={user} size={96} />
-          <View style={{ position: "absolute", right: -2, bottom: -2, width: 34, height: 34, borderRadius: radii.pill, borderWidth: 3, borderColor: color("background"), backgroundColor: color("secondary"), alignItems: "center", justifyContent: "center" }}>
-            {avatarUploading ? <ActivityIndicator size="small" color={color("foreground")} /> : <Camera size={16} color={color("foreground")} strokeWidth={1.75} />}
+          <Avatar person={user} size={52} />
+          <View style={{ position: "absolute", right: -3, bottom: -3, width: 24, height: 24, borderRadius: radii.pill, borderWidth: 2, borderColor: color("background"), backgroundColor: color("secondary"), alignItems: "center", justifyContent: "center" }}>
+            {avatarUploading ? <ActivityIndicator size="small" color={color("foreground")} /> : <Camera size={14} color={color("foreground")} strokeWidth={1.75} />}
           </View>
         </PressableScale>
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <Txt variant="display" numberOfLines={2} style={{ flexShrink: 1, textAlign: "center" }}>{fullName || "Innovation Academy"}</Txt>
-          <DeveloperBadge user={user} size={18} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Txt variant="title" accessibilityRole="header" style={{ flexShrink: 1 }}>{fullName || "Profile"}</Txt>
+            <DeveloperBadge user={user} size={18} />
+          </View>
+          {realName && realName !== fullName ? <Txt tone="muted">{realName}</Txt> : null}
+          {user?.avatarUrl ? (
+            <Button
+              title="Remove photo"
+              size="sm"
+              variant="ghost"
+              style={{ alignSelf: "flex-start" }}
+              disabled={avatarUploading}
+              onPress={() => clearImage({ kind: "avatar" }).then(() => showToast({ title: "Photo removed", tone: "success" })).catch((error) => showToast({ title: "Photo wasn’t removed", body: errorMessage(error), tone: "warning" }))}
+            />
+          ) : null}
         </View>
-        {realName && realName !== fullName ? <Txt tone="muted">{realName}</Txt> : null}
-        {user?.avatarUrl ? (
-          <Button
-            title="Remove photo"
-            size="sm"
-            variant="ghost"
-            disabled={avatarUploading}
-            onPress={() => clearImage({ kind: "avatar" }).then(() => showToast({ title: "Photo removed", tone: "success" })).catch((error) => showToast({ title: "Photo wasn’t removed", body: errorMessage(error), tone: "warning" }))}
-          />
-        ) : null}
       </View>
 
       {hasStudentRole(user) ? <StudentStats /> : null}

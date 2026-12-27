@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { studentHomeDay } from "./home-day";
+import { staffHomeDay, studentHomeDay } from "./home-day";
 import type { ScheduleDay } from "./schedule-day";
 
 const today = {
@@ -35,4 +35,16 @@ test("after school, Home shows the next school day and its first class", () => {
   });
   expect(studentHomeDay(today, null, at("15:00"))).toEqual({ title: "No school coming up soon" });
   expect(studentHomeDay(today, undefined, at("15:00"))).toBeUndefined();
+});
+
+
+test("staff see the first and next bells without class titles", () => {
+  expect(staffHomeDay(today, undefined, at("08:05"))?.title).toBe("First bell at 8:10 AM");
+  expect(staffHomeDay(today, undefined, at("08:20"))?.title).toBe("Next bell at 8:55 AM");
+  expect(staffHomeDay(today, { ...today, dateKey: "2026-12-28" }, at("15:00"))).toEqual({
+    label: "Next school day",
+    title: "Monday",
+    detail: "First bell at 8:10 AM",
+    countdown: "In 6 days",
+  });
 });

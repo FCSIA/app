@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { router } from "expo-router";
 import { Badge, Button, Card, PressableScale, Progress, SchoolPhotoCard, Txt } from "@/components/ui";
 import { BlockMark } from "@/features/schedule/period-badge";
-import { studentHomeDay, type HomeDaySummary } from "@/features/dashboard/home-day";
+import { staffHomeDay, studentHomeDay, type HomeDaySummary } from "@/features/dashboard/home-day";
 import { HomeEmpty, HomeRow, HomeSkeleton, HomeSurface } from "@/features/dashboard/home-ui";
 import {
   compactClockRange,
@@ -34,9 +34,11 @@ export function HomeSchoolDayCard({ user, days, now, onPress }: {
   now: Date;
   onPress: () => void;
 }) {
-  const summary = days.today && studentHomeDay(days.today, days.upcoming, now, user.use24HourTime);
+  const student = getAppPersona(user) === "student";
+  const summarize = student ? studentHomeDay : staffHomeDay;
+  const summary = days.today && summarize(days.today, days.upcoming, now, user.use24HourTime);
   return (
-    <PressableScale accessibilityHint="Opens the schedule" onPress={onPress}>
+    <PressableScale accessibilityHint={student ? "Opens your schedule" : "Opens the bell schedule"} onPress={onPress}>
       <SchoolPhotoCard style={{ minHeight: 148, gap: spacing.sm }}>
         {summary ? <HomeDayHeadline summary={summary} /> : days.isOffline ? <HomeEmpty text="Reconnect to load the school day." /> : <HomeSkeleton />}
       </SchoolPhotoCard>
